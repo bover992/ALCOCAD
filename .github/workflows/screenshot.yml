@@ -27,19 +27,26 @@ jobs:
           sudo apt-get -y update
           sudo apt-get -qq install qt6-base-dev qt6-image-formats-plugin-pdf qt6-image-formats-plugins qt6-pdf-dev linguist-qt6 \
             qt6-svg-dev libqt6svgwidgets6 qt6-l10n-tools qt6-tools-dev libgl-dev libxcb-cursor0 libmuparser-dev \
-            libboost-dev libfreetype6-dev libicu-dev pkg-config cmake xvfb imagemagick fonts-dejavu-core
+            ccache libboost-dev libfreetype6-dev libicu-dev pkg-config cmake xvfb imagemagick fonts-dejavu-core
+
+      - name: ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ github.sha }}
+          restore-keys: ccache-
 
       - name: Build
         run: |
-          cmake -S . -B unix -DCMAKE_BUILD_TYPE=Release -DBUILD_THUMBNAILER=OFF
+          cmake -S . -B unix -DCMAKE_BUILD_TYPE=Release -DBUILD_THUMBNAILER=OFF -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache
           cmake --build unix -j$(nproc) --target librecad
 
       - name: Run and take screenshot
         run: |
           mkdir -p shots
           export HOME=$(mktemp -d)
-          xvfb-run -a -s "-screen 0 1600x900x24" bash -c '
-            ./unix/librecad > shots/log.txt 2>&1 &
+          xvfb-run -a -s "-screen 0 1920x1080x24" bash -c '
+            ./unix/librecad -qwindowgeometry 1920x1080+0+0 > shots/log.txt 2>&1 &
             sleep 25
             import -window root shots/main.png
           ' || true

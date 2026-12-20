@@ -135,8 +135,9 @@ QToolButton* LC_AcadRibbon::bigButton(Panel& panel, const QString& actionName, c
     button->setObjectName("AcadRibbonBig");
     button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
     button->setIconSize(QSize(BIG_ICON, BIG_ICON));
-    button->setMinimumWidth(52);
-    button->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
+    button->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
+    // Larghezza naturale: le etichette non si sovrappongono e non vengono troncate.
+    button->setMinimumWidth(qMax(52, button->sizeHint().width() + 6));
     // I pulsanti grandi stanno prima della griglia dei piccoli.
     panel.content->insertWidget(panel.content->count() - 1, button);
     return button;
@@ -151,7 +152,8 @@ QToolButton* LC_AcadRibbon::smallButton(Panel& panel, const QString& actionName,
     button->setObjectName("AcadRibbonSmall");
     button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     button->setIconSize(QSize(SMALL_ICON, SMALL_ICON));
-    button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    button->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    button->setMinimumWidth(button->sizeHint().width() + 4);
     const int row = panel.smallCount % SMALL_ROWS;
     const int col = panel.smallCount / SMALL_ROWS;
     panel.small->addWidget(button, row, col);

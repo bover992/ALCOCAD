@@ -582,7 +582,7 @@ int main(int argc, char** argv) {
     // cannot take a per-dialog option. Affects dialogs created after this point.
     QApplication::setAttribute(Qt::AA_DontUseNativeDialogs, useQtFileDialog);
 
-    const bool maximize = LC_GET_ONE_BOOL("Startup","Maximize", false);
+    const bool maximize = LC_GET_ONE_BOOL("Startup","Maximize", true);
 
     appWin.prepareWindowForShow();
     if (maximize || first_load) {

@@ -383,6 +383,9 @@ void LC_WidgetFactory::createRightSidebar(QG_ActionHandler* actionHandler){
     m_appWin->tabifyDockWidget(dock_ucss, dock_views);
     // ALCOCAD: riga di comando in basso, a tutta larghezza, come in AutoCAD.
     m_appWin->addDockWidget(Qt::BottomDockWidgetArea, dock_command);
+    // Gli angoli in basso appartengono all'area inferiore: la riga di comando occupa tutta la larghezza.
+    m_appWin->setCorner(Qt::BottomLeftCorner, Qt::BottomDockWidgetArea);
+    m_appWin->setCorner(Qt::BottomRightCorner, Qt::BottomDockWidgetArea);
     // A destra solo Proprietà, Layer e Blocchi; gli altri pannelli si riaprono dal menu.
     for (QDockWidget* hidden : {dock_library, dock_pen_wiz, dock_pen_palette, dock_layer_tree,
                                 dock_quick_info, dock_ucss, dock_views}) {

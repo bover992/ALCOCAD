@@ -36315,7 +36315,7 @@ Attenzione: questa azione non può essere annullata!</translation>
         <location filename="../src/ui/main/init/lc_widgetfactory.cpp" line="261"/>
         <location filename="../src/ui/main/init/lc_widgetfactory.cpp" line="261"/>
         <source>Properties</source>
-        <translation type="unfinished"></translation>
+        <translation>Proprietà</translation>
     </message>
     <message>
         <location filename="../src/ui/main/init/lc_widgetfactory.cpp" line="276"/>

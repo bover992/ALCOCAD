@@ -46,7 +46,8 @@ LC_ToolbarFactory::LC_ToolbarFactory(QC_ApplicationWindow *mainWin)
 void LC_ToolbarFactory::initToolBars(){
     m_showToolbarTooltips = LC_GET_ONE_BOOL("Startup", "ShowToolbarsTooltip", true);
     initCADToolbars();
-    createCategoriesToolbar();
+    // ALCOCAD: niente barra verticale delle categorie a sinistra (non c'è in AutoCAD).
+    createCategoriesToolbar()->hide();
     createStandardToolbars();
     createCustomToolbars();
 }
@@ -328,7 +329,7 @@ void LC_ToolbarFactory::addInfoCursorOptionAction(QMenu *menu, const char *name,
 }
 
 void LC_ToolbarFactory::initCADToolbars() const {
-    const bool enableCadToolbars = LC_GET_ONE_BOOL("Startup", "EnableCADToolbars", true);
+    const bool enableCadToolbars = LC_GET_ONE_BOOL("Startup", "EnableCADToolbars", false);
     if (enableCadToolbars) {
         createCADToolbars();
     }
