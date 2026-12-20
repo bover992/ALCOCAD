@@ -152,11 +152,18 @@ bool printsHelpText(int argc, char** argv) {
 #endif
 }
 
+// ALCOCAD: nessuna finestra di benvenuto. Impostazioni iniziali come AutoCAD
+// italiano: interfaccia italiana, comandi italiani (gli alias inglesi _LINE ecc.
+// funzionano comunque), unità in millimetri.
 bool showFirstLoadSetupDialog() {
-    RS_DEBUG->print("main: show initial config dialog..");
-    QG_DlgInitial di(nullptr);
-    di.setPixmap(QPixmap(":/images/intro_librecad.png"));
-    return di.exec() == QDialog::Accepted;
+    {
+        LC_GROUP_GUARD("Appearance");
+        LC_SET("Language", QStringLiteral("it"));
+        LC_SET("LanguageCmd", QStringLiteral("it"));
+    }
+    LC_SET_ONE("Defaults", "Unit", QStringLiteral("Millimeter"));
+    LC_SET_ONE("Startup", "CheckForNewVersions", false);
+    return true;
 }
 
 int showHelpMessage() {
@@ -217,8 +224,8 @@ void loadTranslations() {
     RS_DEBUG->print("main: loading translation..");
 
     LC_GROUP("Appearance");
-    const QString lang = LC_GET_STR("Language", "en");
-    const QString langCmd = LC_GET_STR("LanguageCmd", "en");
+    const QString lang = LC_GET_STR("Language", "it");
+    const QString langCmd = LC_GET_STR("LanguageCmd", "it");
     LC_GROUP_END();
 
     RS_SYSTEM->loadTranslation(lang, langCmd);

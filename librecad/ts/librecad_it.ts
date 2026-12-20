@@ -4010,7 +4010,7 @@ or [%2]</source>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="683"/>
         <source>Open Legacy LibreCAD DXF (UTF-8)...</source>
-        <translation>Apri DXF LibreCAD precedente (UTF-8)...</translation>
+        <translation>Apri DXF ALCOCAD precedente (UTF-8)...</translation>
     </message>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="693"/>
@@ -7062,7 +7062,7 @@ Punto: (%8 , %9)</translation>
     <message>
         <location filename="../src/ui/dialogs/settings/shortcuts/lc_actionsshortcutsdialog.cpp" line="149"/>
         <source>LibreCAD Shortcuts file (*.%1)</source>
-        <translation>File di scorciatoie LibreCAD (*.%1)</translation>
+        <translation>File di scorciatoie ALCOCAD (*.%1)</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/settings/shortcuts/lc_actionsshortcutsdialog.cpp" line="181"/>
@@ -9031,7 +9031,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dialogs/settings/options_drawing/lc_dimstylesexporter.cpp" line="137"/>
         <source>Unexpected format of file, it does not contains LibreCAD dimension styles.</source>
-        <translation>Formato di file inaspettato, non contiene stili di quota LibreCAD.</translation>
+        <translation>Formato di file inaspettato, non contiene stili di quota ALCOCAD.</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/settings/options_drawing/lc_dimstylesexporter.cpp" line="143"/>
@@ -9062,7 +9062,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dialogs/settings/options_drawing/lc_dimstylesexporter.cpp" line="184"/>
         <source>LibreCAD dimension styles file (*.%1)</source>
-        <translation>File di stili di quota LibreCAD (*.%1)</translation>
+        <translation>File di stili di quota ALCOCAD (*.%1)</translation>
     </message>
 </context>
 <context>
@@ -9070,7 +9070,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dialogs/main/lc_dlgabout.ui" line="6"/>
         <source>About LibreCAD</source>
-        <translation>Informazioni su LibreCAD</translation>
+        <translation>Informazioni su ALCOCAD</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/main/lc_dlgabout.ui" line="33"/>
@@ -11748,7 +11748,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dialogs/main/lc_dlgnewversionavailable.ui" line="231"/>
         <source>&lt;a href=&quot;https://api.github.com/repos/LibreCAD/LibreCAD/releases/176244221&quot;&gt;2.2.0.2-rc-alpha&lt;/a&gt;</source>
-        <translation>&lt;a href=&quot;https://api.github.com/repos/LibreCAD/LibreCAD/releases/176244221&quot;&gt;2.2.0.2-rc-alpha</translation>
+        <translation>&lt;a href=&quot;https://api.github.com/repos/ALCOCAD/ALCOCAD/releases/176244221&quot;&gt;2.2.0.2-rc-alpha</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/main/lc_dlgnewversionavailable.cpp" line="111"/>
@@ -12889,7 +12889,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/main/persistence/lc_documentsstorage.cpp" line="121"/>
         <source>LibreCAD cannot save &quot;%1&quot; in its own format. Choose a name to save the drawing as.</source>
-        <translation>LibreCAD non può salvare «%1» nel suo formato originale. Scegli un nome con cui salvare il disegno.</translation>
+        <translation>ALCOCAD non può salvare «%1» nel suo formato originale. Scegli un nome con cui salvare il disegno.</translation>
     </message>
     <message>
         <location filename="../src/ui/main/persistence/lc_documentsstorage.cpp" line="148"/>
@@ -34136,7 +34136,7 @@ p, li { white-space: pre-wrap; }
     <message>
         <location filename="../src/lib/engine/settings/lc_settingsexporter.cpp" line="46"/>
         <source>LibreCAD settings file (*.%1)</source>
-        <translation>File delle impostazioni LibreCAD (*.%1)</translation>
+        <translation>File delle impostazioni ALCOCAD (*.%1)</translation>
     </message>
     <message>
         <location filename="../src/lib/engine/settings/lc_settingsexporter.cpp" line="52"/>
@@ -34151,7 +34151,7 @@ p, li { white-space: pre-wrap; }
     <message>
         <location filename="../src/lib/engine/settings/lc_settingsexporter.cpp" line="53"/>
         <source>LibreCAD custom menus file (*.%1)</source>
-        <translation>File dei menu personalizzati LibreCAD (*.%1)</translation>
+        <translation>File dei menu personalizzati ALCOCAD (*.%1)</translation>
     </message>
     <message>
         <location filename="../src/lib/engine/settings/lc_settingsexporter.cpp" line="56"/>
@@ -34166,7 +34166,7 @@ p, li { white-space: pre-wrap; }
     <message>
         <location filename="../src/lib/engine/settings/lc_settingsexporter.cpp" line="57"/>
         <source>LibreCAD custom toolbars file (*.%1)</source>
-        <translation>File delle barre degli strumenti personalizzate LibreCAD (*.%1)</translation>
+        <translation>File delle barre degli strumenti personalizzate ALCOCAD (*.%1)</translation>
     </message>
     <message>
         <location filename="../src/lib/engine/settings/lc_settingsexporter.cpp" line="132"/>
@@ -34211,7 +34211,7 @@ p, li { white-space: pre-wrap; }
     <message>
         <location filename="../src/lib/engine/settings/lc_settingsexporter.cpp" line="203"/>
         <source>Unexpected format of file, it does not contains proper LibreCAD data.</source>
-        <translation>Formato del file inatteso: il file non contiene dati LibreCAD validi.</translation>
+        <translation>Formato del file inatteso: il file non contiene dati ALCOCAD validi.</translation>
     </message>
     <message>
         <location filename="../src/lib/engine/settings/lc_settingsexporter.cpp" line="208"/>
@@ -34264,7 +34264,7 @@ p, li { white-space: pre-wrap; }
     <message>
         <location filename="../src/lib/engine/settings/lc_settingsexporter.cpp" line="145"/>
         <source>Unexpected format of file, it does not contains LibreCAD preferences.</source>
-        <translation>Formato inaspettato di file, non contiene preferenze LibreCAD.</translation>
+        <translation>Formato inaspettato di file, non contiene preferenze ALCOCAD.</translation>
     </message>
     <message>
         <location filename="../src/lib/engine/settings/lc_settingsexporter.cpp" line="133"/>
@@ -37572,7 +37572,7 @@ Ciò modifica ricorsivamente tutte le istanze del blocco stesso.</translation>
     <message>
         <location filename="../src/ui/dialogs/main/qg_dlginitial.ui" line="85"/>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p align=&quot;center&quot;&gt;&lt;span style=&quot; font-size:large; font-weight:700;&quot;&gt;Welcome to LibreCAD&lt;/span&gt;&lt;br/&gt;&lt;/p&gt;&lt;p&gt;Please choose the unit you want to use for new drawings and your preferred language for Ui and Command.&lt;br/&gt;&lt;/p&gt;&lt;p&gt;You can change these settings later.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p align=&quot;center&quot;&gt;&lt;span style=&quot; font-size:large; font-weight:700;&quot;&gt;Benvenuto in LibreCAD&lt;/span&gt;&lt;br/&gt;&lt;/p&gt;&lt;p&gt;Scegli l&apos;unità che vuoi usare per i nuovi disegni e la tua lingua preferita per l&apos;interfaccia e i comandi.&lt;br/&gt;&lt;/p&gt;&lt;p&gt;Puoi modificare queste impostazioni in seguito.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p align=&quot;center&quot;&gt;&lt;span style=&quot; font-size:large; font-weight:700;&quot;&gt;Benvenuto in ALCOCAD&lt;/span&gt;&lt;br/&gt;&lt;/p&gt;&lt;p&gt;Scegli l&apos;unità che vuoi usare per i nuovi disegni e la tua lingua preferita per l&apos;interfaccia e i comandi.&lt;br/&gt;&lt;/p&gt;&lt;p&gt;Puoi modificare queste impostazioni in seguito.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/main/qg_dlginitial.ui" line="231"/>
@@ -39241,7 +39241,7 @@ Ciò modifica ricorsivamente tutte le istanze del blocco stesso.</translation>
     <message>
         <location filename="../src/ui/dialogs/settings/options_drawing/qg_dlgoptionsdrawing.ui" line="1986"/>
         <source>If checked, used non-default arrow blocks will be added during drawing&apos;s saving. Embedding arrow blocks is needed for drawings that are later opened in AutoCAD.  This check may be unset if all editing is performed in LibreCAD. </source>
-        <translation>Se controllato, i blocchi freccia usati non di default verranno aggiunti durante il salvataggio del disegno. Blocchi freccia Embedding è necessario per i disegni che sono poi aperti in AutoCAD. Questo controllo può essere disattivato se tutta la modifica viene eseguita in LibreCAD.</translation>
+        <translation>Se controllato, i blocchi freccia usati non di default verranno aggiunti durante il salvataggio del disegno. Blocchi freccia Embedding è necessario per i disegni che sono poi aperti in AutoCAD. Questo controllo può essere disattivato se tutta la modifica viene eseguita in ALCOCAD.</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/settings/options_drawing/qg_dlgoptionsdrawing.ui" line="1989"/>
@@ -39722,7 +39722,7 @@ Ciò modifica ricorsivamente tutte le istanze del blocco stesso.</translation>
     <message>
         <location filename="../src/ui/dialogs/settings/options_general/qg_dlgoptionsgeneral.ui" line="4991"/>
         <source>When set, LibreCAD will automatically generate a backup of your current drawing.</source>
-        <translation>Se selezionato, LibreCAD salverà automaticamente una copia di backup del disegno corrente.</translation>
+        <translation>Se selezionato, ALCOCAD salverà automaticamente una copia di backup del disegno corrente.</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/settings/options_general/qg_dlgoptionsgeneral.ui" line="6080"/>
@@ -39942,7 +39942,7 @@ Ciò modifica ricorsivamente tutte le istanze del blocco stesso.</translation>
     <message>
         <location filename="../src/ui/dialogs/settings/options_general/qg_dlgoptionsgeneral.ui" line="5847"/>
         <source>Check GitHub for new releases of LibreCAD on program startup</source>
-        <translation>Controlla GitHub per le nuove versioni di LibreCAD all&apos;avvio del programma</translation>
+        <translation>Controlla GitHub per le nuove versioni di ALCOCAD all&apos;avvio del programma</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/settings/options_general/qg_dlgoptionsgeneral.ui" line="5850"/>
@@ -40071,7 +40071,7 @@ Ciò modifica ricorsivamente tutte le istanze del blocco stesso.</translation>
         <location filename="../src/ui/dialogs/settings/options_general/qg_dlgoptionsgeneral.cpp" line="1293"/>
         <location filename="../src/ui/dialogs/settings/options_general/qg_dlgoptionsgeneral.cpp" line="1299"/>
         <source>You must restart LibreCAD to see the changes.</source>
-        <translation>È necessario riavviare LibreCAD per vedere i cambiamenti.</translation>
+        <translation>È necessario riavviare ALCOCAD per vedere i cambiamenti.</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/settings/options_general/qg_dlgoptionsgeneral.cpp" line="1315"/>
@@ -42002,7 +42002,7 @@ Ciò modifica ricorsivamente tutte le istanze del blocco stesso.</translation>
     <message>
         <location filename="../src/ui/dialogs/settings/options_general/qg_dlgoptionsgeneral.ui" line="5121"/>
         <source>If selected, entities selection window is defined with pressed left mouse button. Otherwirse, 2 mouse clicks are used for corners (LibreCAD classic)</source>
-        <translation>Se selezionata, la finestra di selezione delle entità viene definita tenendo premuto il pulsante sinistro del mouse. Altrimenti si usano due clic per gli angoli (modalità classica di LibreCAD).</translation>
+        <translation>Se selezionata, la finestra di selezione delle entità viene definita tenendo premuto il pulsante sinistro del mouse. Altrimenti si usano due clic per gli angoli (modalità classica di ALCOCAD).</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/settings/options_general/qg_dlgoptionsgeneral.ui" line="5124"/>
@@ -43430,7 +43430,7 @@ così il valore di passaggio predefinito richiesto per la cottura</translation>
     <message>
         <location filename="../src/ui/dialogs/main/qg_exitdialog.ui" line="26"/>
         <source>QCad</source>
-        <translation>LibreCAD</translation>
+        <translation>ALCOCAD</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/main/qg_exitdialog.ui" line="44"/>
@@ -44740,7 +44740,7 @@ Vuoi sovrascrivere?</translation>
         <location filename="../src/main/doc_plugin_interface.cpp" line="1346"/>
         <location filename="../src/main/doc_plugin_interface.cpp" line="1369"/>
         <source>LibreCAD query</source>
-        <translation>Domanda LibreCAD</translation>
+        <translation>Domanda ALCOCAD</translation>
     </message>
     <message>
         <location filename="../src/main/doc_plugin_interface.cpp" line="1340"/>
@@ -48193,7 +48193,7 @@ Vuoi sovrascrivere?</translation>
         <location filename="../src/lib/filters/rs_filterdxfrw.cpp" line="1009"/>
         <source>Cannot open DWG: file is %1; LibreCAD supports %2 and newer. Convert with GNU LibreDWG (dwgread / dwg2dxf) or re-save from a recent CAD tool.</source>
         <comment>RS_FilterDXFRW</comment>
-        <translation>Impossibile aprire il DWG: il file è %1; LibreCAD supporta %2 e versioni successive. Convertire con GNU LibreDWG (dwgread / dwg2dxf) o salvare nuovamente da un recente strumento CAD.</translation>
+        <translation>Impossibile aprire il DWG: il file è %1; ALCOCAD supporta %2 e versioni successive. Convertire con GNU LibreDWG (dwgread / dwg2dxf) o salvare nuovamente da un recente strumento CAD.</translation>
     </message>
     <message>
         <location filename="../src/lib/filters/rs_filterdxfrw.cpp" line="1016"/>
@@ -48332,7 +48332,7 @@ Vuoi sovrascrivere?</translation>
     <message>
         <location filename="../src/lib/filters/rs_filterdxfrw.cpp" line="1269"/>
         <source>DWG/DXF load: %1 XREF block(s) (%2) loaded but not INSERTed into modelspace. Their externally-referenced geometry won&apos;t be visible — AutoCAD typically renders these through a paper-space layout viewport, which LibreCAD doesn&apos;t render.</source>
-        <translation>Caricamento DWG/DXF: %1 blocco/i XREF (%2) caricati ma non INSERITI nello spazio modello. La loro geometria esternamente referenziata non sarà visibile — AutoCAD li renderizza normalmente tramite un viewport layout in spazio carta, che LibreCAD non renderizza.</translation>
+        <translation>Caricamento DWG/DXF: %1 blocco/i XREF (%2) caricati ma non INSERITI nello spazio modello. La loro geometria esternamente referenziata non sarà visibile — AutoCAD li renderizza normalmente tramite un viewport layout in spazio carta, che ALCOCAD non renderizza.</translation>
     </message>
     <message>
         <location filename="../src/lib/filters/rs_filterdxfrw.cpp" line="1625"/>
@@ -48365,7 +48365,7 @@ Vuoi sovrascrivere?</translation>
     <message>
         <location filename="../src/lib/filters/rs_filterdxfrw.cpp" line="12420"/>
         <source>Cannot open DWG: file is %1; LibreCAD supports %2 and newer. Convert with GNU LibreDWG (dwgread / dwg2dxf) or re-save from a recent CAD tool.</source>
-        <translation>Impossibile aprire il DWG: il file è %1; LibreCAD supporta %2 e versioni successive. Convertire con GNU LibreDWG (dwgread / dwg2dxf) o salvare nuovamente da un recente strumento CAD.</translation>
+        <translation>Impossibile aprire il DWG: il file è %1; ALCOCAD supporta %2 e versioni successive. Convertire con GNU LibreDWG (dwgread / dwg2dxf) o salvare nuovamente da un recente strumento CAD.</translation>
     </message>
     <message>
         <location filename="../src/lib/filters/rs_filterdxfrw.cpp" line="12444"/>
