@@ -41,7 +41,7 @@ namespace {
     // the icon engine's replaceColor() short-circuits and the SVG renders
     // exactly as authored.
     constexpr const char* DEFAULT_MAIN_LIGHT       = "#000";
-    constexpr const char* DEFAULT_ACCENT           = "#00ff7f";
+    constexpr const char* DEFAULT_ACCENT           = "#4a9fd8"; // ALCOCAD: azzurro sobrio al posto del verde
     constexpr const char* DEFAULT_BACKGROUND_LIGHT = "#fff";
 
     // Dark-scheme defaults — picked to avoid substring collisions in the

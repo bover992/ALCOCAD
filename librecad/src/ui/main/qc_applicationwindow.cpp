@@ -433,6 +433,12 @@ QString QC_ApplicationWindow::dockGroupKey(QDockWidget* dock) const {
 void QC_ApplicationWindow::collapseDockGroup(const QList<QDockWidget*>& docks,
                                               const QString& key, QDockWidget* selected,
                                               Qt::Orientation pressure) {
+    // ALCOCAD: la riga di comando non viene mai nascosta per mancanza di spazio.
+    for (QDockWidget* dock : docks) {
+        if (dock != nullptr && dock->objectName() == QLatin1String("command_dockwidget")) {
+            return;
+        }
+    }
     QStringList names;
     for (QTabBar* bar : findChildren<QTabBar*>()) {
         QStringList order;
