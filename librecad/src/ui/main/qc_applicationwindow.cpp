@@ -31,6 +31,7 @@
 #include "rs_system.h"
 
 #include <QCloseEvent>
+#include <QShortcut>
 #include <QApplication>
 #include <QGuiApplication>
 #include <QDockWidget>
@@ -86,6 +87,8 @@
 #include "lc_relzerocoordinateswidget.h"
 #include "lc_shortcuts_manager.h"
 #include "lc_snapmanager.h"
+#include "rs_dialogfactory.h"
+#include "rs_dialogfactoryinterface.h"
 #include "lc_snapoptionswidgetsholder.h"
 #include "lc_ucslistwidget.h"
 #include "lc_ucsstatewidget.h"
@@ -144,6 +147,19 @@ QC_ApplicationWindow::QC_ApplicationWindow() {
 
     LC_ApplicationWindowInitializer initializer(this);
     initializer.initApplication();
+
+    // ALCOCAD: F3 accende/spegne lo snap a oggetto, come in AutoCAD.
+    auto* osnapToggle = new QShortcut(QKeySequence(Qt::Key_F3), this);
+    osnapToggle->setContext(Qt::ApplicationShortcut);
+    connect(osnapToggle, &QShortcut::activated, this, [this]() {
+        if (m_snapManager == nullptr) {
+            return;
+        }
+        const bool off = m_snapManager->toggleTemporarySnapFree();
+        if (RS_DIALOGFACTORY != nullptr) {
+            RS_DIALOGFACTORY->commandMessage(off ? tr("<Osnap disattivato>") : tr("<Osnap attivato>"));
+        }
+    });
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     // Re-apply icon styling defaults when the OS color scheme flips so the
