@@ -1,0 +1,64 @@
+/*******************************************************************************
+ *
+ This file is part of the LibreCAD project, a 2D CAD program
+
+ Copyright (C) 2026 LibreCAD.org
+ Copyright (C) 2026 Dongxu Li (github.com/dxli)
+
+ This program is free software; you can redistribute it and/or
+ modify it under the terms of the GNU General Public License
+ as published by the Free Software Foundation; either version 2
+ of the License, or (at your option) any later version.
+
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ GNU General Public License for more details.
+
+ You should have received a copy of the GNU General Public License
+ along with this program; if not, write to the Free Software
+ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+ ******************************************************************************/
+
+#include "lc_linetype.h"
+
+#include <QChar>
+
+#include "lc_linetypenames.h"
+#include "../lc_symbolnames.h"
+
+LC_LineType::LC_LineType(const QString& name) : name{name} {
+}
+
+// The pen trims before it folds (RS_Pen::setLineTypeName); libdxfrw does not.
+QString LC_LineType::key() const {
+    return LC_LineTypeNames::foldName(name.trimmed());
+}
+
+LC_LineType::NameCheck LC_LineType::checkName(const QString& name) {
+    const QString trimmed = name.trimmed();
+    if (trimmed.isEmpty()) {
+        return NameCheck::Empty;
+    }
+    if (trimmed.size() > 255) {
+        return NameCheck::TooLong;
+    }
+    for (const QChar c : trimmed) {
+        // Every C0, DEL and C1 character is control, not only ASCII.
+        if (c.category() == QChar::Other_Control) {
+            return NameCheck::ControlCharacter;
+        }
+        if (LC_SymbolNames::reservedCharacters().contains(c)) {
+            return NameCheck::ReservedCharacter;
+        }
+    }
+    return NameCheck::Ok;
+}
+
+bool LC_LineType::isValidName(const QString& name) {
+    return checkName(name) == NameCheck::Ok;
+}
+
+bool LC_LineType::fitsR12Name(const QString& name) {
+    return LC_SymbolNames::fitsR12Name(name);
+}

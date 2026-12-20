@@ -1,0 +1,256 @@
+/*****************************************************************************/
+/*  pointstocsv.cpp - Exports coordinates of points of lines, polylines to   */
+/*  csv file, and as well the coordinates of selected points                 */
+/*                                                                           */
+/*                                                                           */
+/*  Copyright (C) 2023 Joaquin, joaquinperezvalera@gmail.com                 */
+/*                                                                           */
+/*  This library is free software, licensed under the terms of the GNU       */
+/*  General Public License as published by the Free Software Foundation,     */
+/*  either version 2 of the License, or (at your option) any later version.  */
+/*  You should have received a copy of the GNU General Public License        */
+/*  along with this program.  If not, see <http://www.gnu.org/licenses/>.    */
+/*****************************************************************************/
+
+#include <cmath>
+
+#include <QTextEdit>
+#include <QDialogButtonBox>
+#include <QVBoxLayout>
+#include <QGridLayout>
+#include <QPushButton>
+#include <QComboBox>
+#include <QLabel>
+#include <QRect>
+#include <QFileDialog>
+#include <QTextStream>
+#include <QMessageBox>
+#include <QTextStream>
+
+#include "pointstocsv.h"
+
+
+QString ExpTo_Csv::name() const
+{
+    return (tr("Export points to csv"));
+}
+
+PluginCapabilities ExpTo_Csv::getCapabilities() const
+{
+    PluginCapabilities pluginCapabilities;
+    pluginCapabilities.menuEntryPoints << PluginMenuLocation("plugins_menu",
+                                        name(), tr("Export to csv test tip..."));
+    return pluginCapabilities;
+}
+
+void ExpTo_Csv::execComm(Document_Interface *doc,
+                             [[maybe_unused]] QWidget *parent, [[maybe_unused]] QString cmd)
+{
+    d = doc;
+    //Deselecting all entities to start a fresh selection.
+    d->unselectEntities();
+    isCollectingElements = true;
+    lc_Exptocsvdlg dlg(parent, doc);
+    connect(&dlg, &lc_Exptocsvdlg::rejected, this, &ExpTo_Csv::setIsCollectingElementsToFalse);
+    while(isCollectingElements){
+        dlg.exec();
+    }
+}
+
+void ExpTo_Csv::setIsCollectingElements(bool newValue){
+    isCollectingElements = newValue;
+}
+
+void ExpTo_Csv::setIsCollectingElementsToFalse(){    
+    isCollectingElements = false;
+    d->unselectEntities();
+}
+
+/*****************************/
+lc_Exptocsvdlg::lc_Exptocsvdlg(QWidget *parent, Document_Interface *doc) :  QDialog(parent), d(doc)
+{
+        d = doc;
+        ExpTo_Csv expToCsvInstance; 
+        setWindowTitle(expToCsvInstance.name());
+        
+        QLabel *label = new QLabel(tr("Entity type:"), this);
+        
+        QComboBox *comboBox = new QComboBox(this);
+        comboBox->setParent(this);
+        comboBox->addItem(tr("Point"), int(DPI::POINT));
+        comboBox->addItem(tr("Line"), int(DPI::LINE));
+        comboBox->addItem(tr("Polyline"), int(DPI::POLYLINE));
+        
+        QPushButton *selectButton = new QPushButton(tr("Select objects"), this);
+        
+
+        QPushButton *exportButton = new QPushButton(tr("Export"), this);
+        
+        selectedEntitiesLabel = new QLabel(this);
+        setSelectedLabelCounterText(0);
+
+        auto* layout = new QGridLayout(this);
+        layout->addWidget(label, 0, 0);
+        layout->addWidget(comboBox, 0, 1);
+        layout->addWidget(selectButton, 0, 2);
+        layout->addWidget(selectedEntitiesLabel, 1, 0, 1, 2);
+        layout->addWidget(exportButton, 1, 2);
+        
+        this->resize ( 450, 80 );
+        //A signal is a message sent by the object. 
+        //A slot is a function that will be called when this signal is triggered.   
+
+        //The connect function specifies which signal is linked to which slot.
+        // Connect signals and slots
+        connect(comboBox, QOverload<int>::of(&QComboBox::currentIndexChanged), [=]() {
+            // Handle the combo box selection change here
+            if (comboBox->currentIndex() >= 0)
+                setSelectedType(static_cast<decltype(selectedType)>(comboBox->currentData().toInt()));
+        });
+
+        connect(selectButton, &QPushButton::clicked, [=]() {
+            selectEntities(comboBox, doc);
+        });
+
+        connect(exportButton, &QPushButton::clicked, [=](){
+            exportToFile();
+        });
+
+}
+
+void lc_Exptocsvdlg::exportToFile()
+{
+    //edit.setText(text);
+    QString fileName = QFileDialog::getSaveFileName(this, tr("Export to file"), "", tr("CSV (*.csv)"));
+    if(fileName.isEmpty()){
+        //Open the dialog again
+        return;
+    } else {
+        //Open the file in write mode
+        QFile file(fileName);
+        if(!file.open(QIODevice::WriteOnly)){
+            QMessageBox::information(this, tr("Unable to open file"),
+                                     file.errorString());
+            return;
+        }
+        QTextStream out(&file);
+        for (int i = 0; i < selectedObj.size(); ++i) {
+            out << getFormatedText(selectedObj.at(i));
+        }
+        file.close();
+        this->close();
+    }
+}
+
+QString lc_Exptocsvdlg::getFormatedText(Plug_Entity* entity){
+    QString response = "##########\n";
+    QHash<int, QVariant> data;
+    entity->getData(&data);
+    int et = data.value(DPI::ETYPE).toInt();
+    
+    if(et==DPI::ETYPE::POINT){
+        response = "";
+    
+        response.append(getPointFormatedText(data));
+    } else if(et==DPI::ETYPE::LINE){
+        response.append(getLineFormatedText(data));
+    } else if(et==DPI::ETYPE::POLYLINE){
+        response.append(getPolylineFormatedText(entity));
+    } else {
+        //Unhandled case
+        response = "INVALID";
+    }
+
+    return response;
+}
+
+QString lc_Exptocsvdlg::getPointFormatedText(QHash<int, QVariant> data) const {
+    QString response = "";
+    response.append(d->realToStr(data.value(DPI::STARTX).toDouble())).
+            append(";").append(d->realToStr(data.value(DPI::STARTY).toDouble())).append("\n");
+    return response;
+}
+
+QString lc_Exptocsvdlg::getLineFormatedText(QHash<int, QVariant> data) const {
+    QString response = "";
+    QPointF ptA, ptB;
+    ptA.setX( data.value(DPI::STARTX).toDouble());
+    ptA.setY( data.value(DPI::STARTY).toDouble());
+    ptB.setX( data.value(DPI::ENDX).toDouble());
+    ptB.setY( data.value(DPI::ENDY).toDouble());
+    response.append(d->realToStr(ptA.x())).append(";").
+            append(d->realToStr(ptA.y())).append("\n");
+    response.append(d->realToStr(ptB.x())).append(";")
+            .append(d->realToStr(ptB.y())).append("\n");
+
+    return response;
+}
+
+QString lc_Exptocsvdlg::getPolylineFormatedText(Plug_Entity* entity) const {
+    QString response = "";
+    QList<Plug_VertexData> vl;
+    entity->getPolylineData(&vl);
+    int iVertices = vl.size();
+    for (int i = 0; i < iVertices; ++i) {
+        response.append( d->realToStr(vl.at(i).point.x())).append(";").append(d->realToStr(vl.at(i).point.y())).append("\n");
+    }
+    return response;
+}
+
+void lc_Exptocsvdlg::setSelectedType(enum DPI::ETYPE type){
+    if (type != DPI::POINT && type != DPI::LINE && type != DPI::POLYLINE)
+        return;
+    if (selectedType != DPI::UNKNOWN && selectedType != type) {
+        d->unselectEntities();
+        clearSelectedObj();
+    }
+    selectedType = type;
+}
+
+void lc_Exptocsvdlg::selectEntities(QComboBox *comboBox, Document_Interface *doc){
+    if(selectedType==DPI::UNKNOWN){
+        if (comboBox->currentIndex() >= 0)
+            setSelectedType(static_cast<decltype(selectedType)>(comboBox->currentData().toInt()));
+    }
+
+    //Hide the dialog
+    this->hide();
+    //Call the method to select entities, and pass the selectedType
+    QList<Plug_Entity *> obj;
+    bool yes  = doc->getSelectByType(&obj, selectedType);
+    //Once the selection process has ended, count the entities that are selected
+    //Set the selectedCount value
+    if (!yes || obj.isEmpty()){
+        clearSelectedObj();
+        //Call unselect entities
+        doc->unselectEntities();
+
+    } else {
+        setSelectedObj(&obj);
+    }
+    //Show the dialog again.
+    this->show();
+}
+
+void lc_Exptocsvdlg::setSelectedObj(QList<Plug_Entity *> *obj){
+    selectedObj.clear();
+    for (int i = 0; i < obj->size(); ++i) {
+        selectedObj.append(obj->at(i));
+    }
+
+    setSelectedLabelCounterText(selectedObj.size());
+    
+}
+void lc_Exptocsvdlg::setSelectedLabelCounterText(int count) const {
+    selectedEntitiesLabel->setText(tr("Selected: %1").arg(count));
+}
+void lc_Exptocsvdlg::clearSelectedObj(){
+    selectedObj.clear();
+    setSelectedLabelCounterText(selectedObj.size());
+}
+
+
+lc_Exptocsvdlg::~lc_Exptocsvdlg()
+{
+
+}
