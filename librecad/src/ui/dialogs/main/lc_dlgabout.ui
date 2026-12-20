@@ -3,7 +3,7 @@
  <class>LC_DlgAbout</class>
  <widget class="QDialog" name="LC_DlgAbout">
   <property name="windowTitle">
-   <string>About LibreCAD</string>
+   <string>About ALCOCAD</string>
   </property>
   <layout class="QVBoxLayout" name="verticalLayout">
    <item>

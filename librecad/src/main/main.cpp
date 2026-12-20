@@ -655,16 +655,13 @@ QPixmap getSplashImage(const std::unique_ptr<QSplashScreen>& splash, const QStri
         }
 
     const QString label = LCReleaseLabel();
-        if (label.isEmpty()) {
-            return;
-        }
 
         const QPixmap splashImage = getSplashImage(splash, label);
         splash->setPixmap(splashImage);
         splash->setAttribute(Qt::WA_DeleteOnClose);
         splash->show();
         splash->showMessage(QObject::tr("Loading.."),
-                            Qt::AlignRight|Qt::AlignBottom, Qt::black);
+                            Qt::AlignRight|Qt::AlignBottom, Qt::white);
     }
 
 // Update Splash image to show "ALPHA", "BETA", and "Release Candidate"
@@ -673,20 +670,9 @@ QPixmap getSplashImage(const std::unique_ptr<QSplashScreen>& splash, const QStri
             return {};
         }
 
-        auto splashFileName = ":/images/splash_librecad.png";
-        if (LC_IconColorsOptions::isDarkColorScheme()) {
-            splashFileName = ":/images/splash_librecad_dark.svg";
-        }
-        QPixmap pixmapSplash(splashFileName);
-        QPainter painter(&pixmapSplash);
-        const double factorX = pixmapSplash.width()/542.;
-        const double factorY = pixmapSplash.height()/337.;
-        painter.setPen(QColor(255, 0, 0, 128));
-        const QRectF labelRect{QPointF{280.*factorX, 130.*factorY}, QPointF{480.*factorX, 170.*factorY}};
-        QFont font;
-        font.setPixelSize(static_cast<int>(labelRect.height()) - 2);
-        painter.setFont(font);
-        painter.drawText(labelRect,Qt::AlignRight, label);
+        // ALCOCAD: schermata di avvio fissa, senza etichette di versione.
+        Q_UNUSED(label);
+        QPixmap pixmapSplash(":/images/splash_librecad.png");
         return pixmapSplash;
     }
 }
