@@ -82,7 +82,8 @@ LC_AcadRibbon::Panel LC_AcadRibbon::addPanel(const int page, const QString& titl
     v->addLayout(panel.content, 1);
 
     panel.small = new QGridLayout();
-    panel.small->setSpacing(0);
+    panel.small->setHorizontalSpacing(8);
+    panel.small->setVerticalSpacing(0);
     panel.small->setContentsMargins(0, 0, 0, 0);
     panel.content->addLayout(panel.small);
 
@@ -135,9 +136,9 @@ QToolButton* LC_AcadRibbon::bigButton(Panel& panel, const QString& actionName, c
     button->setObjectName("AcadRibbonBig");
     button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
     button->setIconSize(QSize(BIG_ICON, BIG_ICON));
-    button->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
-    // Larghezza naturale: le etichette non si sovrappongono e non vengono troncate.
-    button->setMinimumWidth(qMax(52, button->sizeHint().width() + 6));
+    // Minimum: mai più stretto della larghezza naturale, così le etichette non si sovrappongono.
+    button->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Expanding);
+    button->setMinimumWidth(52);
     // I pulsanti grandi stanno prima della griglia dei piccoli.
     panel.content->insertWidget(panel.content->count() - 1, button);
     return button;
@@ -152,8 +153,7 @@ QToolButton* LC_AcadRibbon::smallButton(Panel& panel, const QString& actionName,
     button->setObjectName("AcadRibbonSmall");
     button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     button->setIconSize(QSize(SMALL_ICON, SMALL_ICON));
-    button->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-    button->setMinimumWidth(button->sizeHint().width() + 4);
+    button->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
     const int row = panel.smallCount % SMALL_ROWS;
     const int col = panel.smallCount / SMALL_ROWS;
     panel.small->addWidget(button, row, col);
@@ -167,6 +167,8 @@ void LC_AcadRibbon::addWidgetPanel(const int page, const QString& title, QWidget
     }
     Panel panel = addPanel(page, title);
     widget->setParent(panel.frame);
+    // Il menu a tendina dei layer deve restare leggibile, come in AutoCAD.
+    widget->setMinimumWidth(qMax(widget->sizeHint().width(), 240));
     panel.content->insertWidget(0, widget);
     widget->show();
 }
