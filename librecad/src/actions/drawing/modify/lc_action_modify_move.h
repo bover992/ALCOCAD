@@ -39,7 +39,7 @@ struct RS_MoveData;
 class LC_ActionModifyMove : public LC_ActionModifyBase {
     Q_OBJECT
 public:
-    explicit LC_ActionModifyMove(LC_ActionContext *actionContext);
+    explicit LC_ActionModifyMove(LC_ActionContext *actionContext, bool acadCopy = false);
     ~LC_ActionModifyMove() override;
 protected:
     /**
@@ -71,5 +71,8 @@ protected:
     void doLoadOptions() override;
 
     bool isInVisualSnapStatus(int status) override;
+private:
+    // ALCOCAD: modalità COPIA di AutoCAD, mantiene sempre l'originale.
+    bool m_acadCopy = false;
 };
 #endif

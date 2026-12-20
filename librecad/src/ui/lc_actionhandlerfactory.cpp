@@ -721,6 +721,9 @@ namespace InnerFactory{
             case RS2::ActionModifyMove: {
                 return new LC_ActionModifyMove(ctx);
             }
+            case RS2::ActionModifyCopyAcad: {
+                return new LC_ActionModifyMove(ctx, true);
+            }
             case RS2::ActionModifyRevertDirection: {
                 return new LC_ActionModifyRevertDirection(ctx);
             }

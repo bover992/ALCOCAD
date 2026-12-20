@@ -39,8 +39,9 @@ struct LC_ActionModifyMove::MoveActionData {
     bool createCopy{false};
 };
 
-LC_ActionModifyMove::LC_ActionModifyMove(LC_ActionContext* actionContext)
-    : LC_ActionModifyBase("ActionModifyMove", actionContext, RS2::ActionModifyMove), m_actionData(std::make_unique<MoveActionData>()) {
+LC_ActionModifyMove::LC_ActionModifyMove(LC_ActionContext* actionContext, const bool acadCopy)
+    : LC_ActionModifyBase("ActionModifyMove", actionContext, RS2::ActionModifyMove), m_actionData(std::make_unique<MoveActionData>()),
+      m_acadCopy(acadCopy) {
 }
 
 LC_ActionModifyMove::~LC_ActionModifyMove() = default;
@@ -48,7 +49,9 @@ LC_ActionModifyMove::~LC_ActionModifyMove() = default;
 void LC_ActionModifyMove::doSaveOptions() {
     save("UseCurrentLayer", isUseCurrentLayer());
     save("UseCurrentAttributes", isUseCurrentAttributes());
-    save("KeepOriginals", isKeepOriginals());
+    if (!m_acadCopy) {
+        save("KeepOriginals", isKeepOriginals());
+    }
     save("MultipleCopies", isUseMultipleCopies());
     save("Copies", getCopiesNumber());
 }
@@ -58,7 +61,7 @@ void LC_ActionModifyMove::doLoadOptions() {
     setUseCurrentLayer(curLayer);
     const bool curAttrs = loadBool("UseCurrentAttributes", true);
     setUseCurrentAttributes(curAttrs);
-    const bool keepOriginals = loadBool("KeepOriginals", false);
+    const bool keepOriginals = m_acadCopy || loadBool("KeepOriginals", false);
     setKeepOriginals(keepOriginals);
     const bool multiCopy = loadBool("MultipleCopies", false);
     setUseMultipleCopies(multiCopy);

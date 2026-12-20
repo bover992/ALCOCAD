@@ -42,6 +42,7 @@ inline const AliasGroup g_acadAliases[] = {
 
     // Modifica
     {RS2::ActionModifyMove,        {"sposta", "s", "_move", "m"}},
+    {RS2::ActionModifyCopyAcad,    {"copia", "cp", "_copy", "co"}},
     {RS2::ActionModifyRotate,      {"ruota", "ru", "_rotate", "ro"}},
     {RS2::ActionModifyScale,       {"scala", "ss", "_scale"}},
     {RS2::ActionModifyMirror,      {"specchio", "sp", "_mirror", "mi"}},

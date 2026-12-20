@@ -558,6 +558,7 @@ namespace RS2 {
         ActionInteractivePickPoint_Y,
         ActionInteractivePickLength,
         ActionInteractivePickAngle,
+        ActionModifyCopyAcad, /**< ALCOCAD: COPIA come in AutoCAD (sposta mantenendo l'originale). */
         /** Needed to loop through all actions */
         ActionLast
     };
