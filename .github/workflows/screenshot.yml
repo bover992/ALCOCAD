@@ -44,20 +44,25 @@ jobs:
       - name: Run and take screenshot
         run: |
           mkdir -p shots
-          export HOME=$(mktemp -d)
-          xvfb-run -a -s "-screen 0 1920x1080x24" bash -c '
-            ./unix/librecad -qwindowgeometry 1920x1080+0+0 > shots/log.txt 2>&1 &
-            sleep 25
-            import -window root shots/main.png
-            kill %1
-          ' || true
+          find unix -name "*svgiconengine*" > shots/plugins.txt
+          # Le icone usano un motore SVG proprio: va trovato come su Windows.
+          ENG=$(find unix -name "*svgiconengine*.so" | head -1)
+          if [ -n "$ENG" ]; then
+            mkdir -p /tmp/qtplugins/iconengines && cp "$ENG" /tmp/qtplugins/iconengines/
+            export QT_PLUGIN_PATH=/tmp/qtplugins
+          fi
+          run_shot() {
+            export HOME=$(mktemp -d)
+            xvfb-run -a -s "-screen 0 $1x24" bash -c "
+              ./unix/librecad -qwindowgeometry $1+0+0 > shots/log_$2.txt 2>&1 &
+              sleep 25
+              import -window root shots/$2.png
+              kill %1
+            " || true
+          }
+          run_shot 1920x1080 main
           # Schermo stretto, come un portatile con ridimensionamento al 150%.
-          xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
-            ./unix/librecad -qwindowgeometry 1280x800+0+0 > shots/log_small.txt 2>&1 &
-            sleep 25
-            import -window root shots/small.png
-            kill %1
-          ' || true
+          run_shot 1280x800 small
           ls -la shots
 
       - name: Publish to screenshots branch
