@@ -39,7 +39,7 @@ jobs:
       - name: Build
         run: |
           cmake -S . -B unix -DCMAKE_BUILD_TYPE=Release -DBUILD_THUMBNAILER=OFF -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache
-          cmake --build unix -j$(nproc) --target librecad
+          cmake --build unix -j$(nproc) --target librecad lc_svgiconengine
 
       - name: Run and take screenshot
         run: |

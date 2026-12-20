@@ -383,6 +383,8 @@ void LC_WidgetFactory::createRightSidebar(QG_ActionHandler* actionHandler){
     m_appWin->tabifyDockWidget(dock_ucss, dock_views);
     // ALCOCAD: riga di comando in basso, a tutta larghezza, come in AutoCAD.
     m_appWin->addDockWidget(Qt::BottomDockWidgetArea, dock_command);
+    // Altezza minima: tre righe di cronologia e la riga di inserimento, mai schiacciata a zero.
+    dock_command->setMinimumHeight(80);
     // Gli angoli in basso appartengono all'area inferiore: la riga di comando occupa tutta la larghezza.
     m_appWin->setCorner(Qt::BottomLeftCorner, Qt::BottomDockWidgetArea);
     m_appWin->setCorner(Qt::BottomRightCorner, Qt::BottomDockWidgetArea);
