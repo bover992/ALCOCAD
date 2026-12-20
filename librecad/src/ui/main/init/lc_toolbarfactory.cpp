@@ -260,7 +260,7 @@ void LC_ToolbarFactory::createStandardToolbars(){
     // ALCOCAD: barra multifunzione in stile AutoCAD al posto delle barre di icone.
     auto* ribbon = new LC_AcadRibbon(m_agm, m_appWin);
     // Colore, tipo e spessore linea nel pannello Proprietà della scheda Inizio, come in AutoCAD.
-    pen->setOrientation(Qt::Horizontal);
+    pen->setOrientation(Qt::Vertical);
     pen->setToolButtonStyle(Qt::ToolButtonIconOnly);
     ribbon->addWidgetPanel(0, tr("Proprietà oggetto"), pen);
     ribbon->addWidgetPanel(0, tr("Layer"), entityLayers);

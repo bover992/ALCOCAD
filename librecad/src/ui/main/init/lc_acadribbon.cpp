@@ -11,6 +11,8 @@
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QStackedWidget>
 #include <QTabBar>
 #include <QToolButton>
@@ -51,23 +53,45 @@ LC_AcadRibbon::LC_AcadRibbon(LC_ActionGroupManager* agm, QWidget* parent)
     });
 
     build();
+    // Altezza fissa pari alla scheda più alta, più lo spazio per la barra di scorrimento.
+    int height = 0;
+    for (int i = 0; i < m_pages->count(); ++i) {
+        height = qMax(height, pageWidget(i)->sizeHint().height());
+    }
+    m_pages->setFixedHeight(height + 10);
     m_tabs->setCurrentIndex(0);
 }
 
 int LC_AcadRibbon::addPage(const QString& title) {
-    auto* page = new QWidget(m_pages);
+    // Ogni scheda scorre in orizzontale se lo schermo è stretto: i pulsanti non
+    // vengono mai schiacciati né le scritte troncate.
+    auto* scroll = new QScrollArea(m_pages);
+    scroll->setObjectName("AcadRibbonScroll");
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidgetResizable(true);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->horizontalScrollBar()->setFixedHeight(8);
+    auto* page = new QWidget(scroll);
     page->setObjectName("AcadRibbonPage");
     auto* row = new QHBoxLayout(page);
     row->setContentsMargins(4, 2, 4, 0);
     row->setSpacing(0);
+    row->setSizeConstraint(QLayout::SetMinimumSize);
     row->addStretch(1);
-    m_pages->addWidget(page);
+    scroll->setWidget(page);
+    m_pages->addWidget(scroll);
     m_tabs->addTab(title);
     return m_pages->count() - 1;
 }
 
+QWidget* LC_AcadRibbon::pageWidget(const int page) const {
+    auto* scroll = static_cast<QScrollArea*>(m_pages->widget(page));
+    return scroll->widget();
+}
+
 LC_AcadRibbon::Panel LC_AcadRibbon::addPanel(const int page, const QString& title) {
-    QWidget* pageWidget = m_pages->widget(page);
+    QWidget* pageWidget = this->pageWidget(page);
     auto* row = static_cast<QHBoxLayout*>(pageWidget->layout());
 
     Panel panel;

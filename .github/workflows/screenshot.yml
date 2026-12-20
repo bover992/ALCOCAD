@@ -49,6 +49,14 @@ jobs:
             ./unix/librecad -qwindowgeometry 1920x1080+0+0 > shots/log.txt 2>&1 &
             sleep 25
             import -window root shots/main.png
+            kill %1
+          ' || true
+          # Schermo stretto, come un portatile con ridimensionamento al 150%.
+          xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
+            ./unix/librecad -qwindowgeometry 1280x800+0+0 > shots/log_small.txt 2>&1 &
+            sleep 25
+            import -window root shots/small.png
+            kill %1
           ' || true
           ls -la shots
 

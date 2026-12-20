@@ -45,6 +45,7 @@ public:
 
 private:
     void build();
+    QWidget* pageWidget(int page) const;
     QToolButton* makeButton(QWidget* parent, const QString& actionName, const QString& label,
                             const QStringList& more);
 
