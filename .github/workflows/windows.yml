@@ -54,11 +54,6 @@ jobs:
         run: cmake --build generated --config Release --parallel
         shell: cmd
 
-      - name: Compile translations (it, en)
-        run: |
-          for %%f in (librecad\ts\*.ts plugins\ts\*.ts) do lrelease.exe "%%f"
-        shell: cmd
-
       - name: Version
         run: |
           $rev = "0.1.${{ github.run_number }}"

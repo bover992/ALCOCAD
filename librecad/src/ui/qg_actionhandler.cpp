@@ -160,6 +160,7 @@ bool QG_ActionHandler::keycode(const QString& code) const {
         const bool result = m_snapManager->tryToProcessSnapActions(type);
         if (!result) {
             setCurrentAction(type);
+            m_lastCommandAction = type;
             return true;
         }
     }
@@ -179,6 +180,14 @@ bool QG_ActionHandler::command(const QString& cmd) const {
     }
 
     if (cmd.isEmpty()) {
+        // ALCOCAD: come in AutoCAD, Invio a vuoto senza comandi attivi ripete l'ultimo comando.
+        const RS_ActionInterface* current = getCurrentAction();
+        const bool idle = current == nullptr || current->rtti() == RS2::ActionDefault;
+        if (idle && m_lastCommandAction != RS2::ActionNone) {
+            bool startInLineMode = m_lastCommandAction == RS2::ActionDrawPolyline;
+            setCurrentAction(m_lastCommandAction, startInLineMode ? &startInLineMode : nullptr);
+            return true;
+        }
         if (LC_GET_BOOL("Keyboard/ToggleFreeSnapOnSpace")) {
             RS_DEBUG->print("QG_ActionHandler::command: toggle Snap Free: begin");
             const bool isSnappingFree = m_snapManager->toggleTemporarySnapFree();
@@ -222,6 +231,7 @@ bool QG_ActionHandler::command(const QString& cmd) const {
                 //not handled yet
                 bool startInLineMode = type == RS2::ActionDrawPolyline;
                 setCurrentAction(type, startInLineMode ? &startInLineMode : nullptr);
+                m_lastCommandAction = type;
             }
             RS_DEBUG->print("QG_ActionHandler::command: current action set");
             return true;

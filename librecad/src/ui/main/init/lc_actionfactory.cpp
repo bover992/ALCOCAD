@@ -942,7 +942,9 @@ void LC_ActionFactory::setDefaultShortcuts(QMap<QString, QAction*>& map, const L
         {"ReloadStyleSheet", QKeySequence("Ctrl+T")},
         {"FileClose", QKeySequence::Close},
         {"FileCloseAll", QKeySequence("Shift+" + QKeySequence(QKeySequence::Close).toString())},
-        {"ViewGrid", QKeySequence(Qt::CTRL | Qt::Key_G)},
+        // ALCOCAD: F7 griglia, F9 snap alla griglia, come in AutoCAD.
+        {"ViewGrid", QKeySequence(Qt::Key_F7)},
+        {"SnapGrid", QKeySequence(Qt::Key_F9)},
         // todo - it's better to replace to something different.... ctrl+d is rather for duplicate
         {"ViewDraft", QKeySequence(Qt::CTRL | Qt::Key_D)},
         {"ViewStatusBar", QKeySequence(Qt::CTRL | Qt::Key_I)},

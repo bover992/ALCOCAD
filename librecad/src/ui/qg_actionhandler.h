@@ -73,6 +73,8 @@ private:
     RS_Document* m_document {nullptr};
     LC_DefaultActionContext* m_actionContext{nullptr};
     LC_SnapManager* m_snapManager {nullptr};
+    // ALCOCAD: ultimo comando digitato, ripetuto con Invio/Spazio a vuoto come in AutoCAD.
+    mutable RS2::ActionType m_lastCommandAction {RS2::ActionNone};
 };
 
 #endif

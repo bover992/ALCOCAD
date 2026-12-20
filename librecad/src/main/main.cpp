@@ -407,12 +407,13 @@ int main(int argc, char** argv) {
     const auto versionStr = XSTR(LC_VERSION);
 
     LC_Application app(argc, argv);
-    QCoreApplication::setOrganizationName("LibreCAD");
+    QCoreApplication::setOrganizationName("ALCO INGEGNERIA");
+    QGuiApplication::setApplicationDisplayName("ALCOCAD");
     // Application name is "LibreCAD-<schemaMajor>" so each major release
     // line gets its own QSettings backing store. RS_Settings::init() picks
     // up the prior-major store on first launch and copies it in.
     QCoreApplication::setApplicationName(
-        QStringLiteral("LibreCAD-%1").arg(RS_Settings::LC_SETTINGS_SCHEMA_MAJOR));
+        QStringLiteral("ALCOCAD-%1").arg(RS_Settings::LC_SETTINGS_SCHEMA_MAJOR));
     QCoreApplication::setApplicationVersion(versionStr);
 
 
@@ -516,12 +517,8 @@ int main(int argc, char** argv) {
     app.installEventFilter(&appWin);
 #endif
     RS_DEBUG->print("main: setting caption");
-    QString mainWinTitle = applicationName;
-
-    const bool showVersionInTitle = LC_GET_ONE_BOOL("Startup","ShowVersionInTitle", true);
-    if (showVersionInTitle) {
-        mainWinTitle = applicationName + " [" + versionStr + "]";
-    }
+    // ALCOCAD: titolo fisso, senza numero di versione.
+    const QString mainWinTitle = QStringLiteral("ALCOCAD");
 
     appWin.setWindowTitle(mainWinTitle);
 

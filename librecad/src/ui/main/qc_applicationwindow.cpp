@@ -971,12 +971,11 @@ void QC_ApplicationWindow::applyDefaultDockSizes() {
         resizeDocks({command}, {140}, Qt::Vertical);
 }
 
+// ALCOCAD: niente controllo aggiornamenti di LibreCAD.
 void QC_ApplicationWindow::checkForNewVersion() const {
-    m_releaseChecker->checkForNewVersion();
 }
 
 void QC_ApplicationWindow::forceCheckForNewVersion() const {
-    m_releaseChecker->checkForNewVersion(true);
 }
 
 void QC_ApplicationWindow::onNewVersionAvailable() const {

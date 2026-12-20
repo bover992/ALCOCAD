@@ -33,6 +33,7 @@
 #include <algorithm>
 #include <vector>
 
+#include "lc_acadaliases.h"
 #include "lc_commandItems.h"
 #include "rs_debug.h"
 #include "rs_dialogfactory.h"
@@ -257,6 +258,20 @@ void RS_Commands::reloadTranslations() {
         m_revTranslation[translation] = command;
         if (m_shortCommands.count(translation) == 1) {
             m_shortCommands[command] = m_shortCommands[translation];
+        }
+    }
+
+    // ALCOCAD: alias in stile AutoCAD (italiano e inglese). Prevalgono sui
+    // comandi di LibreCAD con lo stesso nome; il file alias dell'utente,
+    // applicato subito sotto, resta prioritario.
+    for (const auto& group : lc_acad::g_acadAliases) {
+        for (const char* name : group.names) {
+            const QString alias = QString::fromUtf8(name);
+            if (m_mainCommands.count(alias) == 1) {
+                m_mainCommands[alias] = group.action;
+            } else {
+                m_shortCommands[alias] = group.action;
+            }
         }
     }
 
