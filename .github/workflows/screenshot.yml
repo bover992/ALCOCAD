@@ -54,7 +54,7 @@ jobs:
           run_shot() {
             export HOME=$(mktemp -d)
             xvfb-run -a -s "-screen 0 $1x24" bash -c "
-              ALCOCAD_DEBUG_LAYOUT=1 ./unix/librecad -qwindowgeometry $1+0+0 > shots/log_$2.txt 2>&1 &
+              QT_DEBUG_PLUGINS=1 ALCOCAD_DEBUG_LAYOUT=1 ./unix/librecad -qwindowgeometry $1+0+0 > shots/log_$2.txt 2>&1 &
               sleep 25
               import -window root shots/$2.png
               kill %1
