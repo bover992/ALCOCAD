@@ -48,6 +48,8 @@
 #include <QSettings>
 #include <QSplashScreen>
 #include <QTimer>
+#include <QDockWidget>
+#include <QDebug>
 #include <QToolBar>
 #include <clocale>
 
@@ -590,6 +592,18 @@ int main(int argc, char** argv) {
     }
     else {
         appWin.show();
+    }
+
+    // ALCOCAD: diagnostica della disposizione dei pannelli (solo con ALCOCAD_DEBUG_LAYOUT=1).
+    if (qEnvironmentVariableIsSet("ALCOCAD_DEBUG_LAYOUT")) {
+        QTimer::singleShot(15000, &appWin, [&appWin]() {
+            qWarning() << "ALCOCAD layout: window" << appWin.size() << "min" << appWin.minimumSizeHint();
+            for (QDockWidget* dock : appWin.findChildren<QDockWidget*>()) {
+                qWarning() << "  dock" << dock->objectName() << "hidden" << dock->isHidden()
+                           << "area" << appWin.dockWidgetArea(dock) << "geom" << dock->geometry()
+                           << "min" << dock->minimumSizeHint();
+            }
+        });
     }
 
     RS_DEBUG->print("main: set focus");
