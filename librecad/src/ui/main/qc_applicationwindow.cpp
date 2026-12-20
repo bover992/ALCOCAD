@@ -535,9 +535,13 @@ void QC_ApplicationWindow::applyRequestedDockVisibility() {
         if (dock->objectName().isEmpty()) continue;
         const bool areaEnabled = dock->isFloating() ? m_floatingDocksRequested
             : dockAreaRequested(dockWidgetArea(dock));
-        const bool visible = m_requestedDockVisibility.value(
+        bool visible = m_requestedDockVisibility.value(
             dock->objectName(), m_factoryDockVisibility.value(dock->objectName(), true))
             && areaEnabled && !m_autoCollapsedGroups.contains(dockGroupKey(dock));
+        // ALCOCAD: la riga di comando resta sempre visibile, come in AutoCAD.
+        if (dock->objectName() == QLatin1String("command_dockwidget") && !dock->isFloating()) {
+            visible = true;
+        }
         dock->setVisible(visible);
     }
     for (QDockWidget* dock : findChildren<QDockWidget*>()) {
