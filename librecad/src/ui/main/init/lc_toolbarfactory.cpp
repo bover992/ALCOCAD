@@ -21,6 +21,8 @@
  ******************************************************************************/
 #include "lc_toolbarfactory.h"
 
+#include "lc_acadribbon.h"
+
 #include <QMenu>
 #include <QSettings>
 
@@ -254,27 +256,38 @@ void LC_ToolbarFactory::createStandardToolbars(){
     const auto creators = createCreatorsToolbar(tbPolicy);
     const auto preferences = createPreferencesToolbar(tbPolicy);
 
-    addToTop(infoCursor);
-    addToTop(file);
-    addToTop(edit);
-    addToTop(view);
-    addToTop(perspectivesToolbar);
-    addToTop(viewsList);
-    addToTop(ucsList);
-    addToTop(preferences);
-    m_appWin->addToolBarBreak();
-    addToTop(pen);
-    addToTop(entityLayers);
-    addToTop(m_appWin->m_toolOptionsToolbar);
-    addToLeft(order);
+    // ALCOCAD: barra multifunzione in stile AutoCAD al posto delle barre di icone.
+    auto* ribbon = new LC_AcadRibbon(m_agm, m_appWin);
+    // Colore, tipo e spessore linea nel pannello Proprietà della scheda Inizio, come in AutoCAD.
+    pen->setOrientation(Qt::Horizontal);
+    pen->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    ribbon->addWidgetPanel(0, tr("Proprietà oggetto"), pen);
+    ribbon->addWidgetPanel(0, tr("Layer"), entityLayers);
 
+    auto* ribbonBar = new QToolBar(tr("Barra multifunzione"), m_appWin);
+    ribbonBar->setObjectName("acad_ribbon_toolbar");
+    ribbonBar->setMovable(false);
+    ribbonBar->setFloatable(false);
+    ribbonBar->setAllowedAreas(Qt::TopToolBarArea);
+    ribbonBar->setProperty("_group", 1);
+    ribbonBar->addWidget(ribbon);
+    addToTop(ribbonBar);
+    m_appWin->addToolBarBreak();
+    addToTop(m_appWin->m_toolOptionsToolbar);
+
+    // Le vecchie barre restano disponibili dal menu Visualizza > Barre, ma nascoste.
+    for (QToolBar* hidden : {infoCursor, file, edit, view, perspectivesToolbar, viewsList, ucsList,
+                             preferences, order, dockareas, creators}) {
+        addToTop(hidden);
+        hidden->hide();
+    }
+
+    // Snap a oggetto in basso, come la barra di stato di AutoCAD.
     addToBottom(snap);
 #ifdef SEPARATE_SELECTION_TOLBAR
     auto selection = createSelectionToolbar(tbPolicy);
     addToBottom(selection);
 #endif
-    addToBottom(dockareas);
-    addToBottom(creators);
 }
 
 QToolBar* LC_ToolbarFactory::createInfoCursorToolbar(const QSizePolicy &tbPolicy) {

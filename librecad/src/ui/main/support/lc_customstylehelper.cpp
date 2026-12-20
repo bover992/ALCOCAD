@@ -45,7 +45,7 @@ void LC_CustomStyleHelper::loadFromSettings() {
             QApplication::setStyle(QStyleFactory::create(style));
         }
 
-        const QString sheet_path = LC_GET_STR("StyleSheet", "");
+        const QString sheet_path = LC_GET_STR("StyleSheet", "alcocad");
         if (LC_GET_BOOL("AllowStyleSheet", true) && loadStyleSheet(sheet_path)) {
             m_styleSheetPath = sheet_path;
         }

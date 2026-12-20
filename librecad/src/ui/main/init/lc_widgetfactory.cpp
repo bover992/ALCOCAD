@@ -80,7 +80,7 @@ void LC_WidgetFactory::initWidgets(){
 }
 
 void LC_WidgetFactory::initLeftCADSidebar(){
-    const bool enable_left_sidebar = LC_GET_ONE_BOOL("Startup", "EnableLeftSidebar", true);
+    const bool enable_left_sidebar = LC_GET_ONE_BOOL("Startup", "EnableLeftSidebar", false);
     if (enable_left_sidebar) {
         const bool cadSidebarUngrouped = LC_GET_ONE_BOOL("Startup", "CADSideBarUngrouped", false);
         LC_GROUP("Widgets"); {
@@ -381,9 +381,14 @@ void LC_WidgetFactory::createRightSidebar(QG_ActionHandler* actionHandler){
     m_appWin->tabifyDockWidget(dock_quick_info, dock_property_sheet);
     m_appWin->tabifyDockWidget(dock_property_sheet, dock_ucss);
     m_appWin->tabifyDockWidget(dock_ucss, dock_views);
-    // Below the tabs, so that the Command Line and the Layer List are both shown (as in 2.2.x)
-    m_appWin->addDockWidget(Qt::RightDockWidgetArea, dock_command, Qt::Vertical);
-    dock_layer->raise();
+    // ALCOCAD: riga di comando in basso, a tutta larghezza, come in AutoCAD.
+    m_appWin->addDockWidget(Qt::BottomDockWidgetArea, dock_command);
+    // A destra solo Proprietà, Layer e Blocchi; gli altri pannelli si riaprono dal menu.
+    for (QDockWidget* hidden : {dock_library, dock_pen_wiz, dock_pen_palette, dock_layer_tree,
+                                dock_quick_info, dock_ucss, dock_views}) {
+        hidden->hide();
+    }
+    dock_property_sheet->raise();
 
     updateDockWidgetsTitleBarType(m_appWin, verticalTitle);
 

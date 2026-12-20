@@ -1,0 +1,56 @@
+/****************************************************************************
+**
+** This file is part of ALCOCAD, based on LibreCAD.
+** Licensed under the GNU General Public License version 2.
+**
+** Barra multifunzione in stile AutoCAD: schede in alto, pannelli con
+** pulsanti grandi e piccoli, titolo del pannello in basso.
+**
+****************************************************************************/
+#ifndef LC_ACADRIBBON_H
+#define LC_ACADRIBBON_H
+
+#include <QStringList>
+#include <QWidget>
+
+class LC_ActionGroupManager;
+class QBoxLayout;
+class QGridLayout;
+class QStackedWidget;
+class QTabBar;
+class QToolButton;
+class QHBoxLayout;
+
+class LC_AcadRibbon : public QWidget {
+    Q_OBJECT
+public:
+    LC_AcadRibbon(LC_ActionGroupManager* agm, QWidget* parent);
+
+    // Pannello che ospita un widget esistente (es. barra penna: colore, tipo e spessore linea).
+    void addWidgetPanel(int page, const QString& title, QWidget* widget);
+
+    struct Panel {
+        QWidget* frame{nullptr};
+        QHBoxLayout* content{nullptr};
+        QGridLayout* small{nullptr};
+        int smallCount{0};
+    };
+
+    int addPage(const QString& title);
+    Panel addPanel(int page, const QString& title);
+    QToolButton* bigButton(Panel& panel, const QString& actionName, const QString& label,
+                           const QStringList& more = {});
+    QToolButton* smallButton(Panel& panel, const QString& actionName, const QString& label,
+                             const QStringList& more = {});
+
+private:
+    void build();
+    QToolButton* makeButton(QWidget* parent, const QString& actionName, const QString& label,
+                            const QStringList& more);
+
+    LC_ActionGroupManager* m_agm{nullptr};
+    QTabBar* m_tabs{nullptr};
+    QStackedWidget* m_pages{nullptr};
+};
+
+#endif // LC_ACADRIBBON_H

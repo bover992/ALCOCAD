@@ -1,0 +1,174 @@
+/* ALCOCAD — tema grigio scuro in stile AutoCAD */
+
+QWidget {
+    background-color: #343b46;
+    color: #e4e6ea;
+    selection-background-color: #2f6fa3;
+    selection-color: #ffffff;
+}
+
+QMainWindow, QMainWindow::separator {
+    background-color: #2b313a;
+}
+QMainWindow::separator { width: 3px; height: 3px; }
+QMainWindow::separator:hover { background-color: #4ba3d9; }
+
+QToolTip {
+    background-color: #f3f3f3;
+    color: #1e1e1e;
+    border: 1px solid #8a8a8a;
+    padding: 3px;
+}
+
+/* ---- Menu ---- */
+QMenuBar {
+    background-color: #2b313a;
+    color: #dfe3e8;
+}
+QMenuBar::item { padding: 3px 8px; background: transparent; }
+QMenuBar::item:selected { background-color: #3e4653; }
+QMenu {
+    background-color: #2f3540;
+    border: 1px solid #1f242b;
+    padding: 2px;
+}
+QMenu::item { padding: 4px 24px 4px 24px; }
+QMenu::item:selected { background-color: #2f6fa3; color: #ffffff; }
+QMenu::item:disabled { color: #7c8490; }
+QMenu::separator { height: 1px; background: #4a5260; margin: 3px 6px; }
+
+/* ---- Barra multifunzione ---- */
+QToolBar#acad_ribbon_toolbar {
+    background-color: #2b313a;
+    border: none;
+    padding: 0;
+    spacing: 0;
+}
+QWidget#AcadRibbon { background-color: #2b313a; }
+QTabBar#AcadRibbonTabs { background-color: #2b313a; }
+QTabBar#AcadRibbonTabs::tab {
+    background: transparent;
+    color: #c9ced6;
+    padding: 4px 14px;
+    border: none;
+    margin-right: 1px;
+}
+QTabBar#AcadRibbonTabs::tab:hover { color: #ffffff; background-color: #353c47; }
+QTabBar#AcadRibbonTabs::tab:selected {
+    background-color: #3b4350;
+    color: #ffffff;
+    border-top: 2px solid #4ba3d9;
+}
+QStackedWidget#AcadRibbonPages, QWidget#AcadRibbonPage { background-color: #3b4350; }
+QFrame#AcadRibbonPanel {
+    background-color: #3b4350;
+    border-right: 1px solid #4b5462;
+}
+QFrame#AcadRibbonPanel QWidget { background-color: transparent; }
+QLabel#AcadRibbonPanelTitle {
+    background-color: #333a46;
+    color: #b8bec8;
+    padding: 1px 4px;
+    font-size: 8pt;
+}
+QToolButton#AcadRibbonBig, QToolButton#AcadRibbonSmall {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    color: #e8eaee;
+    padding: 1px 3px;
+}
+QToolButton#AcadRibbonBig:hover, QToolButton#AcadRibbonSmall:hover {
+    background-color: #4a5463;
+    border: 1px solid #5f6b7c;
+}
+QToolButton#AcadRibbonBig:pressed, QToolButton#AcadRibbonSmall:pressed,
+QToolButton#AcadRibbonBig:checked, QToolButton#AcadRibbonSmall:checked {
+    background-color: #2f6fa3;
+    border: 1px solid #4ba3d9;
+}
+
+/* ---- Barre degli strumenti ---- */
+QToolBar {
+    background-color: #2f3540;
+    border: none;
+    spacing: 2px;
+    padding: 1px;
+}
+QToolBar::separator { background: #4a5260; width: 1px; margin: 3px; }
+QToolButton {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    padding: 2px;
+}
+QToolButton:hover { background-color: #4a5463; border-color: #5f6b7c; }
+QToolButton:checked { background-color: #2f6fa3; border-color: #4ba3d9; }
+
+/* ---- Pannelli laterali e riga di comando ---- */
+QDockWidget {
+    color: #dfe3e8;
+    titlebar-close-icon: none;
+}
+QDockWidget::title {
+    background-color: #2b313a;
+    padding: 4px 6px;
+    text-align: left;
+}
+QTabBar::tab {
+    background-color: #2f3540;
+    color: #c9ced6;
+    padding: 4px 10px;
+    border: 1px solid #262b33;
+}
+QTabBar::tab:selected { background-color: #3b4350; color: #ffffff; }
+QTabBar::tab:hover { color: #ffffff; }
+
+/* ---- Campi ---- */
+QLineEdit, QTextEdit, QPlainTextEdit, QSpinBox, QDoubleSpinBox, QComboBox {
+    background-color: #262b33;
+    color: #f0f0f0;
+    border: 1px solid #4a5260;
+    border-radius: 2px;
+    padding: 2px 4px;
+}
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus { border-color: #4ba3d9; }
+QComboBox QAbstractItemView {
+    background-color: #2f3540;
+    selection-background-color: #2f6fa3;
+}
+QTreeView, QListView, QTableView, QTableWidget, QTreeWidget, QListWidget {
+    background-color: #2b313a;
+    alternate-background-color: #303742;
+    border: 1px solid #262b33;
+}
+QHeaderView::section {
+    background-color: #343b46;
+    color: #c9ced6;
+    padding: 3px;
+    border: 1px solid #262b33;
+}
+QPushButton {
+    background-color: #46505f;
+    color: #f0f0f0;
+    border: 1px solid #5a6474;
+    border-radius: 2px;
+    padding: 4px 12px;
+}
+QPushButton:hover { background-color: #525d6e; }
+QPushButton:pressed, QPushButton:default { border-color: #4ba3d9; }
+
+QScrollBar:vertical { background: #2b313a; width: 12px; }
+QScrollBar:horizontal { background: #2b313a; height: 12px; }
+QScrollBar::handle { background: #4d5665; border-radius: 4px; min-height: 20px; min-width: 20px; }
+QScrollBar::handle:hover { background: #5d6878; }
+QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
+
+QStatusBar {
+    background-color: #2b313a;
+    color: #c9ced6;
+}
+QStatusBar::item { border: none; }
+
+/* Area dei disegni */
+QMdiArea { background-color: #1f2329; }

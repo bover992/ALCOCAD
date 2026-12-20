@@ -58,6 +58,9 @@
 #include "lc_application.h"
 #include "lc_crash_handler.h"
 #include "main.h"
+#include <QStyleHints>
+#include <QPalette>
+#include <QStyleFactory>
 
 #include "lc_iconcolorsoptions.h"
 #include "lc_releasechecker.h"
@@ -414,6 +417,35 @@ int main(int argc, char** argv) {
     const auto versionStr = XSTR(LC_VERSION);
 
     LC_Application app(argc, argv);
+    // ALCOCAD: tema scuro in stile AutoCAD. Stile Fusion e tavolozza scura prima di
+    // creare icone e finestre, così le icone vengono colorate per lo sfondo scuro.
+    QApplication::setStyle(QStyleFactory::create("Fusion"));
+    {
+        QPalette pal;
+        const QColor window(0x34, 0x3b, 0x46);
+        const QColor base(0x26, 0x2b, 0x33);
+        const QColor text(0xe4, 0xe6, 0xea);
+        pal.setColor(QPalette::Window, window);
+        pal.setColor(QPalette::WindowText, text);
+        pal.setColor(QPalette::Base, base);
+        pal.setColor(QPalette::AlternateBase, QColor(0x30, 0x37, 0x42));
+        pal.setColor(QPalette::ToolTipBase, QColor(0xf3, 0xf3, 0xf3));
+        pal.setColor(QPalette::ToolTipText, QColor(0x1e, 0x1e, 0x1e));
+        pal.setColor(QPalette::Text, text);
+        pal.setColor(QPalette::Button, QColor(0x46, 0x50, 0x5f));
+        pal.setColor(QPalette::ButtonText, text);
+        pal.setColor(QPalette::BrightText, Qt::white);
+        pal.setColor(QPalette::Highlight, QColor(0x2f, 0x6f, 0xa3));
+        pal.setColor(QPalette::HighlightedText, Qt::white);
+        pal.setColor(QPalette::Link, QColor(0x4b, 0xa3, 0xd9));
+        pal.setColor(QPalette::Disabled, QPalette::Text, QColor(0x7c, 0x84, 0x90));
+        pal.setColor(QPalette::Disabled, QPalette::WindowText, QColor(0x7c, 0x84, 0x90));
+        pal.setColor(QPalette::Disabled, QPalette::ButtonText, QColor(0x7c, 0x84, 0x90));
+        QApplication::setPalette(pal);
+    }
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+    QGuiApplication::styleHints()->setColorScheme(Qt::ColorScheme::Dark);
+#endif
     QCoreApplication::setOrganizationName("ALCO INGEGNERIA");
     QGuiApplication::setApplicationDisplayName("ALCOCAD");
     // Application name is "LibreCAD-<schemaMajor>" so each major release

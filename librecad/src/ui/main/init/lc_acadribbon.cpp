@@ -1,0 +1,325 @@
+/****************************************************************************
+**
+** This file is part of ALCOCAD, based on LibreCAD.
+** Licensed under the GNU General Public License version 2.
+**
+****************************************************************************/
+#include "lc_acadribbon.h"
+
+#include <QAction>
+#include <QFrame>
+#include <QGridLayout>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QStackedWidget>
+#include <QTabBar>
+#include <QToolButton>
+#include <QVBoxLayout>
+
+#include "lc_actiongroupmanager.h"
+
+namespace {
+constexpr int BIG_ICON = 32;
+constexpr int SMALL_ICON = 16;
+constexpr int SMALL_ROWS = 3;
+}
+
+LC_AcadRibbon::LC_AcadRibbon(LC_ActionGroupManager* agm, QWidget* parent)
+    : QWidget(parent), m_agm(agm) {
+    setObjectName("AcadRibbon");
+    setAttribute(Qt::WA_StyledBackground, true);
+
+    auto* layout = new QVBoxLayout(this);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
+
+    m_tabs = new QTabBar(this);
+    m_tabs->setObjectName("AcadRibbonTabs");
+    m_tabs->setDrawBase(false);
+    m_tabs->setExpanding(false);
+    m_tabs->setFocusPolicy(Qt::NoFocus);
+    layout->addWidget(m_tabs);
+
+    m_pages = new QStackedWidget(this);
+    m_pages->setObjectName("AcadRibbonPages");
+    layout->addWidget(m_pages);
+
+    connect(m_tabs, &QTabBar::currentChanged, m_pages, &QStackedWidget::setCurrentIndex);
+    // Doppio clic sulla scheda: riduce/espande la barra, come in AutoCAD.
+    connect(m_tabs, &QTabBar::tabBarDoubleClicked, this, [this](int) {
+        m_pages->setVisible(!m_pages->isVisible());
+    });
+
+    build();
+    m_tabs->setCurrentIndex(0);
+}
+
+int LC_AcadRibbon::addPage(const QString& title) {
+    auto* page = new QWidget(m_pages);
+    page->setObjectName("AcadRibbonPage");
+    auto* row = new QHBoxLayout(page);
+    row->setContentsMargins(4, 2, 4, 0);
+    row->setSpacing(0);
+    row->addStretch(1);
+    m_pages->addWidget(page);
+    m_tabs->addTab(title);
+    return m_pages->count() - 1;
+}
+
+LC_AcadRibbon::Panel LC_AcadRibbon::addPanel(const int page, const QString& title) {
+    QWidget* pageWidget = m_pages->widget(page);
+    auto* row = static_cast<QHBoxLayout*>(pageWidget->layout());
+
+    Panel panel;
+    panel.frame = new QFrame(pageWidget);
+    panel.frame->setObjectName("AcadRibbonPanel");
+    auto* v = new QVBoxLayout(panel.frame);
+    v->setContentsMargins(4, 2, 4, 0);
+    v->setSpacing(0);
+
+    panel.content = new QHBoxLayout();
+    panel.content->setSpacing(2);
+    v->addLayout(panel.content, 1);
+
+    panel.small = new QGridLayout();
+    panel.small->setSpacing(0);
+    panel.small->setContentsMargins(0, 0, 0, 0);
+    panel.content->addLayout(panel.small);
+
+    auto* label = new QLabel(title, panel.frame);
+    label->setObjectName("AcadRibbonPanelTitle");
+    label->setAlignment(Qt::AlignCenter);
+    v->addWidget(label);
+
+    // Prima dello stretch finale.
+    row->insertWidget(row->count() - 1, panel.frame);
+    return panel;
+}
+
+QToolButton* LC_AcadRibbon::makeButton(QWidget* parent, const QString& actionName, const QString& label,
+                                       const QStringList& more) {
+    QAction* action = m_agm->getActionByName(actionName);
+    if (action == nullptr) {
+        return nullptr;
+    }
+    auto* button = new QToolButton(parent);
+    button->setDefaultAction(action);
+    button->setAutoRaise(true);
+    button->setFocusPolicy(Qt::NoFocus);
+    QString tip = action->toolTip();
+    if (tip.isEmpty()) {
+        tip = action->text();
+    }
+    button->setToolTip(tip.remove('&'));
+    bool hasMenu = false;
+    for (const QString& name : more) {
+        if (QAction* extra = m_agm->getActionByName(name)) {
+            button->addAction(extra);
+            hasMenu = true;
+        }
+    }
+    if (hasMenu) {
+        button->setPopupMode(QToolButton::MenuButtonPopup);
+    }
+    // Etichetta corta in italiano: AutoCAD mostra "Linea", non "Linea da 2 punti".
+    button->setText(label);
+    return button;
+}
+
+QToolButton* LC_AcadRibbon::bigButton(Panel& panel, const QString& actionName, const QString& label,
+                                      const QStringList& more) {
+    QToolButton* button = makeButton(panel.frame, actionName, label, more);
+    if (button == nullptr) {
+        return nullptr;
+    }
+    button->setObjectName("AcadRibbonBig");
+    button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+    button->setIconSize(QSize(BIG_ICON, BIG_ICON));
+    button->setMinimumWidth(52);
+    button->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
+    // I pulsanti grandi stanno prima della griglia dei piccoli.
+    panel.content->insertWidget(panel.content->count() - 1, button);
+    return button;
+}
+
+QToolButton* LC_AcadRibbon::smallButton(Panel& panel, const QString& actionName, const QString& label,
+                                        const QStringList& more) {
+    QToolButton* button = makeButton(panel.frame, actionName, label, more);
+    if (button == nullptr) {
+        return nullptr;
+    }
+    button->setObjectName("AcadRibbonSmall");
+    button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    button->setIconSize(QSize(SMALL_ICON, SMALL_ICON));
+    button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    const int row = panel.smallCount % SMALL_ROWS;
+    const int col = panel.smallCount / SMALL_ROWS;
+    panel.small->addWidget(button, row, col);
+    ++panel.smallCount;
+    return button;
+}
+
+void LC_AcadRibbon::addWidgetPanel(const int page, const QString& title, QWidget* widget) {
+    if (widget == nullptr) {
+        return;
+    }
+    Panel panel = addPanel(page, title);
+    widget->setParent(panel.frame);
+    panel.content->insertWidget(0, widget);
+    widget->show();
+}
+
+void LC_AcadRibbon::build() {
+    // ---------------- Inizio ----------------
+    const int home = addPage(tr("Inizio"));
+    {
+        Panel p = addPanel(home, tr("Disegna"));
+        bigButton(p, "DrawLine", tr("Linea"), {"DrawLineAngle", "DrawLineHorizontal", "DrawLineVertical",
+                                                "DrawLineParallel", "DrawLineParallelThrough", "DrawLineBisector",
+                                                "DrawLineOrthogonal", "DrawLineTangent1", "DrawLineTangent2"});
+        bigButton(p, "DrawPolyline", tr("Polilinea"));
+        bigButton(p, "DrawCircleCR", tr("Cerchio"), {"DrawCircleCR", "DrawCircle2PR", "DrawCircle2P", "DrawCircle3P",
+                                                     "DrawCircleTan2", "DrawCircleTan3", "DrawCircleInscribe"});
+        bigButton(p, "DrawArc3P", tr("Arco"), {"DrawArc3P", "DrawArc", "DrawArcTangential", "DrawArc2PRadius",
+                                               "DrawArc2PAngle", "DrawArc2PLength", "DrawArc2PHeight"});
+        smallButton(p, "DrawLineRectangle", tr("Rettangolo"), {"DrawLineRectangle", "DrawLineRectangle1Point",
+                                                               "DrawLineRectangle2Points", "DrawLineRectangle3Points"});
+        smallButton(p, "DrawLinePolygonCenCor", tr("Poligono"), {"DrawLinePolygonCenCor", "DrawLinePolygonCenTan",
+                                                                 "DrawLinePolygonCorCor", "DrawLinePolygonSideSide"});
+        smallButton(p, "DrawEllipseAxis", tr("Ellisse"), {"DrawEllipseAxis", "DrawEllipseFociPoint", "DrawEllipse4Points",
+                                                          "DrawEllipseCenter3Points", "DrawEllipseArcAxis"});
+        smallButton(p, "DrawSpline", tr("Spline"), {"DrawSpline", "DrawSplinePoints"});
+        smallButton(p, "DrawHatch", tr("Tratteggio"));
+        smallButton(p, "DrawPoint", tr("Punto"), {"DrawPoint", "DrawSliceDivideLine", "DrawSliceDivideCircle"});
+    }
+    {
+        Panel p = addPanel(home, tr("Modifica"));
+        smallButton(p, "ModifyMove", tr("Sposta"));
+        smallButton(p, "ModifyRotate", tr("Ruota"));
+        smallButton(p, "ModifyTrim", tr("Taglia/Estendi"), {"ModifyTrim", "ModifyTrim2", "ModifyTrimBatch"});
+        smallButton(p, "ModifyDuplicate", tr("Duplica"));
+        smallButton(p, "ModifyMirror", tr("Specchio"));
+        smallButton(p, "ModifyRound", tr("Raccordo"), {"ModifyRound", "ModifyBevel"});
+        smallButton(p, "ModifyStretch", tr("Stira"));
+        smallButton(p, "ModifyScale", tr("Scala"));
+        smallButton(p, "ModifyOffset", tr("Offset"));
+        smallButton(p, "ModifyDelete", tr("Cancella"));
+        smallButton(p, "BlocksExplode", tr("Esplodi"), {"BlocksExplode", "ModifyExplodeText"});
+        smallButton(p, "ModifyCut", tr("Spezza"), {"ModifyCut", "ModifyBreakDivide", "ModifyLineGap"});
+        smallButton(p, "ModifyTrimAmount", tr("Allunga"));
+        smallButton(p, "PolylineSegment", tr("Unisci"), {"PolylineSegment", "ModifyLineJoin"});
+        smallButton(p, "ModifyAlign", tr("Allinea"), {"ModifyAlign", "ModifyAlignOne", "ModifyAlignRef"});
+    }
+    {
+        Panel p = addPanel(home, tr("Annotazione"));
+        bigButton(p, "DrawMText", tr("Testo"), {"DrawMText", "DrawText"});
+        bigButton(p, "DimLinear", tr("Quota"), {"DimLinear", "DimAligned", "DimAngular", "DimRadial",
+                                                "DimDiametric", "DimArc", "DimOrdinate", "DimBaseline", "DimContinue"});
+        smallButton(p, "DimLeader", tr("Direttrice"));
+        smallButton(p, "DimRegenerate", tr("Aggiorna quote"));
+    }
+    {
+        Panel p = addPanel(home, tr("Blocco"));
+        bigButton(p, "BlocksInsert", tr("Inserisci"));
+        smallButton(p, "BlocksCreate", tr("Crea"));
+        smallButton(p, "BlocksEdit", tr("Modifica"));
+        smallButton(p, "ModifyAttributes", tr("Attributi"));
+    }
+    {
+        Panel p = addPanel(home, tr("Proprietà"));
+        bigButton(p, "ModifyEntity", tr("Proprietà"));
+        smallButton(p, "PenPick", tr("Preleva"), {"PenPick", "PenPickResolved"});
+        smallButton(p, "PenApply", tr("Corrispondenza"));
+        smallButton(p, "PenSyncFromLayer", tr("DaLayer"));
+    }
+    {
+        Panel p = addPanel(home, tr("Utilità"));
+        bigButton(p, "InfoDist", tr("Misura"), {"InfoDist", "InfoDist2", "InfoDist3", "InfoAngle",
+                                                "InfoArea", "InfoTotalLength", "InfoPoint"});
+        smallButton(p, "SelectAll", tr("Seleziona tutto"));
+        smallButton(p, "SelectQuick", tr("Selezione rapida"));
+        smallButton(p, "SelectInvert", tr("Inverti selezione"));
+    }
+    {
+        Panel p = addPanel(home, tr("Appunti"));
+        bigButton(p, "EditPaste", tr("Incolla"), {"EditPaste", "EditPasteTransform"});
+        smallButton(p, "EditCopy", tr("Copia"));
+        smallButton(p, "EditCut", tr("Taglia"));
+    }
+
+    // ---------------- Inserisci ----------------
+    const int insert = addPage(tr("Inserisci"));
+    {
+        Panel p = addPanel(insert, tr("Blocco"));
+        bigButton(p, "BlocksInsert", tr("Inserisci"));
+        bigButton(p, "BlocksCreate", tr("Crea blocco"));
+        smallButton(p, "BlocksEdit", tr("Modifica"));
+        smallButton(p, "BlocksSave", tr("Salva su file"));
+        smallButton(p, "BlocksImport", tr("Importa"));
+    }
+    {
+        Panel p = addPanel(insert, tr("Riferimento"));
+        bigButton(p, "DrawImage", tr("Immagine"));
+    }
+
+    // ---------------- Annota ----------------
+    const int annotate = addPage(tr("Annota"));
+    {
+        Panel p = addPanel(annotate, tr("Testo"));
+        bigButton(p, "DrawMText", tr("Testo multiplo"));
+        bigButton(p, "DrawText", tr("Testo singolo"));
+    }
+    {
+        Panel p = addPanel(annotate, tr("Quote"));
+        bigButton(p, "DimLinear", tr("Lineare"));
+        bigButton(p, "DimAligned", tr("Allineata"));
+        smallButton(p, "DimAngular", tr("Angolare"));
+        smallButton(p, "DimRadial", tr("Raggio"));
+        smallButton(p, "DimDiametric", tr("Diametro"));
+        smallButton(p, "DimArc", tr("Lunghezza arco"));
+        smallButton(p, "DimOrdinate", tr("Coordinata"));
+        smallButton(p, "DimBaseline", tr("Linea base"));
+        smallButton(p, "DimContinue", tr("Continua"));
+        smallButton(p, "DimLeader", tr("Direttrice"));
+        smallButton(p, "DimRegenerate", tr("Aggiorna"));
+    }
+
+    // ---------------- Vista ----------------
+    const int view = addPage(tr("Vista"));
+    {
+        Panel p = addPanel(view, tr("Navigazione"));
+        bigButton(p, "ZoomAuto", tr("Estensioni"));
+        bigButton(p, "ZoomWindow", tr("Finestra"));
+        smallButton(p, "ZoomPrevious", tr("Precedente"));
+        smallButton(p, "ZoomPan", tr("Pan"));
+        smallButton(p, "ZoomRedraw", tr("Rigenera"));
+        smallButton(p, "ZoomIn", tr("Zoom +"));
+        smallButton(p, "ZoomOut", tr("Zoom −"));
+    }
+    {
+        Panel p = addPanel(view, tr("Viste"));
+        bigButton(p, "ZoomViewSave", tr("Salva vista"));
+        smallButton(p, "ZoomViewRestore1", tr("Vista 1"));
+        smallButton(p, "ZoomViewRestore2", tr("Vista 2"));
+        smallButton(p, "ZoomViewRestore3", tr("Vista 3"));
+    }
+    {
+        Panel p = addPanel(view, tr("Visualizza"));
+        smallButton(p, "ViewGrid", tr("Griglia"));
+        smallButton(p, "ViewDraft", tr("Bozza"));
+        smallButton(p, "ViewAntialiasing", tr("Antialiasing"));
+    }
+
+    // ---------------- Output ----------------
+    const int output = addPage(tr("Output"));
+    {
+        Panel p = addPanel(output, tr("Stampa"));
+        bigButton(p, "FilePrint", tr("Stampa"));
+        bigButton(p, "FilePrintPreview", tr("Anteprima"));
+        bigButton(p, "FilePrintPDF", tr("Esporta PDF"));
+    }
+    {
+        Panel p = addPanel(output, tr("Esporta"));
+        bigButton(p, "FileExport", tr("Esporta immagine"));
+    }
+}
