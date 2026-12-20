@@ -58,7 +58,7 @@ LC_AcadRibbon::LC_AcadRibbon(LC_ActionGroupManager* agm, QWidget* parent)
     for (int i = 0; i < m_pages->count(); ++i) {
         height = qMax(height, pageWidget(i)->sizeHint().height());
     }
-    m_pages->setFixedHeight(height + 10);
+    m_pages->setFixedHeight(height + 14);
     m_tabs->setCurrentIndex(0);
 }
 
@@ -162,7 +162,10 @@ QToolButton* LC_AcadRibbon::bigButton(Panel& panel, const QString& actionName, c
     button->setIconSize(QSize(BIG_ICON, BIG_ICON));
     // Minimum: mai più stretto della larghezza naturale, così le etichette non si sovrappongono.
     button->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Expanding);
-    button->setMinimumWidth(52);
+    // Spazio per la scritta intera più la freccia del menu, se c'è.
+    const int textWidth = button->fontMetrics().horizontalAdvance(label) + 16;
+    const int arrow = button->popupMode() == QToolButton::MenuButtonPopup ? 16 : 0;
+    button->setMinimumWidth(qMax(52, textWidth + arrow));
     // I pulsanti grandi stanno prima della griglia dei piccoli.
     panel.content->insertWidget(panel.content->count() - 1, button);
     return button;
@@ -225,7 +228,7 @@ void LC_AcadRibbon::build() {
         smallButton(p, "ModifyMove", tr("Sposta"));
         smallButton(p, "ModifyRotate", tr("Ruota"));
         smallButton(p, "ModifyTrim", tr("Taglia/Estendi"), {"ModifyTrim", "ModifyTrim2", "ModifyTrimBatch"});
-        smallButton(p, "ModifyDuplicate", tr("Duplica"));
+        smallButton(p, "ModifyCopyAcad", tr("Copia"));
         smallButton(p, "ModifyMirror", tr("Specchio"));
         smallButton(p, "ModifyRound", tr("Raccordo"), {"ModifyRound", "ModifyBevel"});
         smallButton(p, "ModifyStretch", tr("Stira"));
@@ -260,21 +263,6 @@ void LC_AcadRibbon::build() {
         smallButton(p, "PenApply", tr("Corrispondenza"));
         smallButton(p, "PenSyncFromLayer", tr("DaLayer"));
     }
-    {
-        Panel p = addPanel(home, tr("Utilità"));
-        bigButton(p, "InfoDist", tr("Misura"), {"InfoDist", "InfoDist2", "InfoDist3", "InfoAngle",
-                                                "InfoArea", "InfoTotalLength", "InfoPoint"});
-        smallButton(p, "SelectAll", tr("Seleziona tutto"));
-        smallButton(p, "SelectQuick", tr("Selezione rapida"));
-        smallButton(p, "SelectInvert", tr("Inverti selezione"));
-    }
-    {
-        Panel p = addPanel(home, tr("Appunti"));
-        bigButton(p, "EditPaste", tr("Incolla"), {"EditPaste", "EditPasteTransform"});
-        smallButton(p, "EditCopy", tr("Copia"));
-        smallButton(p, "EditCut", tr("Taglia"));
-    }
-
     // ---------------- Inserisci ----------------
     const int insert = addPage(tr("Inserisci"));
     {
@@ -338,6 +326,14 @@ void LC_AcadRibbon::build() {
         smallButton(p, "ViewAntialiasing", tr("Antialiasing"));
     }
 
+    {
+        Panel p = addPanel(view, tr("Utilità"));
+        bigButton(p, "InfoDist", tr("Misura"), {"InfoDist", "InfoDist2", "InfoDist3", "InfoAngle",
+                                                "InfoArea", "InfoTotalLength", "InfoPoint"});
+        smallButton(p, "SelectAll", tr("Seleziona tutto"));
+        smallButton(p, "SelectQuick", tr("Selezione rapida"));
+        smallButton(p, "SelectInvert", tr("Inverti selezione"));
+    }
     // ---------------- Output ----------------
     const int output = addPage(tr("Output"));
     {

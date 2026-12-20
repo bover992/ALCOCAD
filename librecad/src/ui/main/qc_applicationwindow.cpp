@@ -850,6 +850,10 @@ void QC_ApplicationWindow::fitDocksToWindow() {
         for (const Group& group : std::as_const(groups)) {
             if (tried.contains(group.key) || m_autoCollapsedGroups.contains(group.key)
                 || (protectRequestedDock && protectedGroup(group)) || !shownDock(group)) continue;
+            // ALCOCAD: la riga di comando non si nasconde mai, come in AutoCAD.
+            if (std::any_of(group.docks.cbegin(), group.docks.cend(), [](QDockWidget* dock) {
+                    return dock->objectName() == QLatin1String("command_dockwidget");
+                })) continue;
             candidate = &group;
             break;
         }
@@ -984,7 +988,7 @@ void QC_ApplicationWindow::applyDefaultDockSizes() {
         }
     }
     if (command && !command->isHidden() && !command->isFloating() && tabifiedDockWidgets(command).isEmpty())
-        resizeDocks({command}, {140}, Qt::Vertical);
+        resizeDocks({command}, {100}, Qt::Vertical);
 }
 
 // ALCOCAD: niente controllo aggiornamenti di LibreCAD.
