@@ -3,6 +3,10 @@ name: ALCOCAD Windows
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '.github/workflows/release.yml'
+      - '.github/workflows/screenshot.yml'
+
   workflow_dispatch:
 
 concurrency:

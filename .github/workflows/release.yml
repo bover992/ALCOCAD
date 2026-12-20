@@ -1,0 +1,39 @@
+name: ALCOCAD pubblica installer
+
+# Prende l'installer da una build Windows già conclusa e lo pubblica come
+# "Release": si scarica direttamente come .exe, anche dal telefono.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "ID della build Windows"
+        required: true
+      tag:
+        description: "Versione (es. v0.1.10)"
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  Release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ALCOCAD-Setup
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: dist
+
+      - name: Crea la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la dist
+          gh release create "${{ inputs.tag }}" dist/*.exe \
+            --repo "${{ github.repository }}" \
+            --title "ALCOCAD ${{ inputs.tag }}" \
+            --notes "Installer per Windows. Se compare l'avviso 'PC protetto', premi 'Ulteriori informazioni' e poi 'Esegui comunque'."
