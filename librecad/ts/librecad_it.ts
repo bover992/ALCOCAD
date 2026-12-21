@@ -48976,7 +48976,7 @@ Controllare il nome e i permessi.</translation>
     <message>
         <location filename="../src/ui/qg_actionhandler.cpp" line="86"/>
         <source>%2 - command for &quot;%1&quot;</source>
-        <translation type="unfinished"></translation>
+        <translation>%2 - comando &quot;%1&quot;</translation>
     </message>
     <message>
         <location filename="../src/lib/engine/document/layers/rs_layerlist.cpp" line="346"/>

@@ -151,7 +151,7 @@ T.update({
 "Cannot open shapefile %1 (missing or corrupt .shx?)": "Impossibile aprire il file di forme %1 (.shx mancante o danneggiato?)",
 "DWG load: %1 unsupported metadata object(s) skipped (%2). Drawing geometry may still be complete.": "Apertura DWG: %1 oggetti AutoCAD non supportati sono stati ignorati (%2). La geometria del disegno dovrebbe essere completa.",
 "%1 object(s) DWG cannot hold": "%1 oggetti che il DWG non può contenere",
-"Rotate Twice": "Ruota due volte", "Fill color": "Colore di riempimento", "Text override": "Testo sostituito", "Scale Factor for inserted block": "Fattore di scala del blocco inserito",
+"Rotate Twice": "Ruota due volte", "%2 - command for &quot;%1&quot;": "%2 - comando &quot;%1&quot;", "Fill color": "Colore di riempimento", "Text override": "Testo sostituito", "Scale Factor for inserted block": "Fattore di scala del blocco inserito",
 })
 
 path = sys.argv[1]
