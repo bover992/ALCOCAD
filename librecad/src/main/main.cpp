@@ -479,6 +479,15 @@ int main(int argc, char** argv) {
     auto applicationName = app.applicationName();
     RS_Settings::init(app.organizationName(), applicationName);
 
+    // ALCOCAD: aggiornamento una tantum delle impostazioni salvate dalle versioni
+    // precedenti (barra di stato essenziale, niente numeri sul cursore).
+    if (LC_GET_ONE_INT("ALCOCAD", "DefaultsVersion", 0) < 2) {
+        LC_SET_ONE("Geometry", "StateOfWidgets", QString());
+        LC_SET_ONE("Geometry", "DockVisibility", QString());
+        LC_SET_ONE("InfoOverlayCursor", "Enabled", false);
+        LC_SET_ONE("ALCOCAD", "DefaultsVersion", 2);
+    }
+
     QGuiApplication::setDesktopFileName("librecad");
 
     loadIconsStylingOptions();

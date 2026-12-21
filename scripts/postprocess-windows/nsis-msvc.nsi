@@ -165,6 +165,9 @@ Section "Main Section" SecMain
   File /nonfatal "${TRANSLATIONS_DIR}\qtbase_*.qm"
   File /nonfatal "..\..\librecad\ts\*.qm"
   File /nonfatal "..\..\plugins\ts\*.qm"
+  ; ALCOCAD: icona per collegamenti, "App installate" e file associati.
+  SetOutPath "$INSTDIR"
+  File "..\..\librecad\res\images\librecad.ico"
   ; === Package LFF fonts ===
   SetOutPath "$INSTDIR\resources\fonts"
   File /r "..\..\librecad\support\fonts\*.lff"

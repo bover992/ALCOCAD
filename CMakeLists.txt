@@ -2439,6 +2439,8 @@ if(WIN32)
     if(NOT LIBRECAD_WINDOWS_CONSOLE)
         set_target_properties(librecad PROPERTIES WIN32_EXECUTABLE ON)
     endif()
+    # ALCOCAD: icona del programma (la A di ALCO) incorporata nell'eseguibile.
+    target_sources(librecad PRIVATE librecad/res/images/librecad.rc)
 endif()
 
 target_include_directories (librecad PRIVATE
