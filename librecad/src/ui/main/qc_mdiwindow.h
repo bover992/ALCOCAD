@@ -25,6 +25,7 @@
 **********************************************************************/
 #ifndef QC_MDIWINDOW_H
 #define QC_MDIWINDOW_H
+#include <QHash>
 #include <QMdiSubWindow>
 #include <QPointer>
 
@@ -109,6 +110,10 @@ protected:
     // Paper-space layout tab bar (PR 10a) — null when this window hosts
     // a print-preview view (no layout switching while previewing).
     LC_LayoutTabBar *m_layoutTabBar = nullptr;
+    // ALCOCAD: vista (spostamento e zoom) salvata per il Modello e per ogni layout.
+    struct ViewState { int offsetX = 0; int offsetY = 0; double factor = 1.0; };
+    QHash<std::uint32_t, ViewState> m_layoutViews;
+    void switchLayout(std::uint32_t layoutHandle);
     // Document
     RS_Document *m_document = nullptr;
     // Does the window own the document?

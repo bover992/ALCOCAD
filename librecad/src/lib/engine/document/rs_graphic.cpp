@@ -1070,6 +1070,86 @@ const LC_Layout* RS_Graphic::findLayout(std::uint32_t handle) const {
     return nullptr;
 }
 
+LC_PaperSpace* RS_Graphic::addPaperSpace(std::uint32_t blockRecordHandle, const QString& blockName) {
+    if (LC_PaperSpace* existing = findPaperSpace(blockRecordHandle); existing != nullptr && blockRecordHandle != 0) {
+        return existing;
+    }
+    m_paperSpaces.push_back(std::make_unique<LC_PaperSpace>(blockRecordHandle, blockName));
+    // Il padre serve ai blocchi inseriti nel layout per trovare la definizione nel disegno.
+    m_paperSpaces.back()->entities()->setParent(this);
+    return m_paperSpaces.back().get();
+}
+
+LC_PaperSpace* RS_Graphic::findPaperSpace(std::uint32_t blockRecordHandle) const {
+    for (const auto& space : m_paperSpaces) {
+        if (space->blockRecordHandle() == blockRecordHandle) {
+            return space.get();
+        }
+    }
+    return nullptr;
+}
+
+LC_PaperSpace* RS_Graphic::findPaperSpaceByName(const QString& blockName) const {
+    for (const auto& space : m_paperSpaces) {
+        if (space->blockName().compare(blockName, Qt::CaseInsensitive) == 0) {
+            return space.get();
+        }
+    }
+    return nullptr;
+}
+
+bool RS_Graphic::isModelLayout(const LC_Layout& layout) const {
+    return QString::fromStdString(layout.name).compare(QStringLiteral("Model"), Qt::CaseInsensitive) == 0;
+}
+
+LC_PaperSpace* RS_Graphic::paperSpaceForLayout(std::uint32_t layoutHandle) const {
+    const LC_Layout* layout = findLayout(layoutHandle);
+    if (layout == nullptr) {
+        return nullptr;
+    }
+    if (LC_PaperSpace* space = findPaperSpace(layout->paperSpaceBlockRecordHandle); space != nullptr) {
+        return space;
+    }
+    // Il layout con tabOrder 1 usa il blocco *Paper_Space (DXF senza handle coerenti).
+    if (layout->tabOrder <= 1) {
+        return findPaperSpaceByName(QStringLiteral("*Paper_Space"));
+    }
+    return nullptr;
+}
+
+void RS_Graphic::layoutSheetExtents(std::uint32_t layoutHandle, RS_Vector& sheetMin, RS_Vector& sheetMax) const {
+    sheetMin = RS_Vector(0.0, 0.0);
+    sheetMax = RS_Vector(420.0, 297.0);
+    const LC_Layout* layout = findLayout(layoutHandle);
+    if (layout != nullptr) {
+        if (layout->paperWidth > 0.0 && layout->paperHeight > 0.0) {
+            double w = layout->paperWidth;
+            double h = layout->paperHeight;
+            double left = layout->marginLeft;
+            double bottom = layout->marginBottom;
+            if (layout->plotRotation == 1 || layout->plotRotation == 3) {
+                std::swap(w, h);
+                left = layout->marginBottom;
+                bottom = layout->marginRight;
+            }
+            // Le dimensioni in pollici (paperUnits 0) sono comunque salvate in mm nel DWG.
+            sheetMin = RS_Vector(-left, -bottom);
+            sheetMax = sheetMin + RS_Vector(w, h);
+            return;
+        }
+        if (layout->limMaxX > layout->limMinX && layout->limMaxY > layout->limMinY) {
+            sheetMin = RS_Vector(layout->limMinX, layout->limMinY);
+            sheetMax = RS_Vector(layout->limMaxX, layout->limMaxY);
+            return;
+        }
+    }
+    if (LC_PaperSpace* paper = paperSpaceForLayout(layoutHandle); paper != nullptr && paper->entities()->count() > 0) {
+        paper->entities()->calculateBorders();
+        sheetMin = paper->entities()->getMin();
+        sheetMax = paper->entities()->getMax();
+    }
+}
+
 void RS_Graphic::setActiveLayoutHandle(std::uint32_t handle) {
     if (m_activeLayoutHandle == handle) {
         return;

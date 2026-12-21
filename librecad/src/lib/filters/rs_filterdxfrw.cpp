@@ -95,6 +95,8 @@
 #include "lc_wipeout.h"
 #include "rs_arc.h"
 #include "rs_block.h"
+#include "rs_graphic.h"
+#include "lc_paperspace.h"
 #include "rs_blocklist.h"
 #include "rs_circle.h"
 #include "lc_hatchdefinitionlines.h"
@@ -4283,6 +4285,11 @@ void updateImportedInserts(RS_Graphic &graphic) {
   for (unsigned i = 0; i < graphic.countBlocks(); ++i)
     updateBlockInserts(updateBlockInserts, graphic.blockAt(i));
   graphic.updateInserts();
+  // ALCOCAD: anche i blocchi inseriti nei layout (cartigli, squadrature).
+  for (const auto &paper : graphic.paperSpaces()) {
+    paper->entities()->updateInserts();
+    paper->entities()->calculateBorders();
+  }
 }
 
 } // namespace
@@ -4304,6 +4311,9 @@ bool RS_FilterDXFRW::fileImport(RS_Graphic &g, const QString &file,
   m_graphic = &g;
   m_currentContainer = m_graphic;
   m_dummyContainer = new RS_EntityContainer(nullptr, true);
+  m_defaultPaperContainer = nullptr;
+  m_paperSpaceByContainer.clear();
+  m_lastEntitySpace = DRW::ModelSpace;
   // RAII: free the scratch container on every return path (success and the
   // BAD_VERSION / parse-failure early returns), not just the success path.
   struct DummyContainerGuard {
@@ -5006,7 +5016,20 @@ void RS_FilterDXFRW::addBlock(const DRW_Block &data) {
     if (mid.toLower() == "model_space") {
       m_blockHash.insert(data.parentHandle, m_graphic);
     } else {
-      m_blockHash.insert(data.parentHandle, m_dummyContainer);
+      // ALCOCAD: lo spazio carta dei layout viene conservato, non scartato.
+      LC_PaperSpace *paper = m_graphic != nullptr
+                                 ? m_graphic->addPaperSpace(static_cast<std::uint32_t>(data.parentHandle), name)
+                                 : nullptr;
+      if (paper != nullptr) {
+        m_paperSpaceByContainer.insert(paper->entities(), paper);
+        m_blockHash.insert(data.parentHandle, paper->entities());
+        m_currentContainer = paper->entities();
+        if (name.compare(QStringLiteral("*Paper_Space"), Qt::CaseInsensitive) == 0 ||
+            m_defaultPaperContainer == nullptr)
+          m_defaultPaperContainer = paper->entities();
+      } else {
+        m_blockHash.insert(data.parentHandle, m_dummyContainer);
+      }
     }
     // Layouts name these block records; a save must find them by name.
     m_graphic->dwgAdvancedMetadata().addSpaceBlockRecord(
@@ -5258,6 +5281,44 @@ bool RS_FilterDXFRW::embedXref(RS_Block *block, const QString &xrefPath,
                   "block \"%s\"",
                   moved, blockDefsCopied, qPrintable(blockName));
   return true;
+}
+
+void RS_FilterDXFRW::addToTargetContainer(RS_Entity *entity) {
+  if (entity == nullptr)
+    return;
+  RS_EntityContainer *target = m_currentContainer;
+  // DXF: le entità del layout corrente stanno in ENTITIES con codice 67=1.
+  if (target == m_graphic && m_lastEntitySpace == DRW::PaperSpace &&
+      m_defaultPaperContainer != nullptr)
+    target = m_defaultPaperContainer;
+  if (target == nullptr)
+    return;
+  if (target != m_currentContainer)
+    entity->setParent(target);
+  target->addEntity(entity);
+}
+
+void RS_FilterDXFRW::addViewport(const DRW_Viewport &data) {
+  if (m_graphic == nullptr)
+    return;
+  RS_EntityContainer *target = m_currentContainer;
+  if (!m_paperSpaceByContainer.contains(target))
+    target = data.space == DRW::PaperSpace ? m_defaultPaperContainer : nullptr;
+  LC_PaperSpace *paper = m_paperSpaceByContainer.value(target, nullptr);
+  if (paper == nullptr)
+    return;
+  LC_PaperViewport vp;
+  vp.handle = static_cast<std::uint32_t>(data.handle);
+  vp.id = data.vpID;
+  vp.status = data.vpstatus;
+  vp.center = RS_Vector(data.basePoint.x, data.basePoint.y);
+  vp.width = data.pswidth;
+  vp.height = data.psheight;
+  vp.viewCenter = RS_Vector(data.centerPX, data.centerPY);
+  vp.viewHeight = data.viewHeight;
+  vp.twistAngle = data.twistAngle;
+  vp.layer = QString::fromUtf8(data.layer.c_str());
+  paper->viewports().push_back(vp);
 }
 
 void RS_FilterDXFRW::setBlock(const int handle) {
@@ -5774,7 +5835,7 @@ void RS_FilterDXFRW::addPoint(const DRW_Point &data) {
     payload.push_back(std::make_shared<DRW_Variant>(1041, data.xAxisAngle));
     appendTypeSidecar(entity, kPointExtrusionMarker, std::move(payload));
   }
-  m_currentContainer->addEntity(entity);
+  addToTargetContainer(entity);
 }
 
 /**
@@ -5810,7 +5871,7 @@ void RS_FilterDXFRW::addLine(const DRW_Line &data) {
   RS_DEBUG->print("RS_FilterDXF::addLine: add entity");
 
   if (m_currentContainer) {
-    m_currentContainer->addEntity(entity);
+    addToTargetContainer(entity);
   }
 
   RS_DEBUG->print("RS_FilterDXF::addLine: OK");
@@ -5836,7 +5897,7 @@ void RS_FilterDXFRW::add3DLine(const DRW_3DLine &data) {
       1012, DRW_Coord(data.extPoint.x, data.extPoint.y, data.extPoint.z)));
   payload.push_back(std::make_shared<DRW_Variant>(1040, data.thickness));
   appendTypeSidecar(entity, k3DLineMarker, std::move(payload));
-  m_currentContainer->addEntity(entity);
+  addToTargetContainer(entity);
 }
 
 namespace {
@@ -7030,7 +7091,7 @@ void RS_FilterDXFRW::addRay(const DRW_Ray &data) {
   RS_DEBUG->print("RS_FilterDXF::addRay: add entity");
 
   if (m_currentContainer) {
-    m_currentContainer->addEntity(entity);
+    addToTargetContainer(entity);
   }
 
   RS_DEBUG->print("RS_FilterDXF::addRay: OK");
@@ -7067,7 +7128,7 @@ void RS_FilterDXFRW::addXline(const DRW_Xline &data) {
   RS_DEBUG->print("RS_FilterDXF::addXline: add entity");
 
   if (m_currentContainer) {
-    m_currentContainer->addEntity(entity);
+    addToTargetContainer(entity);
   }
 
   RS_DEBUG->print("RS_FilterDXF::addXline: OK");
@@ -7103,7 +7164,7 @@ void RS_FilterDXFRW::addCircle(const DRW_Circle &data) {
     payload.push_back(std::make_shared<DRW_Variant>(1040, data.thickness));
     appendTypeSidecar(entity, kCircleOcsMarker, std::move(payload));
   }
-  m_currentContainer->addEntity(entity);
+  addToTargetContainer(entity);
 }
 
 /**
@@ -7127,7 +7188,7 @@ void RS_FilterDXFRW::addArc(const DRW_Arc &data) {
     payload.push_back(std::make_shared<DRW_Variant>(1040, data.thickness));
     appendTypeSidecar(entity, kArcOcsMarker, std::move(payload));
   }
-  m_currentContainer->addEntity(entity);
+  addToTargetContainer(entity);
 }
 
 /**
@@ -7150,7 +7211,7 @@ void RS_FilterDXFRW::addEllipse(const DRW_Ellipse &data) {
   const auto entity = new RS_Ellipse{
       m_currentContainer, {v1, v2, data.ratio, data.staparam, ang2, false}};
   setEntityAttributes(entity, &data);
-  m_currentContainer->addEntity(entity);
+  addToTargetContainer(entity);
 }
 
 /**
@@ -7206,7 +7267,7 @@ void RS_FilterDXFRW::addTrace(const DRW_Trace &data) {
     appendTypeSidecar(entity, marker, std::move(payload));
   }
 
-  m_currentContainer->addEntity(entity);
+  addToTargetContainer(entity);
 }
 
 void RS_FilterDXFRW::addTolerance(const DRW_Tolerance &data) {
@@ -7227,7 +7288,7 @@ void RS_FilterDXFRW::addTolerance(const DRW_Tolerance &data) {
   const auto entity = new LC_Tolerance{m_currentContainer, tolData};
   setEntityAttributes(entity, &data);
   entity->update();
-  m_currentContainer->addEntity(entity);
+  addToTargetContainer(entity);
 }
 
 /**
@@ -7566,7 +7627,7 @@ void RS_FilterDXFRW::addLWPolyline(const DRW_LWPolyline &data) {
     }
     polyline->setDrwExtData(std::move(ext));
   }
-  m_currentContainer->addEntity(polyline.release());
+  addToTargetContainer(polyline.release());
 }
 
 /**
@@ -7694,7 +7755,7 @@ void RS_FilterDXFRW::addMLine(const DRW_MLine *data) {
     }
     polyline->setDrwExtData(std::move(ext));
 
-    m_currentContainer->addEntity(polyline.release());
+    addToTargetContainer(polyline.release());
   }
 }
 
@@ -7849,7 +7910,7 @@ void RS_FilterDXFRW::addUnderlay(const DRW_Underlay *data) {
   if (m_graphic != nullptr)
     m_graphic->dwgAdvancedMetadata().addUnderlay(*data,
                                                  fallbackPreviewGenerated);
-  m_currentContainer->addEntity(polyline);
+  addToTargetContainer(polyline);
 }
 
 /**
@@ -7950,7 +8011,7 @@ void RS_FilterDXFRW::addPolyline(const DRW_Polyline &data) {
       }
       pl->setDrwExtData(makeMeshExtData(i, "row", i, i == 0));
       addMeshSidecarMetadata(pl.get(), i, "row", i, i == 0);
-      m_currentContainer->addEntity(pl.release());
+      addToTargetContainer(pl.release());
     }
 
     // Add column polylines (along M direction)
@@ -7965,7 +8026,7 @@ void RS_FilterDXFRW::addPolyline(const DRW_Polyline &data) {
       }
       pl->setDrwExtData(makeMeshExtData(M + j, "column", j, false));
       addMeshSidecarMetadata(pl.get(), M + j, "column", j, false);
-      m_currentContainer->addEntity(pl.release());
+      addToTargetContainer(pl.release());
     }
     return;
   }
@@ -8047,7 +8108,7 @@ void RS_FilterDXFRW::addPolyline(const DRW_Polyline &data) {
       if (valid) {
         pl->setDrwExtData(makePolyfaceExtData(*f, static_cast<int>(faceIndex),
                                               faceIndex == 0));
-        m_currentContainer->addEntity(pl.release());
+        addToTargetContainer(pl.release());
       }
     }
     return;
@@ -8066,7 +8127,7 @@ void RS_FilterDXFRW::addPolyline(const DRW_Polyline &data) {
   setEntityAttributes(polyline.get(), &data);
 
   if (data.vertlist.empty()) {
-    m_currentContainer->addEntity(polyline.release());
+    addToTargetContainer(polyline.release());
     return;
   }
 
@@ -8146,7 +8207,7 @@ void RS_FilterDXFRW::addPolyline(const DRW_Polyline &data) {
     polyline->setDrwExtData(std::move(ext));
   }
 
-  m_currentContainer->addEntity(polyline.release());
+  addToTargetContainer(polyline.release());
 }
 
 bool RS_FilterDXFRW::handleQuadraticConicSpline(const DRW_Spline *data) {
@@ -8174,7 +8235,7 @@ bool RS_FilterDXFRW::handleQuadraticConicSpline(const DRW_Spline *data) {
   }
   setEntityAttributes(en.get(), data);
   en->update();
-  m_currentContainer->addEntity(en.release());
+  addToTargetContainer(en.release());
 
   return true;
 }
@@ -8212,7 +8273,7 @@ void RS_FilterDXFRW::addSpline(const DRW_Spline *data) {
     }
 
     splinePoints->update();
-    m_currentContainer->addEntity(splinePoints);
+    addToTargetContainer(splinePoints);
     return;
   }
 
@@ -8233,7 +8294,7 @@ void RS_FilterDXFRW::addSpline(const DRW_Spline *data) {
                       data->degree);
       setEntityAttributes(sampled.get(), data);
       sampled->update();
-      m_currentContainer->addEntity(sampled.release());
+      addToTargetContainer(sampled.release());
       return;
     }
 
@@ -8258,7 +8319,7 @@ void RS_FilterDXFRW::addSpline(const DRW_Spline *data) {
     std::unique_ptr<RS_Spline> spline =
         makeSplineFromDrw(m_currentContainer, *data, data->weightlist);
     setEntityAttributes(spline.get(), data);
-    m_currentContainer->addEntity(spline.release());
+    addToTargetContainer(spline.release());
     return;
   }
 
@@ -8270,7 +8331,7 @@ void RS_FilterDXFRW::addSpline(const DRW_Spline *data) {
 
   const auto spline = new RS_Spline(m_currentContainer, d);
   setEntityAttributes(spline, data);
-  m_currentContainer->addEntity(spline);
+  addToTargetContainer(spline);
 
   if (data->degree != 2) {
     std::vector<RS_Vector> fitPoints;
@@ -8322,7 +8383,7 @@ void RS_FilterDXFRW::addInsert(const DRW_Insert &data) {
   setEntityAttributes(entity, &data);
   RS_DEBUG->Log() << "  id: " << entity->getId();
   //    entity->update();
-  m_currentContainer->addEntity(entity);
+  addToTargetContainer(entity);
 
   // Render block attributes (ATTRIB) attached to this INSERT. Invisible
   // records are retained as hidden text so their tag/owner/order metadata
@@ -8353,7 +8414,7 @@ void RS_FilterDXFRW::addInsert(const DRW_Insert &data) {
       appendInsertAttribSidecar(mt, attribute, ordinal++);
       mt->setOwnerLineage(entity->lineage());
       mt->update();
-      m_currentContainer->addEntity(mt);
+      addToTargetContainer(mt);
       continue;
     }
 
@@ -8391,7 +8452,7 @@ void RS_FilterDXFRW::addInsert(const DRW_Insert &data) {
     appendInsertAttribSidecar(textEntity.get(), *att, ordinal++);
     textEntity->setOwnerLineage(entity->lineage());
     textEntity->update();
-    m_currentContainer->addEntity(textEntity.release());
+    addToTargetContainer(textEntity.release());
   }
 }
 
@@ -8476,7 +8537,7 @@ bool RS_FilterDXFRW::addTableFallback(const DRW_Table &data,
                       LC_DwgAdvancedMetadata::TableFallbackRole::GridLine);
     if (summary != nullptr)
       ++summary->gridEntityCount;
-    m_currentContainer->addEntity(line);
+    addToTargetContainer(line);
   };
 
   for (size_t column = 0; column < columnOffsets.size(); ++column) {
@@ -8543,7 +8604,7 @@ bool RS_FilterDXFRW::addTableFallback(const DRW_Table &data,
         if (placeholder)
           ++summary->placeholderEntityCount;
       }
-      m_currentContainer->addEntity(mtext);
+      addToTargetContainer(mtext);
       renderedText = true;
     }
   }
@@ -8669,7 +8730,7 @@ void RS_FilterDXFRW::addMText(const DRW_MText &data) {
     appendTypeSidecar(entity, kMTextOcsMarker, std::move(payload));
   }
   entity->update();
-  m_currentContainer->addEntity(entity);
+  addToTargetContainer(entity);
 }
 
 /**
@@ -8729,7 +8790,7 @@ void RS_FilterDXFRW::addText(const DRW_Text &data) {
     appendTypeSidecar(entity, kTextOcsMarker, std::move(payload));
   }
   entity->update();
-  m_currentContainer->addEntity(entity);
+  addToTargetContainer(entity);
 }
 
 void RS_FilterDXFRW::addAttDef(const DRW_Attdef &data) {
@@ -9992,7 +10053,7 @@ void RS_FilterDXFRW::addDimAlign(const DRW_DimAligned *data) {
   setEntityAttributes(entity, data);
   entity->updateDimPoint();
   entity->update();
-  m_currentContainer->addEntity(entity);
+  addToTargetContainer(entity);
 }
 
 /**
@@ -10016,7 +10077,7 @@ void RS_FilterDXFRW::addDimLinear(const DRW_DimLinear *data) {
   const auto entity = new RS_DimLinear(m_currentContainer, dimensionData, d);
   setEntityAttributes(entity, data);
   entity->update();
-  m_currentContainer->addEntity(entity);
+  addToTargetContainer(entity);
 }
 
 /**
@@ -10037,7 +10098,7 @@ void RS_FilterDXFRW::addDimRadial(const DRW_DimRadial *data) {
 
   setEntityAttributes(entity, data);
   entity->update();
-  m_currentContainer->addEntity(entity);
+  addToTargetContainer(entity);
 }
 
 /**
@@ -10058,7 +10119,7 @@ void RS_FilterDXFRW::addDimDiametric(const DRW_DimDiametric *data) {
 
   setEntityAttributes(entity, data);
   entity->update();
-  m_currentContainer->addEntity(entity);
+  addToTargetContainer(entity);
 }
 
 /**
@@ -10083,7 +10144,7 @@ void RS_FilterDXFRW::addDimAngular(const DRW_DimAngular *data) {
 
   setEntityAttributes(entity, data);
   entity->update();
-  m_currentContainer->addEntity(entity);
+  addToTargetContainer(entity);
 }
 
 /**
@@ -10111,7 +10172,7 @@ void RS_FilterDXFRW::addDimAngular3P(const DRW_DimAngular3p *data) {
 
   setEntityAttributes(entity, data);
   entity->update();
-  m_currentContainer->addEntity(entity);
+  addToTargetContainer(entity);
 }
 
 void RS_FilterDXFRW::addDimArc(const DRW_DimArc *data) {
@@ -10134,7 +10195,7 @@ void RS_FilterDXFRW::addDimArc(const DRW_DimArc *data) {
   auto dimEntity = new LC_DimArc(m_currentContainer, dd, arcData);
   setEntityAttributes(dimEntity, data);
   dimEntity->update();
-  m_currentContainer->addEntity(dimEntity);
+  addToTargetContainer(dimEntity);
 }
 
 void RS_FilterDXFRW::addDimOrdinate(const DRW_DimOrdinate *data) {
@@ -10155,7 +10216,7 @@ void RS_FilterDXFRW::addDimOrdinate(const DRW_DimOrdinate *data) {
   auto *entity = new LC_DimOrdinate(m_currentContainer, dimensionData, d);
   setEntityAttributes(entity, data);
   entity->update();
-  m_currentContainer->addEntity(entity);
+  addToTargetContainer(entity);
 }
 
 /**
@@ -10173,7 +10234,7 @@ void RS_FilterDXFRW::addLeader(const DRW_Leader *data) {
   }
 
   leader->update();
-  m_currentContainer->addEntity(leader);
+  addToTargetContainer(leader);
 }
 
 namespace {
@@ -33720,6 +33781,8 @@ c, const DRW_Entity& attrib, RS2::ResolveLevel level) {
 void RS_FilterDXFRW::setEntityAttributes(RS_Entity *entity,
                                          const DRW_Entity *attrib) {
   RS_DEBUG->print("RS_FilterDXF::setEntityAttributes");
+  if (attrib != nullptr)
+    m_lastEntitySpace = attrib->space;
 
   RS_Pen pen;
   pen.setColor(Qt::black);
@@ -34127,7 +34190,7 @@ void RS_FilterDXFRW::add3dFace(const DRW_3Dface &data) {
       std::make_shared<DRW_Variant>(1070, std::int32_t{data.invisibleflag}));
   appendTypeSidecar(polyline, k3dFaceMarker, std::move(payload));
 
-  m_currentContainer->addEntity(polyline);
+  addToTargetContainer(polyline);
 }
 
 void RS_FilterDXFRW::addMesh(const DRW_Mesh &data) {
@@ -34150,7 +34213,7 @@ void RS_FilterDXFRW::addMesh(const DRW_Mesh &data) {
       any = true;
     }
     if (any)
-      m_currentContainer->addEntity(polyline);
+      addToTargetContainer(polyline);
     else
       delete polyline;
   }

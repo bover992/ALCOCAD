@@ -26,6 +26,8 @@
 #include "lc_graphicviewportrenderer.h"
 
 class QPixmap;
+class RS_Graphic;
+class LC_PaperSpace;
 
 class LC_WidgetViewPortRenderer:public LC_GraphicViewportRenderer
 {
@@ -45,6 +47,8 @@ protected:
 
     void drawLayerBackground(RS_Painter *painter);
     void drawLayerEntities(RS_Painter* painter);
+    // ALCOCAD: disegno di un layout (foglio, spazio carta e finestre sul modello).
+    void drawPaperSpaceLayout(RS_Painter* painter, RS_Graphic* graphic, LC_PaperSpace* paper);
     void drawLayerOverlays(RS_Painter *painter);
 
     virtual void drawLayerEntitiesOver([[maybe_unused]]RS_Painter* painter){}

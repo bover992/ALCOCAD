@@ -23,6 +23,12 @@
 
 #include "lc_graphicviewport.h"
 #include "rs_document.h"
+#include "rs_graphic.h"
+#include "lc_paperspace.h"
+#include <QColor>
+#include <QRectF>
+#include <QBrush>
+#include <QPainter>
 #include "rs_entitycontainer.h"
 #include "rs_math.h"
 #include "rs_painter.h"
@@ -276,6 +282,12 @@ void LC_WidgetViewPortRenderer::drawLayerEntities(RS_Painter* painter) {
 #endif
 
     RS_Document *document = m_viewport->getDocument();
+    if (RS_Graphic* graphic = m_viewport->getGraphic(); graphic != nullptr) {
+        if (LC_PaperSpace* paper = graphic->shownPaperSpace(); paper != nullptr) {
+            drawPaperSpaceLayout(painter, graphic, paper);
+            return;
+        }
+    }
     painter->setDrawSelectedOnly(false);
     doSetupBeforeContainerDraw();
     justDrawEntity(painter, document);
@@ -308,4 +320,75 @@ void LC_WidgetViewPortRenderer::drawLayerOverlays(RS_Painter *painter) {
 #ifdef DEBUG_RENDERING_DETAILS
     drawLayerOverlaysTime +=  drawLayerOverlaysTimer.elapsed();
 #endif
+}
+
+// ALCOCAD ---------------------------------------------------------------------
+// Layout: foglio bianco su fondo grigio, finestre che mostrano il modello in
+// scala (ritagliate sul loro contorno) e sopra le entità dello spazio carta.
+void LC_WidgetViewPortRenderer::drawPaperSpaceLayout(RS_Painter* painter, RS_Graphic* graphic, LC_PaperSpace* paper) {
+    RS_EntityContainer* paperEntities = paper->entities();
+    RS_Vector sheetMin;
+    RS_Vector sheetMax;
+    graphic->layoutSheetExtents(graphic->shownLayoutHandle(), sheetMin, sheetMax);
+
+    const int width = m_viewport->getWidth();
+    const int height = m_viewport->getHeight();
+    QPainter* qpainter = painter;
+    qpainter->fillRect(QRectF(0, 0, width, height), QBrush(QColor(0x5d, 0x61, 0x67)));
+
+    double x1 = 0.0, y1 = 0.0, x2 = 0.0, y2 = 0.0;
+    m_viewport->toUI(sheetMin, x1, y1);
+    m_viewport->toUI(sheetMax, x2, y2);
+    const QRectF sheet = QRectF(QPointF(x1, y1), QPointF(x2, y2)).normalized();
+    qpainter->fillRect(sheet.translated(5, 5), QBrush(QColor(0, 0, 0, 110)));
+    qpainter->fillRect(sheet, QBrush(Qt::white));
+
+    // Sul foglio bianco il colore 7 si disegna nero.
+    const RS_Color savedBackground = m_colorBackground;
+    const RS_Color savedContrast = m_colorBackgroundForContrast;
+    setBackground(RS_Color(255, 255, 255));
+
+    painter->setDrawSelectedOnly(false);
+
+    // Finestre sul modello.
+    RS_Document* document = m_viewport->getDocument();
+    const int offsetX = m_viewport->getOffsetX();
+    const int offsetY = m_viewport->getOffsetY();
+    const double factor = m_viewport->getFactor().x;
+    for (const LC_PaperViewport& vp : paper->viewports()) {
+        if (vp.isPaperSheet() || !vp.isOn() || vp.width <= 0.0 || vp.height <= 0.0 || vp.viewHeight <= 0.0) {
+            continue;
+        }
+        const double scale = vp.scale();
+        double vx1 = 0.0, vy1 = 0.0, vx2 = 0.0, vy2 = 0.0;
+        m_viewport->toUI(vp.paperMin(), vx1, vy1);
+        m_viewport->toUI(vp.paperMax(), vx2, vy2);
+        const QRectF clip = QRectF(QPointF(vx1, vy1), QPointF(vx2, vy2)).normalized();
+        if (!clip.intersects(QRectF(0, 0, width, height))) {
+            continue;
+        }
+
+        painter->save();
+        qpainter->setClipRect(clip);
+        const int vpOffsetX = qRound(offsetX + (vp.center.x - vp.viewCenter.x * scale) * factor);
+        const int vpOffsetY = qRound(offsetY + (vp.center.y - vp.viewCenter.y * scale) * factor);
+        m_viewport->justSetOffsetAndFactor(vpOffsetX, vpOffsetY, factor * scale);
+        painter->setViewPort(m_viewport);
+        const LC_Rect savedClipRect = m_renderBoundingClipRect;
+        m_renderBoundingClipRect = prepareBoundingClipRect();
+
+        doSetupBeforeContainerDraw();
+        justDrawEntity(painter, document);
+
+        m_renderBoundingClipRect = savedClipRect;
+        m_viewport->justSetOffsetAndFactor(offsetX, offsetY, factor);
+        painter->setViewPort(m_viewport);
+        painter->restore();
+    }
+
+    // Spazio carta (cartigli, squadrature, testi del layout).
+    doSetupBeforeContainerDraw();
+    justDrawEntity(painter, paperEntities);
+
+    setBackground(savedBackground, savedContrast);
 }

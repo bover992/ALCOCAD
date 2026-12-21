@@ -95,7 +95,7 @@ void LC_LayoutTabBar::refreshFromGraphic() {
         return;
     }
     const std::size_t count = m_graphic->layouts().size();
-    const std::uint32_t active = m_graphic->activeLayoutHandle();
+    const std::uint32_t active = m_graphic->shownLayoutHandle();
     if (count == m_lastLayoutCount && active == m_lastActiveHandle) {
         return;
     }
@@ -117,7 +117,7 @@ void LC_LayoutTabBar::rebuildTabs() {
     }
     const auto& layouts = m_graphic->layouts();
     m_lastLayoutCount = layouts.size();
-    m_lastActiveHandle = m_graphic->activeLayoutHandle();
+    m_lastActiveHandle = m_graphic->shownLayoutHandle();
 
     if (layouts.empty()) {
         // No paper-space layouts loaded (DXF or fresh document).  Hide
@@ -143,6 +143,10 @@ void LC_LayoutTabBar::rebuildTabs() {
     std::vector<const LC_Layout*> sorted;
     sorted.reserve(layouts.size());
     for (const auto& layout : layouts) {
+        // ALCOCAD: il layout "Model" è già la prima scheda.
+        if (m_graphic->isModelLayout(layout)) {
+            continue;
+        }
         sorted.push_back(&layout);
     }
     std::stable_sort(sorted.begin(), sorted.end(),
@@ -158,8 +162,8 @@ void LC_LayoutTabBar::rebuildTabs() {
         m_handlesByIndex.push_back(layout->handle);
     }
 
-    // Highlight the active layout — find its position in the rebuilt list.
-    const std::uint32_t active = m_graphic->activeLayoutHandle();
+    // Highlight the shown layout — find its position in the rebuilt list.
+    const std::uint32_t active = m_graphic->shownLayoutHandle();
     int activeIndex = 0;
     for (std::size_t i = 0; i < m_handlesByIndex.size(); ++i) {
         if (m_handlesByIndex[i] == active) {
@@ -178,7 +182,7 @@ void LC_LayoutTabBar::onTabBarClicked(int index) {
         return;
     }
     const std::uint32_t handle = m_handlesByIndex[static_cast<std::size_t>(index)];
-    m_graphic->setActiveLayoutHandle(handle);
-    m_lastActiveHandle = handle;
+    // ALCOCAD: cambiare scheda mostra il layout senza modificare il disegno.
     emit tabClicked(handle);
+    m_lastActiveHandle = m_graphic->shownLayoutHandle();
 }

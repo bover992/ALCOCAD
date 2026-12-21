@@ -37,6 +37,7 @@
 #include "lc_plot_settings.h"
 #include "lc_textstylelist.h"
 #include "lc_dwgadvancedmetadata.h"
+#include "lc_paperspace.h"
 #include "lc_linetypelist.h"
 #include "lc_ucslist.h"
 #include "lc_viewslist.h"
@@ -119,6 +120,26 @@ public:
      */
     std::uint32_t activeLayoutHandle() const { return m_activeLayoutHandle; }
     void setActiveLayoutHandle(std::uint32_t handle);
+
+    // ---- ALCOCAD: spazio carta dei layout -----------------------------
+    /** Crea (o restituisce) lo spazio carta del blocco @p blockRecordHandle. */
+    LC_PaperSpace* addPaperSpace(std::uint32_t blockRecordHandle, const QString& blockName);
+    LC_PaperSpace* findPaperSpace(std::uint32_t blockRecordHandle) const;
+    LC_PaperSpace* findPaperSpaceByName(const QString& blockName) const;
+    /** Spazio carta del layout @p layoutHandle (nullptr se assente). */
+    LC_PaperSpace* paperSpaceForLayout(std::uint32_t layoutHandle) const;
+    const std::vector<std::unique_ptr<LC_PaperSpace>>& paperSpaces() const { return m_paperSpaces; }
+    /** Il layout record è lo spazio modello? */
+    bool isModelLayout(const LC_Layout& layout) const;
+    /** Layout mostrato nella vista: 0 = Modello. Non modifica il disegno. */
+    std::uint32_t shownLayoutHandle() const { return m_shownLayoutHandle; }
+    void setShownLayoutHandle(std::uint32_t handle) { m_shownLayoutHandle = handle; }
+    /** Estensione del foglio del layout in coordinate carta. */
+    void layoutSheetExtents(std::uint32_t layoutHandle, RS_Vector& sheetMin, RS_Vector& sheetMax) const;
+    /** Spazio carta mostrato ora, nullptr se si è nel Modello. */
+    LC_PaperSpace* shownPaperSpace() const {
+        return m_shownLayoutHandle == 0 ? nullptr : paperSpaceForLayout(m_shownLayoutHandle);
+    }
 
     /** Per-layout paper margin setter — mutates the matching LayoutRecord
      *  in dwgAdvancedMetadata() and bumps the modified flag.  Returns
@@ -425,6 +446,9 @@ private:
     /** Active paper-space layout handle.  0 == "no explicit selection"
      *  (legacy behavior — UI defaults to modelspace / first layout). */
     std::uint32_t m_activeLayoutHandle = 0;
+    /** ALCOCAD: spazi carta importati e layout attualmente mostrato. */
+    std::vector<std::unique_ptr<LC_PaperSpace>> m_paperSpaces;
+    std::uint32_t m_shownLayoutHandle = 0;
 
     /** Format type */
     RS2::FormatType m_formatType = RS2::FormatUnknown;

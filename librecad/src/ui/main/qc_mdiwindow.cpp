@@ -35,6 +35,7 @@
 #include <QMdiArea>
 #include <QVBoxLayout>
 #include <QWidget>
+#include <QTimer>
 #include<iostream>
 
 #include "lc_documentsstorage.h"
@@ -190,6 +191,22 @@ void QC_MDIWindow::setupGraphicView([[maybe_unused]]const QWidget* parent, const
 
         if (m_document != nullptr) {
             m_layoutTabBar->setGraphic(m_document->getGraphic());
+        }
+        connect(m_layoutTabBar, &LC_LayoutTabBar::tabClicked, this, &QC_MDIWindow::switchLayout);
+        // Prove automatiche: ALCOCAD_SHOW_LAYOUT=<nome> apre direttamente quel layout.
+        if (const QString wanted = qEnvironmentVariable("ALCOCAD_SHOW_LAYOUT"); !wanted.isEmpty()) {
+            QTimer::singleShot(4000, this, [this, wanted]() {
+                RS_Graphic* g = m_document != nullptr ? m_document->getGraphic() : nullptr;
+                if (g == nullptr) {
+                    return;
+                }
+                for (const auto& layout : g->layouts()) {
+                    if (QString::fromStdString(layout.name).compare(wanted, Qt::CaseInsensitive) == 0) {
+                        switchLayout(layout.handle);
+                        return;
+                    }
+                }
+            });
         }
         setWidget(container);
     }
@@ -515,4 +532,38 @@ QString QC_MDIWindow::getFileName() const {
         return "";
     }
     return graphic->getFilename();
+}
+
+// ALCOCAD: passaggio tra Modello e layout, come le schede in basso di AutoCAD.
+void QC_MDIWindow::switchLayout(std::uint32_t layoutHandle) {
+    RS_Graphic* graphic = m_document != nullptr ? m_document->getGraphic() : nullptr;
+    if (graphic == nullptr || m_graphicView == nullptr) {
+        return;
+    }
+    LC_GraphicViewport* viewport = m_graphicView->getViewPort();
+    const std::uint32_t current = graphic->shownLayoutHandle();
+    if (current == layoutHandle) {
+        return;
+    }
+    m_layoutViews.insert(current, ViewState{viewport->getOffsetX(), viewport->getOffsetY(), viewport->getFactor().x});
+
+    // Nei layout non c'è un comando in corso che lavori sul modello.
+    m_graphicView->killAllActions();
+    graphic->setShownLayoutHandle(layoutHandle);
+
+    if (m_layoutViews.contains(layoutHandle)) {
+        const ViewState view = m_layoutViews.value(layoutHandle);
+        viewport->setOffsetAndFactor(view.offsetX, view.offsetY, view.factor);
+    }
+    else if (layoutHandle != 0) {
+        RS_Vector sheetMin;
+        RS_Vector sheetMax;
+        graphic->layoutSheetExtents(layoutHandle, sheetMin, sheetMax);
+        const RS_Vector margin = (sheetMax - sheetMin) * 0.04;
+        viewport->zoomWindow(sheetMin - margin, sheetMax + margin);
+    }
+    else {
+        viewport->zoomAuto();
+    }
+    m_graphicView->redraw(RS2::RedrawAll);
 }

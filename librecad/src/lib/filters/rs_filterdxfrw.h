@@ -39,6 +39,10 @@
 #include <string>
 #include <vector>
 
+#include <QHash>
+
+class LC_PaperSpace;
+
 #include "drw_interface.h"
 #include "lc_extentitydata.h"
 #include "libdxfrw.h"
@@ -2145,7 +2149,7 @@ public:
   void addLeader(const DRW_Leader *data) override;
   void addHatch(const DRW_Hatch *data) override;
 
-  void addViewport(const DRW_Viewport & /*data*/) override {}
+  void addViewport(const DRW_Viewport &data) override;
 
   void addImage(const DRW_Image *data) override;
   void linkImage(const DRW_ImageDef *data) override;
@@ -3352,6 +3356,11 @@ private:
   /** Pointer to entity container to store possible orphan entities like paper
    * space */
   RS_EntityContainer *m_dummyContainer = nullptr;
+  // ALCOCAD: spazio carta dei layout.
+  DRW::Space m_lastEntitySpace = DRW::ModelSpace;
+  RS_EntityContainer *m_defaultPaperContainer = nullptr;
+  QHash<RS_EntityContainer *, LC_PaperSpace *> m_paperSpaceByContainer;
+  void addToTargetContainer(RS_Entity *entity);
   void applyParsedDimStyleExtData(const LC_DimStyle *dimStyle,
                                   const QString &appName,
                                   const std::vector<DRW_Variant> &vector);

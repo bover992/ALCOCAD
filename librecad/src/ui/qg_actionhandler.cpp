@@ -38,6 +38,7 @@
 #include "rs_commands.h"
 #include "rs_debug.h"
 #include "rs_dialogfactory.h"
+#include "rs_graphic.h"
 #include "rs_dialogfactoryinterface.h"
 #include "rs_graphicview.h"
 #include "rs_settings.h"
@@ -107,6 +108,34 @@ std::shared_ptr<RS_ActionInterface> QG_ActionHandler::setCurrentAction(const RS2
     if (m_view == nullptr || m_document == nullptr) {
         RS_DEBUG->print(RS_Debug::D_WARNING, "QG_ActionHandler::setCurrentAction: graphic view or document is nullptr");
         return nullptr;
+    }
+
+    // ALCOCAD: nei layout, per ora, si guarda e si stampa; le modifiche si fanno nel Modello.
+    if (auto* graphic = m_document->getGraphic(); graphic != nullptr && graphic->shownPaperSpace() != nullptr) {
+        switch (id) {
+            case RS2::ActionDefault:
+            case RS2::ActionZoomIn:
+            case RS2::ActionZoomOut:
+            case RS2::ActionZoomAuto:
+            case RS2::ActionZoomWindow:
+            case RS2::ActionZoomPan:
+            case RS2::ActionZoomRedraw:
+            case RS2::ActionZoomPrevious:
+            case RS2::ActionFileNew:
+            case RS2::ActionFileOpen:
+            case RS2::ActionFilePrint:
+            case RS2::ActionFilePrintPreview:
+            case RS2::ActionFilePrintPDF:
+            case RS2::ActionFileExport:
+            case RS2::ActionFileQuit:
+            case RS2::ActionOptionsGeneral:
+            case RS2::ActionOptionsDrawing:
+                break;
+            default:
+                RS_DIALOGFACTORY->commandMessage(
+                    QObject::tr("Nei layout, per ora, puoi solo guardare e stampare: torna alla scheda Modello per modificare."));
+                return nullptr;
+        }
     }
 
     promoteCommandIfNeeded(id);
