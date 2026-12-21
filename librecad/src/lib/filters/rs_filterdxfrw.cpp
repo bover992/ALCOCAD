@@ -11856,10 +11856,23 @@ bool RS_FilterDXFRW::fileExport(RS_Graphic &g, const QString &file,
   for (auto &h : handles)
     h.first->setSourceHandle(h.second);
   g.dwgAdvancedMetadata() = savedMetadata;
-  if (ok)
+  if (ok) {
     RS_DEBUG->print(RS_Debug::D_WARNING,
                     "ALCOCAD: DWG saved in tolerant mode (%d orphan inserts)",
                     static_cast<int>(hidden.size()));
+    bool hasLayouts = false;
+    for (const auto &paper : g.paperSpaces())
+      if (paper && paper->entities() != nullptr && paper->entities()->count() > 0)
+        hasLayouts = true;
+    if (RS_DIALOGFACTORY != nullptr)
+      RS_DIALOGFACTORY->commandMessage(
+          hasLayouts
+              ? QObject::tr("DWG salvato senza alcuni oggetti speciali di AutoCAD. "
+                            "Attenzione: i layout non sono ancora salvati nel DWG; "
+                            "per conservarli salva anche una copia in DXF.")
+              : QObject::tr("DWG salvato senza alcuni oggetti speciali di AutoCAD "
+                            "(stili tabella, oggetti di AutoCAD Architecture)."));
+  }
   return ok;
 #else
   return false;
