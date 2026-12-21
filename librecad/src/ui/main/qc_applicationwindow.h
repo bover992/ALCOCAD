@@ -513,6 +513,7 @@ protected:
     // --- Toolbars ---
     QG_SnapToolBar* m_snapToolBar{nullptr};
     QG_PenToolBar* m_penToolBar{nullptr}; //!< for selecting the current pen
+    class LC_AcadLayerCombo* m_acadLayerCombo{nullptr}; //!< ALCOCAD: layer corrente nella barra multifunzione
     QToolBar* m_toolOptionsToolbar{nullptr}; //!< for individual tool options
 
     // --- Actions ---

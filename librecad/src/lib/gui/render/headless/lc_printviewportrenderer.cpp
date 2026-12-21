@@ -26,6 +26,8 @@
 
 #include "lc_graphicviewport.h"
 #include "rs_document.h"
+#include "rs_graphic.h"
+#include "lc_paperspace.h"
 #include "rs_entitycontainer.h"
 #include "rs_math.h"
 #include "rs_painter.h"
@@ -42,6 +44,12 @@ LC_PrintViewportRenderer::LC_PrintViewportRenderer(LC_GraphicViewport *viewport,
 void LC_PrintViewportRenderer::doRender() {
     setupPainter(m_painter);
     RS_EntityContainer *container = m_viewport->getDocument();
+    // ALCOCAD: stampando un layout, prima il modello visto dalle finestre.
+    if (RS_Graphic* graphic = m_viewport->getGraphic(); graphic != nullptr) {
+        if (LC_PaperSpace* paper = graphic->shownPaperSpace(); paper != nullptr) {
+            drawPaperViewports(m_painter, graphic, paper);
+        }
+    }
     container->draw(m_painter);
 }
 

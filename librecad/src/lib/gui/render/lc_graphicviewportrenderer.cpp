@@ -21,6 +21,11 @@
  ******************************************************************************/
 
 #include "lc_graphicviewportrenderer.h"
+#include "rs_layer.h"
+#include "lc_paperspace.h"
+#include <QRectF>
+#include <QPen>
+#include <QPainter>
 
 #include <cmath>
 
@@ -300,4 +305,67 @@ bool LC_GraphicViewportRenderer::isTextLineNotRenderable([[maybe_unused]]double 
 void LC_GraphicViewportRenderer::updateAnglesBasis(const RS_Graphic *g) {
     m_angleBasisBaseAngle = g->getAnglesBase();
     m_angleBasisCounterClockwise = g->areAnglesCounterClockWise();
+}
+
+// ALCOCAD ---------------------------------------------------------------------
+void LC_GraphicViewportRenderer::drawPaperViewports(RS_Painter* painter, RS_Graphic* graphic, LC_PaperSpace* paper) {
+    QPainter* qpainter = painter;
+    const int width = m_viewport->getWidth();
+    const int height = m_viewport->getHeight();
+    RS_EntityContainer* model = graphic->modelSpaceEntities();
+    const int offsetX = m_viewport->getOffsetX();
+    const int offsetY = m_viewport->getOffsetY();
+    const double factor = m_viewport->getFactor().x;
+    for (const LC_PaperViewport& vp : paper->viewports()) {
+        if (vp.isPaperSheet() || !vp.isOn() || vp.width <= 0.0 || vp.height <= 0.0 || vp.viewHeight <= 0.0) {
+            continue;
+        }
+        const double scale = vp.scale();
+        double vx1 = 0.0, vy1 = 0.0, vx2 = 0.0, vy2 = 0.0;
+        m_viewport->toUI(vp.paperMin(), vx1, vy1);
+        m_viewport->toUI(vp.paperMax(), vx2, vy2);
+        const QRectF clip = QRectF(QPointF(vx1, vy1), QPointF(vx2, vy2)).normalized();
+        if (!clip.intersects(QRectF(0, 0, width, height))) {
+            continue;
+        }
+
+        painter->save();
+        qpainter->setClipRect(clip);
+        const int vpOffsetX = qRound(offsetX + (vp.center.x - vp.viewCenter.x * scale) * factor);
+        const int vpOffsetY = qRound(offsetY + (vp.center.y - vp.viewCenter.y * scale) * factor);
+        m_viewport->justSetOffsetAndFactor(vpOffsetX, vpOffsetY, factor * scale);
+        painter->setViewPort(m_viewport);
+        const LC_Rect savedClipRect = m_renderBoundingClipRect;
+        m_renderBoundingClipRect = prepareBoundingClipRect();
+
+        m_lastPaintEntityPen = RS_Pen{};
+        m_lastPaintEntityPen.setFlags(RS2::FlagInvalid);
+        justDrawEntity(painter, model);
+
+        m_renderBoundingClipRect = savedClipRect;
+        m_viewport->justSetOffsetAndFactor(offsetX, offsetY, factor);
+        painter->setViewPort(m_viewport);
+        painter->restore();
+
+        // Contorno della finestra, con il colore del suo layer (se il layer è visibile).
+        QColor frameColor(0x80, 0x80, 0x80);
+        if (RS_Layer* layer = graphic->findLayer(vp.layer); layer != nullptr) {
+            if (layer->isFrozen()) {
+                continue;
+            }
+            const RS_Color c = layer->getPen().getColor();
+            if (c.colorDistance(RS_Color(255, 255, 255)) >= RS_Color::MinColorDistance) {
+                frameColor = c.toQColor();
+            }
+            else {
+                frameColor = Qt::black;
+            }
+        }
+        qpainter->save();
+        qpainter->setPen(QPen(frameColor, 1.0));
+        qpainter->setBrush(Qt::NoBrush);
+        qpainter->drawRect(clip);
+        qpainter->restore();
+    }
+
 }

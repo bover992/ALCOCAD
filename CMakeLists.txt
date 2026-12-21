@@ -2038,6 +2038,8 @@ set (SHARED_SOURCES
      librecad/src/ui/main/init/lc_menufactory_main.h
      librecad/src/ui/main/init/lc_acadribbon.cpp
      librecad/src/ui/main/init/lc_acadribbon.h
+     librecad/src/ui/main/init/lc_acadlayercombo.cpp
+     librecad/src/ui/main/init/lc_acadlayercombo.h
      librecad/src/ui/main/init/lc_toolbarfactory.cpp
      librecad/src/ui/main/init/lc_toolbarfactory.h
      librecad/src/ui/main/init/lc_widgetfactory.cpp

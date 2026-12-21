@@ -87,6 +87,7 @@
 #include "lc_relzerocoordinateswidget.h"
 #include "lc_shortcuts_manager.h"
 #include "lc_snapmanager.h"
+#include "lc_acadlayercombo.h"
 #include "rs_dialogfactory.h"
 #include "rs_dialogfactoryinterface.h"
 #include "lc_snapoptionswidgetsholder.h"
@@ -1221,6 +1222,9 @@ void QC_ApplicationWindow::setupWidgetsByWindow(const QC_MDIWindow* w) const {
     m_coordinateWidget->setGraphicView(gv);
     m_relativeZeroCoordinatesWidget->setGraphicView(gv);
     m_penToolBar->setGraphicView(gv);
+    if (m_acadLayerCombo != nullptr) {
+        m_acadLayerCombo->setGraphicView(gv);
+    }
     m_activeLayerNameWidget->setGraphicView(gv);
     m_selectionWidget->setGraphicView(gv);
     m_penWizard->setGraphicView(gv);

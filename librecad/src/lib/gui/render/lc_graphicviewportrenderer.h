@@ -46,6 +46,9 @@ class RS_Painter;
 class RS_Graphic;
 class QPaintDevice;
 
+class LC_PaperSpace;
+class RS_Graphic;
+
 class LC_GraphicViewportRenderer{
   public:
     explicit LC_GraphicViewportRenderer(LC_GraphicViewport* v, QPaintDevice* painterDevice);
@@ -100,6 +103,8 @@ class LC_GraphicViewportRenderer{
     bool m_lastPaintedPattern = false;
 
     LC_Rect prepareBoundingClipRect() const;
+    // ALCOCAD: finestre di un layout che mostrano il modello in scala.
+    void drawPaperViewports(RS_Painter* painter, RS_Graphic* graphic, LC_PaperSpace* paper);
     virtual void doRender() = 0;
 
     // painting cached values

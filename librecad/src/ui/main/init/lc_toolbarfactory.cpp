@@ -22,6 +22,7 @@
 #include "lc_toolbarfactory.h"
 
 #include "lc_acadribbon.h"
+#include "lc_acadlayercombo.h"
 
 #include <QMenu>
 #include <QSettings>
@@ -260,10 +261,15 @@ void LC_ToolbarFactory::createStandardToolbars(){
     // ALCOCAD: barra multifunzione in stile AutoCAD al posto delle barre di icone.
     auto* ribbon = new LC_AcadRibbon(m_agm, m_appWin);
     // Colore, tipo e spessore linea nel pannello Proprietà della scheda Inizio, come in AutoCAD.
-    pen->setOrientation(Qt::Horizontal);
+    pen->setOrientation(Qt::Vertical);
     pen->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    pen->setMaximumWidth(230);
     ribbon->addWidgetPanel(0, tr("Proprietà oggetto"), pen);
-    ribbon->addWidgetPanel(0, tr("Layer"), entityLayers);
+    // Layer: menu a tendina del layer corrente, come in AutoCAD.
+    auto* layerCombo = new LC_AcadLayerCombo(m_appWin);
+    m_appWin->m_acadLayerCombo = layerCombo;
+    ribbon->addWidgetPanel(0, tr("Layer"), layerCombo);
+    entityLayers->hide();
 
     auto* ribbonBar = new QToolBar(tr("Barra multifunzione"), m_appWin);
     ribbonBar->setObjectName("acad_ribbon_toolbar");
