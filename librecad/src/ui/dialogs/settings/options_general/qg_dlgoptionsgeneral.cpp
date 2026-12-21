@@ -197,7 +197,7 @@ void QG_DlgOptionsGeneral::init(){
         // graphic view:
 
         // Snap Indicators
-        bool indicator_lines_state = LC_GET_BOOL("indicator_lines_state", true);
+        bool indicator_lines_state = LC_GET_BOOL("indicator_lines_state", false);
         indicator_lines_checkbox->setChecked(indicator_lines_state);
 
         int indicator_lines_type = LC_GET_INT("indicator_lines_type", 0);
@@ -206,7 +206,7 @@ void QG_DlgOptionsGeneral::init(){
         bool indicator_shape_state = LC_GET_BOOL("indicator_shape_state", true);
         indicator_shape_checkbox->setChecked(indicator_shape_state);
 
-        int indicator_shape_type = LC_GET_INT("indicator_shape_type", 0);
+        int indicator_shape_type = LC_GET_INT("indicator_shape_type", 2);
         indicator_shape_combobox->setCurrentIndex(indicator_shape_type);
 
         wSnapLinesLineType->init(false, false, false);

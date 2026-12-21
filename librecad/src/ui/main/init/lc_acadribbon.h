@@ -11,6 +11,7 @@
 #define LC_ACADRIBBON_H
 
 #include <QStringList>
+#include <QHash>
 #include <QWidget>
 
 class LC_ActionGroupManager;
@@ -42,8 +43,13 @@ public:
                            const QStringList& more = {});
     QToolButton* smallButton(Panel& panel, const QString& actionName, const QString& label,
                              const QStringList& more = {});
+    /** Pulsante piccolo con la sola icona (la descrizione compare passandoci sopra), come in AutoCAD. */
+    QToolButton* iconButton(Panel& panel, const QString& actionName, const QString& label,
+                            const QStringList& more = {});
 
 private:
+    // Pannelli già al loro posto che ricevono un widget (menu layer, proprietà oggetto).
+    QHash<QString, Panel> m_widgetSlots;
     void build();
     QWidget* pageWidget(int page) const;
     QToolButton* makeButton(QWidget* parent, const QString& actionName, const QString& label,

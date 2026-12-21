@@ -71,14 +71,14 @@ QLabel#AcadRibbonPanelTitle {
     padding: 1px 4px;
     font-size: 8pt;
 }
-QToolButton#AcadRibbonBig, QToolButton#AcadRibbonSmall {
+QToolButton#AcadRibbonBig, QToolButton#AcadRibbonSmall, QToolButton#AcadRibbonIcon {
     background: transparent;
     border: 1px solid transparent;
     border-radius: 2px;
     color: #e8eaee;
     padding: 1px 3px;
 }
-QToolButton#AcadRibbonBig:hover, QToolButton#AcadRibbonSmall:hover {
+QToolButton#AcadRibbonBig:hover, QToolButton#AcadRibbonSmall:hover, QToolButton#AcadRibbonIcon:hover {
     background-color: #4a5463;
     border: 1px solid #5f6b7c;
 }
@@ -87,6 +87,14 @@ QToolButton#AcadRibbonBig:checked, QToolButton#AcadRibbonSmall:checked {
     background-color: #2f6fa3;
     border: 1px solid #4ba3d9;
 }
+
+/* Freccia dei menu stretta, come in AutoCAD */
+QToolButton#AcadRibbonBig::menu-button, QToolButton#AcadRibbonSmall::menu-button,
+QToolButton#AcadRibbonIcon::menu-button {
+    width: 10px;
+    border: none;
+}
+QToolButton#AcadRibbonIcon { padding: 1px; }
 
 /* ---- Barre degli strumenti ---- */
 QToolBar {

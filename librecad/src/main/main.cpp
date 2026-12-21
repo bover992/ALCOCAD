@@ -481,7 +481,7 @@ int main(int argc, char** argv) {
 
     // ALCOCAD: aggiornamento una tantum delle impostazioni salvate dalle versioni
     // precedenti (barra di stato essenziale, niente numeri sul cursore).
-    if (LC_GET_ONE_INT("ALCOCAD", "DefaultsVersion", 0) < 3) {
+    if (LC_GET_ONE_INT("ALCOCAD", "DefaultsVersion", 0) < 4) {
         LC_SET_ONE("Geometry", "StateOfWidgets", QString());
         LC_SET_ONE("Geometry", "DockVisibility", QString());
         LC_SET_ONE("InfoOverlayCursor", "Enabled", false);
@@ -489,7 +489,9 @@ int main(int argc, char** argv) {
         LC_SET_ONE("Appearance", "LanguageCmd", QStringLiteral("it"));
         LC_SET_ONE("Startup", "EnableLeftSidebar", false);
         LC_SET_ONE("Startup", "EnableCADToolbars", false);
-        LC_SET_ONE("ALCOCAD", "DefaultsVersion", 3);
+        LC_SET_ONE("Appearance", "indicator_lines_state", false);
+        LC_SET_ONE("Appearance", "indicator_shape_type", 2);
+        LC_SET_ONE("ALCOCAD", "DefaultsVersion", 4);
     }
 
     QGuiApplication::setDesktopFileName("librecad");

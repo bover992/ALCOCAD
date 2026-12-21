@@ -1667,7 +1667,7 @@ void QG_GraphicView::loadSettings() {
     LC_GROUP("Appearance");
     {
         m_cursorHiding = LC_GET_BOOL("cursor_hiding", false);
-        bool showSnapIndicatorLines = LC_GET_BOOL("indicator_lines_state", true);
+        bool showSnapIndicatorLines = LC_GET_BOOL("indicator_lines_state", false);
         bool showSnapIndicatorShape = LC_GET_BOOL("indicator_shape_state", true);
         if (HIDE_SELECT_CURSOR) {
             // potentially, select cursor may be also hidden and so snapper will be used instead of cursor.

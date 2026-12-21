@@ -301,7 +301,7 @@ void RS_Snapper::initFromSettings() {
     LC_GROUP("Appearance");
     {
         const int snapIndicatorLineWidth = static_cast<RS2::LineType>(LC_GET_INT("indicator_lines_line_width", 1));
-        m_snapIndicator->drawLines = LC_GET_BOOL("indicator_lines_state", true);
+        m_snapIndicator->drawLines = LC_GET_BOOL("indicator_lines_state", false);
         if (m_snapIndicator->drawLines) {
             m_snapIndicator->lines_Type = LC_GET_INT("indicator_lines_type", 0);
             const auto snapIndicatorLineType = static_cast<RS2::LineType>(LC_GET_INT("indicator_lines_line_type", RS2::DashLine));
@@ -315,7 +315,7 @@ void RS_Snapper::initFromSettings() {
 
         m_snapIndicator->drawShape = LC_GET_BOOL("indicator_shape_state", true);
         if (m_snapIndicator->drawShape) {
-            m_snapIndicator->shape_Type = LC_GET_INT("indicator_shape_type", 0);
+            m_snapIndicator->shape_Type = LC_GET_INT("indicator_shape_type", 2);
             const QString snapColor = LC_GET_ONE_STR("Colors", "snap_indicator", RS_Settings::SNAP_INDICATOR);
             m_snapIndicator->shape_Pen = RS_Pen(RS_Color(snapColor), RS2::Width00, RS2::SolidLine);
             m_snapIndicator->shape_Pen.setScreenWidth(snapIndicatorLineWidth);

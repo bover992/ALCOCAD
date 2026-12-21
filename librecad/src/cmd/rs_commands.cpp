@@ -275,6 +275,10 @@ void RS_Commands::reloadTranslations() {
         }
     }
 
+    // ALCOCAD: opzioni dei comandi come in AutoCAD italiano (CH = Chiudi, AN = Annulla).
+    m_cmdTranslation[QStringLiteral("ch")] = QStringLiteral("close");
+    m_cmdTranslation[QStringLiteral("an")] = QStringLiteral("undo");
+
     // Keep the first (preferred translated) name for prompts. Reapply user
     // shortcuts without reading or rewriting the alias file on language changes.
     for (const auto& [alias, action] : m_aliasOverrides) {
