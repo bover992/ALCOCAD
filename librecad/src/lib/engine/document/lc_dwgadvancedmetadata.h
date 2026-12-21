@@ -3446,11 +3446,12 @@ public:
     auto layouts = std::move(m_layouts);
     auto ucsRecords = std::move(m_ucsRecords);
     auto views = std::move(m_views);
+    auto dictionaries = std::move(m_dictionaries);
     auto headerFlags = m_headerFlags;
     clear();
     const int keep = qEnvironmentVariableIsSet("ALCOCAD_KEEP")
                          ? qEnvironmentVariableIntValue("ALCOCAD_KEEP")
-                         : 0xFFF7; // senza le voci degli stili di quota (le riscrive la lista stili)
+                         : 0xFF77; // senza le voci degli stili di quota (le riscrive la lista stili)
     if (!(keep & 1)) { textStyleNames.clear(); textStyleTableEntries.clear(); textStyles.clear(); }
     if (!(keep & 2)) { lineTypeNames.clear(); lineTypeTableEntries.clear(); lineTypes.clear(); }
     if (!(keep & 4)) layerTableEntries.clear();
@@ -3458,6 +3459,7 @@ public:
     if (!(keep & 16)) appIdTableEntries.clear();
     if (!(keep & 32)) layouts.clear();
     if (!(keep & 64)) { ucsRecords.clear(); views.clear(); }
+    if (!(keep & 128)) dictionaries.clear();
     m_textStyleNames = std::move(textStyleNames);
     m_textStyleTableEntries = std::move(textStyleTableEntries);
     m_textStyles = std::move(textStyles);
@@ -3472,6 +3474,7 @@ public:
       layout.hasDsData = false;
     m_ucsRecords = std::move(ucsRecords);
     m_views = std::move(views);
+    m_dictionaries = std::move(dictionaries);
     m_headerFlags = headerFlags;
   }
 
