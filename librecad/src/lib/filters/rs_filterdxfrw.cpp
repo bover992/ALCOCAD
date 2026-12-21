@@ -5289,6 +5289,22 @@ bool RS_FilterDXFRW::embedXref(RS_Block *block, const QString &xrefPath,
   return true;
 }
 
+// ALCOCAD: gli attributi stanno nello stesso spazio del blocco a cui
+// appartengono (un cartiglio in un layout non deve finire nel modello).
+void RS_FilterDXFRW::addAttributeToInsertContainer(RS_Insert *insert,
+                                                   RS_Entity *entity) {
+  if (entity == nullptr)
+    return;
+  RS_EntityContainer *target =
+      insert != nullptr ? insert->getParent() : nullptr;
+  if (target == nullptr) {
+    addToTargetContainer(entity);
+    return;
+  }
+  entity->setParent(target);
+  target->addEntity(entity);
+}
+
 void RS_FilterDXFRW::addToTargetContainer(RS_Entity *entity) {
   if (entity == nullptr)
     return;
@@ -8421,7 +8437,7 @@ void RS_FilterDXFRW::addInsert(const DRW_Insert &data) {
       appendInsertAttribSidecar(mt, attribute, ordinal++);
       mt->setOwnerLineage(entity->lineage());
       mt->update();
-      addToTargetContainer(mt);
+      addAttributeToInsertContainer(entity, mt);
       continue;
     }
 
@@ -8459,7 +8475,7 @@ void RS_FilterDXFRW::addInsert(const DRW_Insert &data) {
     appendInsertAttribSidecar(textEntity.get(), *att, ordinal++);
     textEntity->setOwnerLineage(entity->lineage());
     textEntity->update();
-    addToTargetContainer(textEntity.release());
+    addAttributeToInsertContainer(entity, textEntity.release());
   }
 }
 
@@ -11785,6 +11801,10 @@ bool RS_FilterDXFRW::fileExport(RS_Graphic &g, const QString &file,
   if (type != RS2::FormatDWG && type != RS2::FormatDWG2004 &&
       type != RS2::FormatDWG2007 && type != RS2::FormatDWG2010 &&
       type != RS2::FormatDWG2013 && type != RS2::FormatDWG2018)
+    return false;
+  // ALCOCAD: il salvataggio tollerante produce DWG che AutoCAD rifiuta
+  // ("File di disegno non valido"): resta disattivato, solo per prove.
+  if (!qEnvironmentVariableIsSet("ALCOCAD_TOLERANT_DWG"))
     return false;
   // ALCOCAD: secondo tentativo tollerante. Gli oggetti di AutoCAD che il
   // writer non sa riscrivere (stili tabella, oggetti verticali, blocchi
@@ -35297,6 +35317,13 @@ LC_DimStyle *RS_FilterDXFRW::createDimStyle(const DRW_Dimstyle &s) {
     auto dimtxsty = strVal(var);
     prepareTextStyleName(dimtxsty);
     textStyle->setStyle(dimtxsty); // fixme - resolve via table?
+  }
+  // ALCOCAD: nei DWG lo stile di testo della quota e' indicato per handle.
+  if (s.dimtxstyH.ref != 0 && m_graphic != nullptr) {
+    const std::string byHandle =
+        m_graphic->dwgAdvancedMetadata().textStyleNameForHandle(s.dimtxstyH.ref);
+    if (!byHandle.empty())
+      textStyle->setStyle(QString::fromStdString(byHandle));
   }
   var = checkedDimStyleVariable(s, "$DIMTOH");
   if (var != nullptr) {

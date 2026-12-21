@@ -2038,7 +2038,9 @@ set (SHARED_SOURCES
      librecad/src/ui/main/init/lc_menufactory_main.cpp
      librecad/src/ui/main/init/lc_menufactory_main.h
      librecad/src/ui/main/init/lc_acadribbon.cpp
+     librecad/src/ui/main/init/lc_acadstatusbar.cpp
      librecad/src/ui/main/init/lc_acadribbon.h
+     librecad/src/ui/main/init/lc_acadstatusbar.h
      librecad/src/ui/main/init/lc_acadlayercombo.cpp
      librecad/src/ui/main/init/lc_acadlayercombo.h
      librecad/src/ui/main/init/lc_toolbarfactory.cpp

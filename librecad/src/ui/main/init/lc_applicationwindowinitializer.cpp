@@ -19,6 +19,8 @@
  along with this program; if not, write to the Free Software
  Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  ******************************************************************************/
+#include "lc_acadstatusbar.h"
+#include <QToolBar>
 #include "lc_applicationwindowinitializer.h"
 
 #include <QApplication>
@@ -103,6 +105,23 @@ void LC_ApplicationWindowInitializer::initApplication(){
 void LC_ApplicationWindowInitializer::initSnapManager() const {
     m_appWin->m_snapManager = std::make_unique<LC_SnapManager>(m_appWin->m_snapToolBar);
     m_appWin->m_actionHandler->setSnapManager(m_appWin->m_snapManager.get());
+    // ALCOCAD: pulsanti della barra di stato come AutoCAD; la vecchia barra
+    // degli snap resta (serve al funzionamento) ma nascosta.
+    auto* acadStatus = new LC_AcadStatusBar(m_appWin->m_actionGroupManager.get(),
+                                            m_appWin->m_snapManager.get(), m_appWin);
+    auto* statusTb = new QToolBar(QObject::tr("Barra di stato AutoCAD"), m_appWin);
+    statusTb->setObjectName("acad_status_toolbar");
+    statusTb->setMovable(false);
+    statusTb->setFloatable(false);
+    auto* spacer = new QWidget(statusTb);
+    spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    statusTb->addWidget(spacer);
+    statusTb->addWidget(acadStatus);
+    statusTb->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    m_appWin->addToolBar(Qt::BottomToolBarArea, statusTb);
+    if (m_appWin->m_snapToolBar != nullptr) {
+        m_appWin->m_snapToolBar->hide();
+    }
 }
 
 void LC_ApplicationWindowInitializer::initReleaseChecker(){

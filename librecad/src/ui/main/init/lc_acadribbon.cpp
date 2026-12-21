@@ -148,6 +148,13 @@ QToolButton* LC_AcadRibbon::makeButton(QWidget* parent, const QString& actionNam
     }
     // Etichetta corta in italiano: AutoCAD mostra "Linea", non "Linea da 2 punti".
     button->setText(label);
+    // QToolButton riprende il testo dell'azione quando questa cambia: la
+    // scritta del pulsante resta quella breve.
+    QObject::connect(action, &QAction::changed, button, [button, label]() {
+        if (button->text() != label) {
+            button->setText(label);
+        }
+    });
     return button;
 }
 

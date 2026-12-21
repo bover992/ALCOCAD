@@ -3364,6 +3364,7 @@ private:
   DRW::Space m_lastEntitySpace = DRW::ModelSpace;
   RS_EntityContainer *m_defaultPaperContainer = nullptr;
   QHash<RS_EntityContainer *, LC_PaperSpace *> m_paperSpaceByContainer;
+  void addAttributeToInsertContainer(RS_Insert *insert, RS_Entity *entity);
   void addToTargetContainer(RS_Entity *entity);
   bool m_writingPaperSpace = false;
   void writeDxfPaperSpaceContent(LC_PaperSpace *paper);

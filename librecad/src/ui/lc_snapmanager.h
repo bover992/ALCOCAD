@@ -35,6 +35,7 @@ public:
     bool tryToProcessSnapActions(RS2::ActionType type);
     void toggleSnapFree();
     bool toggleTemporarySnapFree();
+    bool isTemporarySnapFree() const { return m_inTempSnapFreeMode; }
     void toggleSnapGrid();
     void toggleSnapEndpoint();
     void toggleSnapOnEntity();

@@ -1211,9 +1211,20 @@ void RS_Snapper::drawSnapper() {
     LC_OverlayDrawablesContainer* snapperOverlay = m_viewport->getOverlaysDrawablesContainer(RS2::Snapper);
     snapperOverlay->clear();
     bool showSnapIndicator = showSnapIndicator = isSnapExpected(); // LibreCAD#2520
+    // ALCOCAD: come in AutoCAD, il marcatore compare solo quando aggancia
+    // davvero un punto (estremo, medio, intersezione...), non a mano libera.
+    const RS2::SnapType st = m_impData->snapType;
+    if (st == RS2::FREE || st == RS2::GRID || st == RS2::NO_SNAP || st == RS2::ANGLE ||
+        st == RS2::ANGLE_REL || st == RS2::DISTANCE) {
+        showSnapIndicator = false;
+    }
     if (!m_finished && m_impData->snapSpot.valid && showSnapIndicator) {
         if (m_snapIndicator->drawLines || m_snapIndicator->drawShape) {
-            auto* crosshair = new LC_Crosshair(m_impData->snapCoord, m_snapIndicator->shape_Type, m_snapIndicator->lines_Type,
+            int shapeType = m_snapIndicator->shape_Type;
+            if (m_snapIndicator->drawShape && st == RS2::CENTER) {
+                shapeType = LC_Crosshair::Circle; // centro: cerchio, come AutoCAD
+            }
+            auto* crosshair = new LC_Crosshair(m_impData->snapCoord, shapeType, m_snapIndicator->lines_Type,
                                                m_snapIndicator->lines_Pen, m_snapIndicator->pointSize, m_snapIndicator->pointType);
             crosshair->setShapesPen(m_snapIndicator->shape_Pen);
             snapperOverlay->add(crosshair);

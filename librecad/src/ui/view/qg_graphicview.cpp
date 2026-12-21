@@ -391,7 +391,8 @@ int QG_GraphicView::getHeight() const {
 void QG_GraphicView::setMouseCursor(const RS2::CursorType cursorType) {
     switch (cursorType) {
         default: case RS2::ArrowCursor:
-            setCursor(Qt::ArrowCursor);
+            // ALCOCAD: nell'area di disegno sempre il mirino, come in AutoCAD.
+            m_selectCursorHiding ? setCursor(Qt::BlankCursor) : setCursor(*m_cursorSelect);
             break;
         case RS2::UpArrowCursor:
             setCursor(Qt::UpArrowCursor);
