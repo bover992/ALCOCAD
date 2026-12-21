@@ -506,6 +506,10 @@ int main(int argc, char** argv) {
         LC_SET_ONE("WindowOptions", "TabShape", static_cast<int>(RS2::Rounded));
         LC_SET_ONE("ALCOCAD", "DefaultsVersion", 5);
     }
+    if (LC_GET_ONE_INT("ALCOCAD", "DefaultsVersion", 0) < 6) {
+        LC_SET_ONE("Appearance", "ModifyOnViewChange", false); // lo zoom non modifica il disegno
+        LC_SET_ONE("ALCOCAD", "DefaultsVersion", 6);
+    }
 
     QGuiApplication::setDesktopFileName("librecad");
 

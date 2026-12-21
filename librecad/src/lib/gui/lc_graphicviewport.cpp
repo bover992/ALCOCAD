@@ -76,7 +76,7 @@ void LC_GraphicViewport::loadSettings() {
     LC_GROUP("Appearance");
     {
         m_ucsApplyingPolicy = LC_GET_INT("UCSApplyPolicy",0);
-        m_modifyOnZoom = LC_GET_BOOL("ModifyOnViewChange", true);
+        m_modifyOnZoom = LC_GET_BOOL("ModifyOnViewChange", false);
         m_refPointMode = LC_GET_INT("RefPointType", DXF_FORMAT_PDMode_EncloseSquare(DXF_FORMAT_PDMode_CentreDot));
         const QString pdsizeStr = LC_GET_STR("RefPointSize", "2.0");
 

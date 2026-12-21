@@ -412,7 +412,7 @@ void QG_DlgOptionsGeneral::init(){
         int angleSnapMarkerSize = LC_GET_INT("AngleSnapMarkerSize", 20);
         sbAngleSnapMarkRadius->setValue(angleSnapMarkerSize);
 
-        checked = LC_GET_BOOL("ModifyOnViewChange", true);
+        checked = LC_GET_BOOL("ModifyOnViewChange", false);
         cbChangingViewOnlyModifiesDrawing->setChecked(checked);
 
         checked = LC_GET_BOOL("SnapGridIgnoreIfNoGrid", false);
