@@ -162,6 +162,18 @@ QC_ApplicationWindow::QC_ApplicationWindow() {
         }
     });
 
+    // ALCOCAD: altri tasti dell'utente: Ctrl+L orto (come F8), Ctrl+1 proprieta'.
+    const auto addAcadKey = [this](const QKeySequence& key, const QString& actionName) {
+        auto* sc = new QShortcut(key, this);
+        sc->setContext(Qt::ApplicationShortcut);
+        connect(sc, &QShortcut::activated, this, [this, actionName]() {
+            if (QAction* a = getAction(actionName)) {
+                a->trigger();
+            }
+        });
+    };
+    addAcadKey(QKeySequence(Qt::CTRL | Qt::Key_L), QStringLiteral("RestrictOrthogonal"));
+
 #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     // Re-apply icon styling defaults when the OS color scheme flips so the
     // toolbar icons don't go invisible on a newly-dark palette. Stored user

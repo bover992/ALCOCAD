@@ -1432,6 +1432,16 @@ void RS_MText::addLetter(LC_TextLine& oneLine, QString letterText, RS_Font& font
     letterEntity->update();
     letterEntity->forcedCalculateBorders();
 
+    // ALCOCAD: i font TrueType avanzano della loro larghezza vera.
+    if (glyphFont->isTrueType()) {
+        const double adv = glyphFont->trueTypeAdvance(letterText);
+        if (adv >= 0.0) {
+            letterPosition.x += adv * widthFactor;
+            oneLine.addEntity(letterEntity);
+            letterPosition.x += letterSpace.x * widthFactor;
+            return;
+        }
+    }
     // Add spacing, if the font is actually wider than word spacing
     // measured at normal width, so the rounding below does not depend on the factor
     double actualWidth = (letterEntity->getMax().x - letterEntity->getMin().x) / widthFactor;

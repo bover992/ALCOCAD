@@ -180,11 +180,11 @@ void LC_ApplicationWindowInitializer::initCentralWidget(){
     m_appWin->m_mdiAreaCAD->setDocumentMode(true);
 
     LC_GROUP("WindowOptions");
-    m_appWin->setTabLayout(static_cast<RS2::TabShape>(LC_GET_INT("TabShape", RS2::Triangular)),
-                 static_cast<RS2::TabPosition>(LC_GET_INT("TabPosition", RS2::West)));
+    m_appWin->setTabLayout(static_cast<RS2::TabShape>(LC_GET_INT("TabShape", RS2::Rounded)),
+                 static_cast<RS2::TabPosition>(LC_GET_INT("TabPosition", RS2::North)));
     LC_GROUP_END();
 
-    const bool tabMode = LC_GET_ONE_BOOL("Startup", "TabMode", false);
+    const bool tabMode = LC_GET_ONE_BOOL("Startup", "TabMode", true);
     if (tabMode) {
         m_appWin->setupCADAreaTabbar();
     }

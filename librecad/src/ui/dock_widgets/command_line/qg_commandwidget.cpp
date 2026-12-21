@@ -104,9 +104,8 @@ bool QG_CommandWidget::eventFilter(QObject*/*obj*/, QEvent* event) {
         switch (key) {
             case Qt::Key_Return:
             case Qt::Key_Enter: {
-                if (leCommand->text().size() == 0) {
-                    return false;
-                }
+                // ALCOCAD: Invio a vuoto passa dalla riga di comando, che come in
+                // AutoCAD ripete l'ultimo comando o chiude quello in corso.
                 break;
             }
             case Qt::Key_Escape:
@@ -277,13 +276,13 @@ void QG_CommandWidget::setActionHandler(QG_ActionHandler* ah) {
 
 void QG_CommandWidget::setCommandMode() const {
     QPalette palette;
-    palette.setColor(lCommand->foregroundRole(), Qt::blue);
+    palette.setColor(lCommand->foregroundRole(), QColor(0x7f, 0xc8, 0xff));
     lCommand->setPalette(palette);
 }
 
 void QG_CommandWidget::setNormalMode() const {
     QPalette palette;
-    palette.setColor(lCommand->foregroundRole(), Qt::black);
+    palette.setColor(lCommand->foregroundRole(), QColor(0xd8, 0xdc, 0xe0));
     lCommand->setPalette(palette);
 }
 

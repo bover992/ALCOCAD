@@ -258,6 +258,9 @@ public:
     std::vector<ExportLoop> exportLoops() const;
 
     void draw(RS_Painter* painter) override;
+    // ALCOCAD: dentro blocchi e testi (es. lettere TrueType) il retino si
+    // disegna pieno, non come contorni.
+    void drawAsChild(RS_Painter* painter) override { draw(painter); }
     void move(const RS_Vector& offset) override;
     void rotate(const RS_Vector& center, double angle) override;
     void rotate(const RS_Vector& center, const RS_Vector& angleVector) override;
@@ -305,6 +308,7 @@ private:
     RS_HatchError m_updateError = HATCH_UNDEFINED;
     bool m_updateRunning = false;
     bool m_needOptimization = true;
+
     bool m_updated = false;
     mutable std::shared_ptr<std::vector<LC_LoopUtils::LC_Loops>> m_orderedLoops;
     // The frame of m_orderedLoops: validate() rotated the loops by -m_loopAngle about m_pivot.

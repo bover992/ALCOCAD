@@ -25,6 +25,8 @@
 **
 **********************************************************************/
 
+#include <QKeyEvent>
+#include "rs_actionselectbase.h"
 #include "qg_actionhandler.h"
 
 #include "lc_action.h"
@@ -116,6 +118,11 @@ std::shared_ptr<RS_ActionInterface> QG_ActionHandler::setCurrentAction(const RS2
 
     if (a != nullptr) {
         m_view->setCurrentAction(a);
+        // ALCOCAD: anche i comandi avviati dalla barra si possono ripetere con Invio/Spazio.
+        if (id != RS2::ActionDefault && id != RS2::ActionNone && id < RS2::ActionLast &&
+            id != RS2::ActionZoomIn && id != RS2::ActionZoomOut && id != RS2::ActionZoomRedraw) {
+            m_lastCommandAction = id;
+        }
     }
 
     RS_DEBUG->print("QG_ActionHandler::setCurrentAction(): OK");
@@ -187,6 +194,24 @@ bool QG_ActionHandler::command(const QString& cmd) const {
         if (idle && m_lastCommandAction != RS2::ActionNone) {
             bool startInLineMode = m_lastCommandAction == RS2::ActionDrawPolyline;
             setCurrentAction(m_lastCommandAction, startInLineMode ? &startInLineMode : nullptr);
+            return true;
+        }
+        if (!idle) {
+            // ALCOCAD: come in AutoCAD, Invio/Spazio a vuoto durante un comando
+            // conferma la selezione oppure chiude il comando tenendo quanto fatto.
+            for (int guard = 0; guard < 6 && m_view->hasAction(); ++guard) {
+                RS_ActionInterface* cur = m_view->getCurrentAction();
+                if (cur == nullptr || cur->rtti() == RS2::ActionDefault) {
+                    break;
+                }
+                if (dynamic_cast<RS_ActionSelectBase*>(cur) != nullptr) {
+                    QKeyEvent enter(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+                    m_view->RS_GraphicView::keyPressEvent(&enter);
+                    break;
+                }
+                m_view->back(Qt::NoModifier);
+            }
+            m_view->redraw();
             return true;
         }
         if (LC_GET_BOOL("Keyboard/ToggleFreeSnapOnSpace")) {

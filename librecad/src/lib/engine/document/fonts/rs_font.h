@@ -28,6 +28,8 @@
 #ifndef RS_FONT_H
 #define RS_FONT_H
 
+#include <QRawFont>
+#include <QHash>
 #include <QMap>
 #include <QStringList>
 
@@ -111,7 +113,17 @@ public:
 
     friend class RS_FontList;
 
+    /** ALCOCAD: font TrueType/OpenType (es. Calibri) letto dal sistema. */
+    bool loadTrueType(const QString& path);
+    bool isTrueType() const { return m_trueType; }
+    /** ALCOCAD: avanzamento della lettera in unita' font (-1 se non TrueType). */
+    double trueTypeAdvance(const QString& key) const {
+        const auto it = m_ttfAdvances.find(key);
+        return it == m_ttfAdvances.end() ? -1.0 : it.value();
+    }
+
 private:
+    RS_Block* generateTrueTypeLetter(const QString& key);
     void readCXF(const QString& path);
     void readLFF(const QString& path);
     RS_Block* generateLffFont(const QString& key);
@@ -151,6 +163,12 @@ private:
 
     //! Default line spacing factor for this font
     double m_lineSpacingFactor = 0.;
+
+    //! ALCOCAD: font TrueType
+    bool m_trueType = false;
+    QRawFont m_rawFont;
+    double m_ttfScale = 1.0;
+    QHash<QString, double> m_ttfAdvances;
 };
 
 #endif

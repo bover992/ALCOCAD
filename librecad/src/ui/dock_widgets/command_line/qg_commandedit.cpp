@@ -96,7 +96,7 @@ bool calculatorEvaluation(const QString& input){
 QG_CommandEdit::QG_CommandEdit(QWidget* parent)
     : QLineEdit(parent), m_relativeRay("none") {
 #ifndef DONT_FORCE_WIDGETS_CSS
-    setStyleSheet("selection-color: white; selection-background-color: green;");
+    setStyleSheet("selection-color: white; selection-background-color: #2a6cb0;");
 #endif
     setFrame(false);
     setFocusPolicy(Qt::StrongFocus);
@@ -106,6 +106,15 @@ QG_CommandEdit::QG_CommandEdit(QWidget* parent)
  * Bypass for key press events from the tab key.
  */
 bool QG_CommandEdit::event(QEvent* e) {
+    // ALCOCAD: a riga vuota i tasti rapidi Maiusc+lettera (Maiusc+C copia,
+    // Maiusc+T taglia...) valgono anche quando il cursore e' nella riga di comando.
+    if (e != nullptr && e->type() == QEvent::ShortcutOverride && text().isEmpty()) {
+        const auto* k = static_cast<QKeyEvent*>(e);
+        if (k->modifiers() == Qt::ShiftModifier && k->key() >= Qt::Key_A && k->key() <= Qt::Key_Z) {
+            e->ignore();
+            return false;
+        }
+    }
     if (e != nullptr && e->type()==QEvent::KeyPress) {
         const QKeyEvent* k = static_cast<QKeyEvent*>(e);
         switch(k->key()) {
@@ -194,7 +203,7 @@ void QG_CommandEdit::keyPressEvent(QKeyEvent* e) {
             processInput(text());
             break;
         case Qt::Key_Space:
-            if (LC_GET_ONE_BOOL("Keyboard","EvaluateCommandOnSpace", false)) {
+            if (LC_GET_ONE_BOOL("Keyboard","EvaluateCommandOnSpace", true)) {
                 processInput(text());
             }
             else if (!text().isEmpty()) {

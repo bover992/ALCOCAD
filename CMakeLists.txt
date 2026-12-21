@@ -1013,6 +1013,7 @@ set (SHARED_SOURCES
      librecad/src/lib/engine/document/entities/support/lc_dimarrowblockpoly.cpp
      librecad/src/lib/engine/document/entities/support/lc_dimarrowblockpoly.h
      librecad/src/lib/engine/document/fonts/rs_font.cpp
+     librecad/src/lib/engine/document/fonts/lc_glyphfill.cpp
      librecad/src/lib/engine/document/fonts/rs_font.h
      librecad/src/lib/engine/document/fonts/rs_fontchar.h
      librecad/src/lib/engine/document/fonts/rs_fontlist.cpp

@@ -66,7 +66,7 @@ namespace {
         return std::hypot(std::max(sizeVector.x, RS_TOLERANCE), std::max(sizeVector.y, RS_TOLERANCE));
     }
 
-    constexpr int DEFAULT_CATCH_ENTITY_RANGE_PX = 32;
+    constexpr int DEFAULT_CATCH_ENTITY_RANGE_PX = 8; // ALCOCAD: pickbox piccolo come AutoCAD
 
     bool isContainerTarget(const RS2::EntityType type) {
         switch (type) {

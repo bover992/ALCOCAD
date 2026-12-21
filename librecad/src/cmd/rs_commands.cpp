@@ -25,6 +25,8 @@
 **
 **********************************************************************/
 
+#include <QFile>
+#include <QDir>
 #include "rs_commands.h"
 
 #include <QFileInfo>
@@ -271,6 +273,79 @@ void RS_Commands::reloadTranslations() {
                 m_mainCommands[alias] = group.action;
             } else {
                 m_shortCommands[alias] = group.action;
+            }
+        }
+    }
+
+    // ALCOCAD: alias personali dell'utente dal file acadlt.pgp / acad.pgp di
+    // AutoCAD, se presente sul PC. "ALIAS, *COMANDO": se COMANDO e' un nome
+    // che ALCOCAD conosce, l'alias porta allo stesso comando.
+    {
+        QStringList pgpFiles;
+        const QString appData = QString::fromLocal8Bit(qgetenv("APPDATA"));
+        if (!appData.isEmpty()) {
+            QDir autodesk(appData + QStringLiteral("/Autodesk"));
+            for (const QString& product : autodesk.entryList({QStringLiteral("AutoCAD*")}, QDir::Dirs)) {
+                QDir prod(autodesk.filePath(product));
+                for (const QString& rel : prod.entryList({QStringLiteral("R*")}, QDir::Dirs)) {
+                    QDir r(prod.filePath(rel));
+                    for (const QString& lang : r.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+                        for (const QString& sup : QStringList{QStringLiteral("Support"), QStringLiteral("support")}) {
+                            for (const QString& f : QStringList{QStringLiteral("acadlt.pgp"), QStringLiteral("acad.pgp")}) {
+                                const QString path = r.filePath(lang + "/" + sup + "/" + f);
+                                if (QFile::exists(path) && !pgpFiles.contains(path)) {
+                                    pgpFiles << path;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // File proprio di ALCOCAD accanto al file alias (prioritario).
+        const QString own = QFileInfo(getAliasFile()).absolutePath() + QStringLiteral("/alcocad.pgp");
+        if (QFile::exists(own)) {
+            pgpFiles << own;
+        }
+        for (const QString& path : pgpFiles) {
+            QFile f(path);
+            if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+                continue;
+            }
+            QTextStream ts(&f);
+            while (!ts.atEnd()) {
+                QString line = ts.readLine().trimmed();
+                if (line.isEmpty() || line.startsWith(QLatin1Char(';'))) {
+                    continue;
+                }
+                const int comma = line.indexOf(QLatin1Char(','));
+                if (comma <= 0) {
+                    continue;
+                }
+                const QString alias = line.left(comma).trimmed().toLower();
+                QString target = line.mid(comma + 1).trimmed();
+                if (!target.startsWith(QLatin1Char('*'))) {
+                    continue;
+                }
+                target = target.mid(1).trimmed().toLower();
+                if (alias.isEmpty() || alias.contains(QLatin1Char(' '))) {
+                    continue;
+                }
+                RS2::ActionType action = RS2::ActionNone;
+                for (const QString& t : QStringList{target, QStringLiteral("_") + target}) {
+                    auto itS = m_shortCommands.find(t);
+                    if (itS != m_shortCommands.end()) { action = itS->second; break; }
+                    auto itM = m_mainCommands.find(t);
+                    if (itM != m_mainCommands.end()) { action = itM->second; break; }
+                }
+                if (action == RS2::ActionNone) {
+                    continue;
+                }
+                if (m_mainCommands.count(alias) == 1) {
+                    m_mainCommands[alias] = action;
+                } else {
+                    m_shortCommands[alias] = action;
+                }
             }
         }
     }

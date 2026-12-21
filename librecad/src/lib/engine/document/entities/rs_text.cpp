@@ -361,7 +361,11 @@ void RS_Text::update() {
             letter->update();
             letter->forcedCalculateBorders();
             addEntity(letter);
-            if (!combining) {
+            if (!combining && glyphFont->isTrueType() &&
+                glyphFont->trueTypeAdvance(letterText) >= 0.0) {
+                // ALCOCAD: avanzamento vero dei font TrueType.
+                letterPos.x += glyphFont->trueTypeAdvance(letterText) + letterSpace.x;
+            } else if (!combining) {
                 double width = letter->getMax().x - letterPos.x;
                 if (width < 0.0) {
                     width = -letterSpace.x;

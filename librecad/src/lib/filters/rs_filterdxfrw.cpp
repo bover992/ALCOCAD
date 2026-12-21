@@ -116,6 +116,7 @@
 #include "rs_hatch.h"
 #include "rs_image.h"
 #include "rs_insert.h"
+#include "rs_fontlist.h"
 #include "rs_layer.h"
 #include "rs_leader.h"
 #include "rs_line.h"
@@ -4778,6 +4779,10 @@ void RS_FilterDXFRW::addLType(const DRW_LType &data) {
 void RS_FilterDXFRW::addTextStyle(const DRW_Textstyle &data) {
   if (m_graphic != nullptr)
     m_graphic->dwgAdvancedMetadata().addTextStyleName(data);
+  // ALCOCAD: lo stile disegna con il suo font (TrueType come Calibri o SHX).
+  if (!data.name.empty() && !data.font.empty())
+    RS_FONTLIST->registerStyleFont(QString::fromStdString(data.name),
+                                   QString::fromStdString(data.font));
 }
 
 void RS_FilterDXFRW::addAppId(const DRW_AppId &data) {
@@ -20836,6 +20841,16 @@ void RS_FilterDXFRW::writeTextstyles() {
   }
   for (const auto &[handle, source] : metadata.textStyles()) {
     if (source.name.empty() && (source.flags & 1) != 0) {
+      ts = source;
+      (void)writeTextStyleRecord(ts);
+    }
+  }
+  if (m_alcoTolerantDwg) {
+    // ALCOCAD: tutti gli stili di testo del disegno, anche quelli non usati.
+    for (const auto &[handle, source] : metadata.textStyles()) {
+      if (source.name.empty() ||
+          !emittedNames.insert(normalizeDwgTableName(source.name)).second)
+        continue;
       ts = source;
       (void)writeTextStyleRecord(ts);
     }

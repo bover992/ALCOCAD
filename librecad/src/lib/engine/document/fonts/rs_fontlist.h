@@ -25,6 +25,8 @@
 **********************************************************************/
 #ifndef RS_FONTLIST_H
 #define RS_FONTLIST_H
+#include <map>
+#include <QString>
 #include <memory>
 #include <vector>
 
@@ -60,6 +62,10 @@ public:
     std::vector<std::unique_ptr<RS_Font> >::const_iterator begin() const;
     std::vector<std::unique_ptr<RS_Font> >::const_iterator end() const;
     static QString getDefaultFont();
+    /** ALCOCAD: font usato da uno stile di testo del disegno (es. "100_paragrafo" -> "calibri.ttf"). */
+    void registerStyleFont(const QString& styleName, const QString& fontFile);
+    /** ALCOCAD: percorso di un font TrueType installato (vuoto se non c'e'). */
+    static QString findTrueTypeFont(const QString& fontFile);
 
     friend std::ostream& operator << (std::ostream& os, const RS_FontList& l);
 
@@ -70,6 +76,8 @@ private:
     static RS_FontList* m_uniqueInstance;
     //! m_fonts in the graphic
     std::vector<std::unique_ptr<RS_Font>> m_fonts;
+    std::map<QString, QString> m_styleFonts;
+    RS_Font* requestTrueTypeFont(const QString& fontFile);
 };
 
 #endif

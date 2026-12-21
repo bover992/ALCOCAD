@@ -27,6 +27,10 @@
 #include "rs_fontlist.h"
 
 #include <QFileInfo>
+#include <QStandardPaths>
+#include <QHash>
+#include <QDirIterator>
+#include <QDir>
 #include <QLocale>
 #include <QString>
 #include <iostream>
@@ -124,11 +128,123 @@ RS_Font* RS_FontList::requestFont(const QString& name) {
         }
     }
 
+    // ALCOCAD: nome di uno stile di testo del disegno -> il suo font.
+    if (foundFont == nullptr) {
+        const auto it = m_styleFonts.find(name2);
+        if (it != m_styleFonts.end()) {
+            const QString fontFile = it->second;
+            const QString base = QFileInfo(fontFile).completeBaseName().toLower();
+            for (const auto& f : m_fonts) {
+                if (!f->isTrueType() && f->getFileName().toLower() == base && !isFallbackOnlyFont(base)) {
+                    f->loadFont();
+                    foundFont = f.get();
+                    break;
+                }
+            }
+            if (foundFont == nullptr) {
+                foundFont = requestTrueTypeFont(fontFile);
+            }
+        }
+    }
+    // ALCOCAD: nome di un font TrueType (es. "calibri" o "calibri.ttf").
+    if (foundFont == nullptr && name2 != "standard") {
+        foundFont = requestTrueTypeFont(name2);
+    }
+
     if ((foundFont == nullptr) && name != "standard") {
         foundFont = requestFont("standard");
     }
 
     return foundFont;
+}
+
+void RS_FontList::registerStyleFont(const QString& styleName, const QString& fontFile) {
+    if (styleName.isEmpty() || fontFile.trimmed().isEmpty()) {
+        return;
+    }
+    m_styleFonts[styleName.toLower()] = fontFile.trimmed();
+}
+
+QString RS_FontList::findTrueTypeFont(const QString& fontFile) {
+    static QHash<QString, QString> cache;
+    QString file = QFileInfo(fontFile).fileName().toLower();
+    if (file.isEmpty()) {
+        return {};
+    }
+    if (cache.contains(file)) {
+        return cache.value(file);
+    }
+    QStringList names;
+    if (file.endsWith(QStringLiteral(".ttf")) || file.endsWith(QStringLiteral(".otf")) ||
+        file.endsWith(QStringLiteral(".ttc"))) {
+        names << file;
+    } else if (!file.contains(QLatin1Char('.'))) {
+        names << file + QStringLiteral(".ttf") << file + QStringLiteral(".otf") << file + QStringLiteral(".ttc");
+    } else {
+        cache.insert(file, QString());
+        return {};
+    }
+    QStringList dirs;
+    const QString windir = QString::fromLocal8Bit(qgetenv("WINDIR"));
+    dirs << (windir.isEmpty() ? QStringLiteral("C:/Windows") : windir) + QStringLiteral("/Fonts");
+    const QString local = QString::fromLocal8Bit(qgetenv("LOCALAPPDATA"));
+    if (!local.isEmpty()) {
+        dirs << local + QStringLiteral("/Microsoft/Windows/Fonts");
+    }
+    dirs << QStandardPaths::standardLocations(QStandardPaths::FontsLocation);
+    dirs << QStringLiteral("/usr/share/fonts") << QStringLiteral("/usr/local/share/fonts");
+    QString found;
+    for (const QString& d : std::as_const(dirs)) {
+        if (d.isEmpty() || !QDir(d).exists()) {
+            continue;
+        }
+        QDirIterator it(d, QDir::Files, QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+            const QString path = it.next();
+            if (names.contains(it.fileName().toLower())) {
+                found = path;
+                break;
+            }
+        }
+        if (!found.isEmpty()) {
+            break;
+        }
+    }
+    if (found.isEmpty()) {
+        // Sostituti con le stesse metriche quando il font originale manca.
+        static const QHash<QString, QString> substitutes{
+            {QStringLiteral("calibri"), QStringLiteral("carlito-regular.ttf")},
+            {QStringLiteral("arial"), QStringLiteral("liberationsans-regular.ttf")},
+            {QStringLiteral("times"), QStringLiteral("liberationserif-regular.ttf")},
+            {QStringLiteral("cour"), QStringLiteral("liberationmono-regular.ttf")}};
+        const QString base = QFileInfo(file).completeBaseName();
+        const QString sub = substitutes.value(base);
+        if (!sub.isEmpty() && sub != file) {
+            found = findTrueTypeFont(sub);
+        }
+    }
+    cache.insert(file, found);
+    return found;
+}
+
+RS_Font* RS_FontList::requestTrueTypeFont(const QString& fontFile) {
+    const QString key = QStringLiteral("ttf:") + QFileInfo(fontFile).fileName().toLower();
+    for (const auto& f : m_fonts) {
+        if (f->isTrueType() && f->getFileName() == key) {
+            return f.get();
+        }
+    }
+    const QString path = findTrueTypeFont(fontFile);
+    if (path.isEmpty()) {
+        return nullptr;
+    }
+    auto font = std::make_unique<RS_Font>(key);
+    if (!font->loadTrueType(path)) {
+        return nullptr;
+    }
+    RS_Font* result = font.get();
+    m_fonts.push_back(std::move(font));
+    return result;
 }
 
 QString RS_FontList::resolveFontName(const QString& name) {

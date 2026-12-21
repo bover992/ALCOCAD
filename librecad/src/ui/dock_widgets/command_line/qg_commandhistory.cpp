@@ -46,7 +46,7 @@ QG_CommandHistory::QG_CommandHistory(QWidget* parent) :
     addAction(clear);
 
 #ifndef DONT_FORCE_WIDGETS_CSS
-    setStyleSheet("selection-color: white; selection-background-color: green;");
+    setStyleSheet("selection-color: white; selection-background-color: #2a6cb0;");
 #endif
 }
 

@@ -424,7 +424,7 @@ void QG_DlgOptionsGeneral::init(){
         double val = LC_GET_INT("AdvSnapOnEntitySwitchToFreeDistance", 500) / 100.0;
         sbFreeSnapSwitchDistance->setValue(val);
 
-        int catchEntitySnapDistance = LC_GET_INT("AdvSnapEntityCatchRange", 32);
+        int catchEntitySnapDistance = LC_GET_INT("AdvSnapEntityCatchRange", 8);
         sbCatchEntitySnapDistance->setValue(catchEntitySnapDistance);
 
         double gridCellFactor = LC_GET_INT("AdvSnapGridCellSnapFactor", 25) / 100.0;

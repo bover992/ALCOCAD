@@ -24,6 +24,11 @@
 **
 **********************************************************************/
 
+#include "lc_glyphfill.h"
+#include <QLineF>
+#include <QTransform>
+#include <QPainterPath>
+#include <QGuiApplication>
 #include <iostream>
 
 #include <QRegularExpression>
@@ -551,7 +556,92 @@ RS_Block* RS_Font::generateLffFont(const QString& key) {
 
 RS_Block* RS_Font::findLetter(const QString& name) {
     RS_Block* ret = m_letterList.find(name);
-    return (ret != nullptr) ? ret : generateLffFont(name);
+    if (ret != nullptr) {
+        return ret;
+    }
+    return m_trueType ? generateTrueTypeLetter(name) : generateLffFont(name);
+}
+
+bool RS_Font::loadTrueType(const QString& path) {
+    // QRawFont richiede un'applicazione grafica (non c'e' nei comandi da console).
+    if (qobject_cast<QGuiApplication*>(QCoreApplication::instance()) == nullptr ||
+        qEnvironmentVariableIsSet("ALCOCAD_NO_TTF")) {
+        return false;
+    }
+    m_rawFont = QRawFont(path, 64.0);
+    if (!m_rawFont.isValid()) {
+        return false;
+    }
+    m_trueType = true;
+    // Come i font LFF: le maiuscole sono alte 9 unita'.
+    double cap = m_rawFont.capHeight();
+    if (cap <= 0.0) {
+        cap = m_rawFont.ascent() * 0.7;
+    }
+    m_ttfScale = 9.0 / cap;
+    const QList<quint32> sp = m_rawFont.glyphIndexesForString(QStringLiteral(" "));
+    double space = 0.0;
+    if (!sp.isEmpty()) {
+        const QList<QPointF> adv = m_rawFont.advancesForGlyphIndexes(sp);
+        if (!adv.isEmpty()) {
+            space = adv.first().x() * m_ttfScale;
+        }
+    }
+    m_wordSpacing = space > 0.0 ? space : 3.6;
+    // Il testo avanza dal bordo destro della lettera: aggiungo il margine
+    // medio a destra dei glifi.
+    m_letterSpacing = 0.0;
+    m_lineSpacingFactor = 1.0;
+    m_loaded = true;
+    return true;
+}
+
+RS_Block* RS_Font::generateTrueTypeLetter(const QString& key) {
+    if (!m_rawFont.isValid() || key.isEmpty()) {
+        return nullptr;
+    }
+    const QList<quint32> glyphs = m_rawFont.glyphIndexesForString(key);
+    if (glyphs.isEmpty() || glyphs.first() == 0) {
+        return nullptr;
+    }
+    const quint32 glyph = glyphs.first();
+    {
+        const QList<QPointF> adv = m_rawFont.advancesForGlyphIndexes(QList<quint32>{glyph});
+        m_ttfAdvances.insert(key, adv.isEmpty() ? 0.0 : adv.first().x() * m_ttfScale);
+    }
+    QPainterPath path = m_rawFont.pathForGlyph(glyph);
+    path.setFillRule(Qt::OddEvenFill);
+
+    auto* letter = new RS_FontChar(nullptr, key, RS_Vector(0.0, 0.0));
+    // Le coordinate Qt hanno la y verso il basso, con la linea di base a y = 0.
+    QTransform tr;
+    tr.scale(m_ttfScale, -m_ttfScale);
+    const QList<QPolygonF> polys = path.toSubpathPolygons(tr);
+    std::vector<std::vector<RS_Vector>> contours;
+    for (const QPolygonF& poly : polys) {
+        if (poly.size() < 3) {
+            continue;
+        }
+        std::vector<RS_Vector> c;
+        c.reserve(poly.size());
+        for (const QPointF& p : poly) {
+            if (c.empty() || std::hypot(c.back().x - p.x(), c.back().y - p.y()) > 1e-6) {
+                c.emplace_back(p.x(), p.y());
+            }
+        }
+        if (c.size() >= 3) {
+            contours.push_back(std::move(c));
+        }
+    }
+    if (!contours.empty()) {
+        auto* fill = new LC_GlyphFill(letter, std::move(contours));
+        fill->setPen(RS_Pen(RS2::FlagInvalid));
+        fill->setLayer(nullptr);
+        letter->addEntity(fill);
+    }
+    letter->calculateBorders();
+    m_letterList.add(letter);
+    return letter;
 }
 
 /**

@@ -14,6 +14,7 @@
 #ifndef LC_DWGADVANCEDMETADATA_H
 #define LC_DWGADVANCEDMETADATA_H
 
+#include <QtGlobal>
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -3447,6 +3448,16 @@ public:
     auto views = std::move(m_views);
     auto headerFlags = m_headerFlags;
     clear();
+    const int keep = qEnvironmentVariableIsSet("ALCOCAD_KEEP")
+                         ? qEnvironmentVariableIntValue("ALCOCAD_KEEP")
+                         : 0xFFF7; // senza le voci degli stili di quota (le riscrive la lista stili)
+    if (!(keep & 1)) { textStyleNames.clear(); textStyleTableEntries.clear(); textStyles.clear(); }
+    if (!(keep & 2)) { lineTypeNames.clear(); lineTypeTableEntries.clear(); lineTypes.clear(); }
+    if (!(keep & 4)) layerTableEntries.clear();
+    if (!(keep & 8)) dimStyleTableEntries.clear();
+    if (!(keep & 16)) appIdTableEntries.clear();
+    if (!(keep & 32)) layouts.clear();
+    if (!(keep & 64)) { ucsRecords.clear(); views.clear(); }
     m_textStyleNames = std::move(textStyleNames);
     m_textStyleTableEntries = std::move(textStyleTableEntries);
     m_textStyles = std::move(textStyles);

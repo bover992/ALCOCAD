@@ -928,7 +928,7 @@ void LC_ActionFactory::setDefaultShortcuts(QMap<QString, QAction*>& map, const L
         // RVT April 29, 2011 - Added esc key to de-select all entities
         {"DeselectAll", QKeySequence(Qt::CTRL | Qt::Key_K)},
         {"EditUndo", QKeySequence::Undo},
-        {"EditRedo", QKeySequence::Redo},
+        {"EditRedo", QKeySequence(Qt::CTRL | Qt::Key_Y)},
         {"EditCut", QKeySequence::Cut},
         {"EditCutQuick", QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_X)},
         {"EditCopy", QKeySequence::Copy},
@@ -965,13 +965,13 @@ void LC_ActionFactory::setDefaultShortcuts(QMap<QString, QAction*>& map, const L
         {"ExclusiveSnapMode", QKeySequence(Qt::ALT | Qt::Key_X)},
 #endif
         {"MainMenu", QKeySequence("F10")},
-        {"RelativeInputLengh", QKeySequence(Qt::SHIFT | Qt::Key_D)},
-        {"RelativeInputAngle", QKeySequence(Qt::SHIFT | Qt::Key_A)},
-        {"RelativeInputDX", QKeySequence(Qt::SHIFT | Qt::Key_X)},
-        {"RelativeInputDY", QKeySequence(Qt::SHIFT | Qt::Key_Z)},
-        {"RelativeAddLine", QKeySequence(Qt::SHIFT | Qt::Key_L)},
-        {"RelativeAddCircle", QKeySequence(Qt::SHIFT | Qt::Key_C)},
-        {"RelativeAddPoint", QKeySequence(Qt::SHIFT | Qt::Key_P)},
+        // ALCOCAD: tasti rapidi dell'utente (da acadlt.cuix di AutoCAD LT).
+        {"ModifyCopyAcad", QKeySequence(Qt::SHIFT | Qt::Key_C)},
+        {"ModifyTrim", QKeySequence(Qt::SHIFT | Qt::Key_T)},
+        {"ModifyStretch", QKeySequence(Qt::SHIFT | Qt::Key_S)},
+        {"ModifyMove", QKeySequence(Qt::SHIFT | Qt::Key_X)},
+        {"PenApply", QKeySequence(Qt::SHIFT | Qt::Key_Q)},
+        {"ModifyOffset", QKeySequence(Qt::SHIFT | Qt::Key_Z)},
         {"RestrictOrthogonal", QKeySequence(Qt::Key_F8)} // Issue #2526: default shortcut for snapping: restriction orthogonal
     };
 

@@ -496,6 +496,16 @@ int main(int argc, char** argv) {
         LC_SET_ONE("Appearance", "indicator_shape_type", 2);
         LC_SET_ONE("ALCOCAD", "DefaultsVersion", 4);
     }
+    if (LC_GET_ONE_INT("ALCOCAD", "DefaultsVersion", 0) < 5) {
+        // Barra spaziatrice come Invio (AutoCAD).
+        LC_SET_ONE("Keyboard", "EvaluateCommandOnSpace", true);
+        LC_SET_ONE("Keyboard", "ToggleFreeSnapOnSpace", false);
+        LC_SET_ONE("Snap", "AdvSnapEntityCatchRange", 8);
+        LC_SET_ONE("Startup", "TabMode", true); // piu' disegni aperti a schede
+        LC_SET_ONE("WindowOptions", "TabPosition", static_cast<int>(RS2::North));
+        LC_SET_ONE("WindowOptions", "TabShape", static_cast<int>(RS2::Rounded));
+        LC_SET_ONE("ALCOCAD", "DefaultsVersion", 5);
+    }
 
     QGuiApplication::setDesktopFileName("librecad");
 
