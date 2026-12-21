@@ -11772,6 +11772,15 @@ double RS_FilterDXFRW::importedHatchAngle(double drwAngle, bool legacyRadians,
  */
 bool RS_FilterDXFRW::fileExport(RS_Graphic &g, const QString &file,
                                 const RS2::FormatType type) {
+  // ALCOCAD: si salva sempre con il modello nel disegno e i layout al loro posto.
+  struct ShownLayoutGuard {
+    RS_Graphic &graphic;
+    std::uint32_t shown;
+    ~ShownLayoutGuard() {
+      if (shown != 0)
+        graphic.setShownLayoutHandle(shown);
+    }
+  } shownLayoutGuard{g, g.enterModelSpaceForIO()};
   // Also protect callers using the filter directly rather than RS_FileIO.
   if (g.isDxfRecoverySourceFile(file)) {
     m_errorCode = DRW::BAD_OPEN;

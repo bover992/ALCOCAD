@@ -547,9 +547,11 @@ void QC_MDIWindow::switchLayout(std::uint32_t layoutHandle) {
     }
     m_layoutViews.insert(current, ViewState{viewport->getOffsetX(), viewport->getOffsetY(), viewport->getFactor().x});
 
-    // Nei layout non c'è un comando in corso che lavori sul modello.
+    // Il comando in corso appartiene allo spazio che si sta lasciando.
     m_graphicView->killAllActions();
-    graphic->setShownLayoutHandle(layoutHandle);
+    if (!graphic->setShownLayoutHandle(layoutHandle)) {
+        return;
+    }
 
     if (m_layoutViews.contains(layoutHandle)) {
         const ViewState view = m_layoutViews.value(layoutHandle);

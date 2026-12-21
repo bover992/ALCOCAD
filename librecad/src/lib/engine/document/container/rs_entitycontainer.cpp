@@ -2192,3 +2192,20 @@ std::vector<std::unique_ptr<RS_EntityContainer>> RS_EntityContainer::getLoops() 
     }
     return loops;
 }
+
+void RS_EntityContainer::swapEntitiesWith(RS_EntityContainer& other) {
+    if (&other == this) {
+        return;
+    }
+    std::swap(m_entities, other.m_entities);
+    m_entIdx = 0;
+    other.m_entIdx = 0;
+    for (RS_Entity* e : std::as_const(m_entities)) {
+        e->setParent(this);
+    }
+    for (RS_Entity* e : std::as_const(other.m_entities)) {
+        e->setParent(&other);
+    }
+    calculateBorders();
+    other.calculateBorders();
+}

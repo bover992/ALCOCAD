@@ -284,10 +284,16 @@ void LC_WidgetViewPortRenderer::drawLayerEntities(RS_Painter* painter) {
 #endif
 
     RS_Document *document = m_viewport->getDocument();
+    // ALCOCAD: in un layout il disegno contiene lo spazio carta; sotto vanno
+    // il foglio e le finestre sul modello.
+    const RS_Color savedBackground = m_colorBackground;
+    const RS_Color savedContrast = m_colorBackgroundForContrast;
+    bool inLayout = false;
     if (RS_Graphic* graphic = m_viewport->getGraphic(); graphic != nullptr) {
         if (LC_PaperSpace* paper = graphic->shownPaperSpace(); paper != nullptr) {
             drawPaperSpaceLayout(painter, graphic, paper);
-            return;
+            setBackground(RS_Color(255, 255, 255));
+            inLayout = true;
         }
     }
     painter->setDrawSelectedOnly(false);
@@ -301,6 +307,9 @@ void LC_WidgetViewPortRenderer::drawLayerEntities(RS_Painter* painter) {
         for (const auto e: std::as_const(selectedEntities)) {
             painter->drawEntity(e);
         }
+    }
+    if (inLayout) {
+        setBackground(savedBackground, savedContrast);
     }
 
 #ifdef DEBUG_RENDERING_DETAILS
@@ -328,7 +337,6 @@ void LC_WidgetViewPortRenderer::drawLayerOverlays(RS_Painter *painter) {
 // Layout: foglio bianco su fondo grigio, finestre che mostrano il modello in
 // scala (ritagliate sul loro contorno) e sopra le entità dello spazio carta.
 void LC_WidgetViewPortRenderer::drawPaperSpaceLayout(RS_Painter* painter, RS_Graphic* graphic, LC_PaperSpace* paper) {
-    RS_EntityContainer* paperEntities = paper->entities();
     RS_Vector sheetMin;
     RS_Vector sheetMax;
     graphic->layoutSheetExtents(graphic->shownLayoutHandle(), sheetMin, sheetMax);
@@ -353,7 +361,7 @@ void LC_WidgetViewPortRenderer::drawPaperSpaceLayout(RS_Painter* painter, RS_Gra
     painter->setDrawSelectedOnly(false);
 
     // Finestre sul modello.
-    RS_Document* document = m_viewport->getDocument();
+    RS_EntityContainer* model = graphic->modelSpaceEntities();
     const int offsetX = m_viewport->getOffsetX();
     const int offsetY = m_viewport->getOffsetY();
     const double factor = m_viewport->getFactor().x;
@@ -380,7 +388,7 @@ void LC_WidgetViewPortRenderer::drawPaperSpaceLayout(RS_Painter* painter, RS_Gra
         m_renderBoundingClipRect = prepareBoundingClipRect();
 
         doSetupBeforeContainerDraw();
-        justDrawEntity(painter, document);
+        justDrawEntity(painter, model);
 
         m_renderBoundingClipRect = savedClipRect;
         m_viewport->justSetOffsetAndFactor(offsetX, offsetY, factor);
@@ -407,10 +415,6 @@ void LC_WidgetViewPortRenderer::drawPaperSpaceLayout(RS_Painter* painter, RS_Gra
         qpainter->drawRect(clip);
         qpainter->restore();
     }
-
-    // Spazio carta (cartigli, squadrature, testi del layout).
-    doSetupBeforeContainerDraw();
-    justDrawEntity(painter, paperEntities);
 
     setBackground(savedBackground, savedContrast);
 }

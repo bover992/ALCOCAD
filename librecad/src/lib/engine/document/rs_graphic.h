@@ -133,7 +133,14 @@ public:
     bool isModelLayout(const LC_Layout& layout) const;
     /** Layout mostrato nella vista: 0 = Modello. Non modifica il disegno. */
     std::uint32_t shownLayoutHandle() const { return m_shownLayoutHandle; }
-    void setShownLayoutHandle(std::uint32_t handle) { m_shownLayoutHandle = handle; }
+    /** Mostra il layout @p handle (0 = Modello). Le entità del layout passano nel
+     *  disegno, così tutti i comandi lavorano sullo spazio carta; il modello resta
+     *  da parte e si vede attraverso le finestre. */
+    bool setShownLayoutHandle(std::uint32_t handle);
+    /** Entità dello spazio modello, ovunque si trovino in questo momento. */
+    RS_EntityContainer* modelSpaceEntities() { return m_shownLayoutHandle == 0 ? this : m_modelStash.get(); }
+    /** Torna al Modello per salvare/esportare; restituisce il layout da ripristinare. */
+    std::uint32_t enterModelSpaceForIO();
     /** Estensione del foglio del layout in coordinate carta. */
     void layoutSheetExtents(std::uint32_t layoutHandle, RS_Vector& sheetMin, RS_Vector& sheetMax) const;
     /** Spazio carta mostrato ora, nullptr se si è nel Modello. */
@@ -449,6 +456,7 @@ private:
     /** ALCOCAD: spazi carta importati e layout attualmente mostrato. */
     std::vector<std::unique_ptr<LC_PaperSpace>> m_paperSpaces;
     std::uint32_t m_shownLayoutHandle = 0;
+    std::unique_ptr<RS_EntityContainer> m_modelStash;
 
     /** Format type */
     RS2::FormatType m_formatType = RS2::FormatUnknown;

@@ -1117,6 +1117,54 @@ LC_PaperSpace* RS_Graphic::paperSpaceForLayout(std::uint32_t layoutHandle) const
     return nullptr;
 }
 
+bool RS_Graphic::setShownLayoutHandle(std::uint32_t handle) {
+    if (handle == m_shownLayoutHandle) {
+        return true;
+    }
+    LC_PaperSpace* target = nullptr;
+    if (handle != 0) {
+        target = paperSpaceForLayout(handle);
+        if (target == nullptr) {
+            const LC_Layout* layout = findLayout(handle);
+            if (layout == nullptr || isModelLayout(*layout)) {
+                return false;
+            }
+            // Layout senza contenuto: si crea uno spazio carta vuoto.
+            target = addPaperSpace(layout->paperSpaceBlockRecordHandle,
+                                   QStringLiteral("*Paper_Space_%1").arg(layout->handle));
+        }
+    }
+    // Niente selezioni a cavallo tra modello e layout.
+    QList<RS_Entity*> selected;
+    if (collectSelected(selected) && !selected.isEmpty()) {
+        select(selected, false);
+    }
+    if (m_modelStash == nullptr) {
+        m_modelStash = std::make_unique<RS_EntityContainer>(this, true);
+    }
+    // Esce dal layout corrente: spazio carta al suo posto, modello di nuovo nel disegno.
+    if (LC_PaperSpace* current = shownPaperSpace(); current != nullptr) {
+        swapEntitiesWith(*current->entities());
+        swapEntitiesWith(*m_modelStash);
+    }
+    m_shownLayoutHandle = handle;
+    if (target != nullptr) {
+        swapEntitiesWith(*m_modelStash);
+        swapEntitiesWith(*target->entities());
+    }
+    updateInserts();
+    calculateBorders();
+    return true;
+}
+
+std::uint32_t RS_Graphic::enterModelSpaceForIO() {
+    const std::uint32_t shown = m_shownLayoutHandle;
+    if (shown != 0) {
+        setShownLayoutHandle(0);
+    }
+    return shown;
+}
+
 void RS_Graphic::layoutSheetExtents(std::uint32_t layoutHandle, RS_Vector& sheetMin, RS_Vector& sheetMax) const {
     sheetMin = RS_Vector(0.0, 0.0);
     sheetMax = RS_Vector(420.0, 297.0);
@@ -1143,7 +1191,11 @@ void RS_Graphic::layoutSheetExtents(std::uint32_t layoutHandle, RS_Vector& sheet
             return;
         }
     }
-    if (LC_PaperSpace* paper = paperSpaceForLayout(layoutHandle); paper != nullptr && paper->entities()->count() > 0) {
+    if (layoutHandle == m_shownLayoutHandle && count() > 0) {
+        sheetMin = getMin();
+        sheetMax = getMax();
+    }
+    else if (LC_PaperSpace* paper = paperSpaceForLayout(layoutHandle); paper != nullptr && paper->entities()->count() > 0) {
         paper->entities()->calculateBorders();
         sheetMin = paper->entities()->getMin();
         sheetMax = paper->entities()->getMax();

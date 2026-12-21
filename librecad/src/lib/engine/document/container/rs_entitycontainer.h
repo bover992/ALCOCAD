@@ -258,6 +258,8 @@ public:
     //! \}
 
     const QList<RS_Entity*>& getEntityList() const;
+    /** ALCOCAD: scambia le entità con un altro contenitore (cambio Modello/layout). */
+    void swapEntitiesWith(RS_EntityContainer& other);
 
     RS_Entity* unsafeEntityAt(const int index) const {
         return m_entities.at(index);
