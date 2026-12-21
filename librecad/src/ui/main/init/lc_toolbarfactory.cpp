@@ -19,6 +19,8 @@
  along with this program; if not, write to the Free Software
  Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  ******************************************************************************/
+#include <QComboBox>
+#include <QLayout>
 #include "lc_toolbarfactory.h"
 
 #include "lc_acadribbon.h"
@@ -264,6 +266,15 @@ void LC_ToolbarFactory::createStandardToolbars(){
     pen->setOrientation(Qt::Vertical);
     pen->setToolButtonStyle(Qt::ToolButtonIconOnly);
     pen->setMaximumWidth(230);
+    // Tre menu (colore, spessore, tipo linea) sempre visibili, compatti come in AutoCAD.
+    pen->setContentsMargins(0, 0, 0, 0);
+    if (pen->layout() != nullptr) {
+        pen->layout()->setSpacing(1);
+        pen->layout()->setContentsMargins(0, 0, 0, 0);
+    }
+    for (QComboBox* box : pen->findChildren<QComboBox*>()) {
+        box->setFixedHeight(22);
+    }
     ribbon->addWidgetPanel(0, tr("Proprietà oggetto"), pen);
     // Layer: menu a tendina del layer corrente, come in AutoCAD.
     auto* layerCombo = new LC_AcadLayerCombo(m_appWin);
