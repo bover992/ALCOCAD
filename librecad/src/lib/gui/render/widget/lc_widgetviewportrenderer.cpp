@@ -29,6 +29,8 @@
 #include <QRectF>
 #include <QBrush>
 #include <QPainter>
+#include <QPen>
+#include "rs_layer.h"
 #include "rs_entitycontainer.h"
 #include "rs_math.h"
 #include "rs_painter.h"
@@ -384,6 +386,26 @@ void LC_WidgetViewPortRenderer::drawPaperSpaceLayout(RS_Painter* painter, RS_Gra
         m_viewport->justSetOffsetAndFactor(offsetX, offsetY, factor);
         painter->setViewPort(m_viewport);
         painter->restore();
+
+        // Contorno della finestra, con il colore del suo layer (se il layer è visibile).
+        QColor frameColor(0x80, 0x80, 0x80);
+        if (RS_Layer* layer = graphic->findLayer(vp.layer); layer != nullptr) {
+            if (layer->isFrozen()) {
+                continue;
+            }
+            const RS_Color c = layer->getPen().getColor();
+            if (c.colorDistance(RS_Color(255, 255, 255)) >= RS_Color::MinColorDistance) {
+                frameColor = c.toQColor();
+            }
+            else {
+                frameColor = Qt::black;
+            }
+        }
+        qpainter->save();
+        qpainter->setPen(QPen(frameColor, 1.0));
+        qpainter->setBrush(Qt::NoBrush);
+        qpainter->drawRect(clip);
+        qpainter->restore();
     }
 
     // Spazio carta (cartigli, squadrature, testi del layout).

@@ -44,6 +44,8 @@ jobs:
       - name: Run and take screenshot
         run: |
           mkdir -p shots
+          # Font e retini accanto all'eseguibile, come nell'installazione Windows.
+          mkdir -p unix/resources && cp -r librecad/support/fonts librecad/support/patterns unix/resources/ || true
           find unix -name "*svgiconengine*" > shots/plugins.txt
           # Le icone usano un motore SVG proprio: va trovato come su Windows.
           ENG=$(find unix -name "*svgiconengine*.so" | head -1)
