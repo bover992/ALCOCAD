@@ -1557,6 +1557,14 @@ bool dxfRW::writeImpl(DRW_Interface *interface_, DRW::Version ver, bool bin,
 
     DRW_Header header;
     iface->writeHeader(header);
+    // ALCOCAD: gli handle dello stile di stampa "Normal" si riservano prima
+    // dell'intestazione, cosi' $HANDSEED resta oltre tutti gli handle usati.
+    m_alcoPlotStyleDict = m_alcoPlotStyleNormal = 0;
+    if (ver > DRW::AC1014) {
+        if (!allocateDxfHandle(m_alcoPlotStyleDict) ||
+            !allocateDxfHandle(m_alcoPlotStyleNormal))
+            m_alcoPlotStyleDict = m_alcoPlotStyleNormal = 0;
+    }
     if (!writeRequiredString(0, "SECTION"))
         return failWrite();
     header.write(writer, version);
@@ -1573,6 +1581,24 @@ bool dxfRW::writeImpl(DRW_Interface *interface_, DRW::Version ver, bool bin,
         //corresponding OBJECTS instances (the entry and instance must co-exist).
         //The filter registers them from the raw-net objects before write().
         for (const DRW_Class &cls : m_dxfClasses) {
+            if (!cls.write(writer.get(), version) || writer->hasWriteError())
+                return failWrite();
+        }
+        // ALCOCAD: classi degli oggetti standard che AutoCAD si aspetta
+        // (stile di stampa "Normal" dei layer).
+        for (const auto &pair : std::vector<std::pair<std::string, std::string>>{
+                 {"ACDBDICTIONARYWDFLT", "AcDbDictionaryWithDefault"},
+                 {"ACDBPLACEHOLDER", "AcDbPlaceHolder"}}) {
+            if (std::any_of(m_dxfClasses.begin(), m_dxfClasses.end(),
+                            [&pair](const DRW_Class &c) { return c.recName == pair.first; }))
+                continue;
+            DRW_Class cls;
+            cls.recName = pair.first;
+            cls.className = pair.second;
+            cls.appName = "ObjectDBX Classes";
+            cls.proxyFlag = 0;
+            cls.instanceCount = 1;
+            cls.entityFlag = 0;
             if (!cls.write(writer.get(), version) || writer->hasWriteError())
                 return failWrite();
         }
@@ -1624,7 +1650,9 @@ bool dxfRW::writeImpl(DRW_Interface *interface_, DRW::Version ver, bool bin,
     // the largest handle reserved or minted, i.e. strictly above every emitted
     // code-5 handle — exactly what a $HANDSEED needs to be.
     if (header.m_handseedValueOffset != std::streampos(-1)) {
-        std::uint32_t seed = highWaterHandle();
+        // ALCOCAD: margine: alcuni oggetti scritti dal filtro (es. PLOTSETTINGS)
+        // usano un handle uguale al limite e AutoCAD vuole il seme oltre.
+        std::uint32_t seed = highWaterHandle() + 0x10;
         char buf[DRW_Header::kHandseedFieldWidth + 1];
         snprintf(buf, sizeof(buf), "%0*X",
                  DRW_Header::kHandseedFieldWidth, seed);
@@ -2504,13 +2532,34 @@ bool dxfRW::writeLayer(DRW_Layer *ent){
             // inconsistent with the sibling fields. Reading is unaffected:
             // DRW_Layer defaults plotF=true, so legacy files without 290 still
             // load as plot-on.
-            write(writer->writeBool(290, ent->plotF));
+            // ALCOCAD: AutoCAD esige che il layer DEFPOINTS non sia stampabile.
+            bool plotFlag = ent->plotF;
+            {
+                std::string upper = ent->name;
+                std::transform(upper.begin(), upper.end(), upper.begin(),
+                               [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+                if (upper == "DEFPOINTS")
+                    plotFlag = false;
+            }
+            write(writer->writeBool(290, plotFlag));
             write(writer->writeInt16(370,
                                      DRW_LW_Conv::lineWidth2dxfInt(ent->lWeight)));
             // The plot style names an object the caller writes; without
             // one the layer names none.
-            if (!ent->handlePlotS.empty())
+            if (!ent->handlePlotS.empty()) {
                 write(writer->writeString(390, ent->handlePlotS));
+            } else {
+                // ALCOCAD: AutoCAD rifiuta un LAYER R2000+ senza stile di
+                // stampa (390): punta al "Normal" di ACAD_PLOTSTYLENAME.
+                if (m_alcoPlotStyleNormal == 0) {
+                    if (!allocateDxfHandle(m_alcoPlotStyleDict) ||
+                        !allocateDxfHandle(m_alcoPlotStyleNormal)) {
+                        m_alcoPlotStyleDict = m_alcoPlotStyleNormal = 0;
+                    }
+                }
+                if (m_alcoPlotStyleNormal != 0)
+                    write(writer->writeString(390, toHexStr(m_alcoPlotStyleNormal)));
+            }
         }
     } else
         write(writer->writeUtf8Caps(6, ent->lineType));
@@ -4047,10 +4096,14 @@ bool dxfRW::writeHatch(DRW_Hatch *ent){
             writer->writeDouble(41, ent->scale);
             writer->writeInt16(77, ent->doubleflag);
         }
-        // code 78 (def-line count) is written for both solid and pattern fills
-        const int nDefLines = static_cast<int>(ent->patternLines.size());
-        writer->writeInt16(78, nDefLines);
+        // ALCOCAD: AutoCAD legge 78 (righe del motivo) solo per i retini a
+        // motivo; in un retino SOLID si aspetta subito 98 e altrimenti si blocca.
+        const int nDefLines = ent->solid ? 0 : static_cast<int>(ent->patternLines.size());
+        if (!ent->solid)
+            writer->writeInt16(78, nDefLines);
         for (const DRW_Hatch::PatternLine &pl : ent->patternLines) {
+            if (ent->solid)
+                break;
             writer->writeDouble(53, pl.angle * ARAD);
             writer->writeDouble(43, pl.baseX);
             writer->writeDouble(44, pl.baseY);
@@ -7612,6 +7665,12 @@ bool dxfRW::writeObjects() {
         writer->writeString(3, entry.first);
         writer->writeString(350, entry.second);
     }
+    if (m_alcoPlotStyleDict != 0 &&
+        std::none_of(m_rootDictEntries.begin(), m_rootDictEntries.end(),
+                     [](const auto &e) { return e.first == "ACAD_PLOTSTYLENAME"; })) {
+        writer->writeString(3, "ACAD_PLOTSTYLENAME");
+        writer->writeString(350, toHexStr(m_alcoPlotStyleDict));
+    }
     //F3: mint a fresh code-5 handle for each GROUP BEFORE the ACAD_GROUP D dict
     //so the D dict body can list each group as a (name, handle) entry (the GROUP
     //objects themselves are emitted after the named-dict block below, owned by
@@ -7628,6 +7687,26 @@ bool dxfRW::writeObjects() {
         //real name. The D-dict entry name mirrors the GROUP's name field.
         writer->writeUtf8String(3, m_groups[i].name);
         writer->writeString(350, toHexStr(groupHandles[i]));
+    }
+    if (m_alcoPlotStyleDict != 0) {
+        writer->writeString(0, "ACDBDICTIONARYWDFLT");
+        writer->writeString(5, toHexStr(m_alcoPlotStyleDict));
+        writer->writeString(102, "{ACAD_REACTORS");
+        writer->writeString(330, "C");
+        writer->writeString(102, "}");
+        writer->writeString(330, "C");
+        writer->writeString(100, "AcDbDictionary");
+        writer->writeInt16(281, 1);
+        writer->writeString(3, "Normal");
+        writer->writeString(350, toHexStr(m_alcoPlotStyleNormal));
+        writer->writeString(100, "AcDbDictionaryWithDefault");
+        writer->writeString(340, toHexStr(m_alcoPlotStyleNormal));
+        writer->writeString(0, "ACDBPLACEHOLDER");
+        writer->writeString(5, toHexStr(m_alcoPlotStyleNormal));
+        writer->writeString(102, "{ACAD_REACTORS");
+        writer->writeString(330, toHexStr(m_alcoPlotStyleDict));
+        writer->writeString(102, "}");
+        writer->writeString(330, toHexStr(m_alcoPlotStyleDict));
     }
 //write IMAGEDEF_REACTOR
     for (unsigned int i=0; i<imageDef.size(); i++) {

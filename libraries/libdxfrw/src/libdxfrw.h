@@ -651,6 +651,9 @@ private:
     DRW::Version m_sourceVersion { DRW::UNKNOWNV };
     DRW::error error {DRW::BAD_NONE};
     bool m_writeError {false};
+    // ALCOCAD: handle del dizionario ACAD_PLOTSTYLENAME e del suo "Normal"
+    std::uint32_t m_alcoPlotStyleDict {0};
+    std::uint32_t m_alcoPlotStyleNormal {0};
     std::string fileName;
     std::string codePage;
     bool binFile {false};

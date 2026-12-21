@@ -27,6 +27,7 @@
 **
 **********************************************************************/
 
+#include <QToolButton>
 #include "qc_applicationwindow.h"
 #include "rs_system.h"
 
@@ -161,6 +162,43 @@ QC_ApplicationWindow::QC_ApplicationWindow() {
             RS_DIALOGFACTORY->commandMessage(off ? tr("<Osnap disattivato>") : tr("<Osnap attivato>"));
         }
     });
+
+    // ALCOCAD: prova automatica dei pulsanti della barra (solo per sviluppo).
+    if (qEnvironmentVariableIsSet("ALCOCAD_TEST_RIBBON")) {
+        QTimer::singleShot(15000, this, [this]() {
+            QC_MDIWindow* w = getCurrentMDIWindow();
+            if (w == nullptr) { qWarning("RIBBONTEST no window"); return; }
+            auto* view = w->getGraphicView();
+            for (QToolButton* b : findChildren<QToolButton*>()) {
+                if (!b->objectName().startsWith(QStringLiteral("AcadRibbon"))) continue;
+                QList<QAction*> acts;
+                if (b->defaultAction() != nullptr) acts << b->defaultAction();
+                acts << b->actions();
+                for (QAction* a : acts) {
+                    if (a == nullptr) continue;
+                    const QString n = a->objectName();
+                    if (n.startsWith("File") || n.startsWith("Options") || n.contains("Edit") ||
+                        n.contains("Dialog") || n.startsWith("Block") || n.startsWith("Layer") ||
+                        n.contains("Insert") || n.contains("Image") || n.contains("Paste") ||
+                        n.contains("Copy") && n.startsWith("Edit")) {
+                        qWarning("RIBBONTEST %s | %s | skipped", qPrintable(b->text()), qPrintable(n));
+                        continue;
+                    }
+                    view->killAllActions();
+                    QCoreApplication::processEvents();
+                    qWarning("RIBBONTEST try %s", qPrintable(n));
+                    a->trigger();
+                    QCoreApplication::processEvents();
+                    RS_ActionInterface* cur = view->getCurrentAction();
+                    const int rtti = cur != nullptr ? static_cast<int>(cur->rtti()) : -1;
+                    qWarning("RIBBONTEST %s | %s | enabled=%d | rtti=%d", qPrintable(b->text()),
+                             qPrintable(a->objectName()), a->isEnabled() ? 1 : 0, rtti);
+                }
+            }
+            view->killAllActions();
+            qWarning("RIBBONTEST done");
+        });
+    }
 
     // ALCOCAD: altri tasti dell'utente: Ctrl+L orto (come F8), Ctrl+1 proprieta'.
     const auto addAcadKey = [this](const QKeySequence& key, const QString& actionName) {

@@ -1161,6 +1161,7 @@ set (SHARED_SOURCES
      librecad/src/lib/filters/rs_filterdxf1.cpp
      librecad/src/lib/filters/rs_filterdxf1.h
      librecad/src/lib/filters/rs_filterdxfrw.cpp
+     librecad/src/lib/filters/lc_dxfacadsanitizer.cpp
      librecad/src/lib/filters/rs_filterdxfrw.h
      librecad/src/lib/filters/rs_filterinterface.h
      librecad/src/lib/filters/rs_filterjww.cpp

@@ -1,4 +1,4 @@
-#define ALCO_FAIL() do { m_writeFailed = true; if (m_alcoTolerantDwg) RS_DEBUG->print(RS_Debug::D_WARNING, "ALCOFAIL line %d", __LINE__); } while (0)
+#define ALCO_FAIL() do { m_writeFailed = true; if (m_alcoTolerantDwg || qEnvironmentVariableIsSet("ALCOCAD_FAILDBG")) RS_DEBUG->print(RS_Debug::D_WARNING, "ALCOFAIL line %d", __LINE__); } while (0)
 /****************************************************************************
 **
 ** This file is part of the LibreCAD project, a 2D CAD program
@@ -104,6 +104,7 @@
 #include "lc_hatchdensity.h"
 #include "lc_hatchdensitytext.h"
 #include "rs_dialogfactory.h"
+#include "lc_dxfacadsanitizer.h"
 #include "rs_dialogfactoryinterface.h"
 #include "rs_dimaligned.h"
 #include "rs_dimangular.h"
@@ -11795,8 +11796,19 @@ double RS_FilterDXFRW::importedHatchAngle(double drwAngle, bool legacyRadians,
  */
 bool RS_FilterDXFRW::fileExport(RS_Graphic &g, const QString &file,
                                 const RS2::FormatType type) {
-  if (fileExportOnce(g, file, type))
+  if (fileExportOnce(g, file, type)) {
+    // ALCOCAD: il DXF passa un ultimo controllo perche' AutoCAD lo apra.
+    const bool isDxf = !(type == RS2::FormatDWG || type == RS2::FormatDWG2004 ||
+                         type == RS2::FormatDWG2007 || type == RS2::FormatDWG2010 ||
+                         type == RS2::FormatDWG2013 || type == RS2::FormatDWG2018);
+    if (isDxf && !qEnvironmentVariableIsSet("ALCOCAD_NO_DXF_SANITIZE")) {
+      const int dropped = lc_dxf::sanitizeForAutoCAD(file);
+      if (dropped > 0)
+        RS_DEBUG->print(RS_Debug::D_WARNING,
+                        "ALCOCAD: %d record non compatibili tolti dal DXF", dropped);
+    }
     return true;
+  }
 #ifdef DWGSUPPORT
   if (type != RS2::FormatDWG && type != RS2::FormatDWG2004 &&
       type != RS2::FormatDWG2007 && type != RS2::FormatDWG2010 &&
@@ -13636,6 +13648,8 @@ void RS_FilterDXFRW::writeBlocks() {
     std::vector<std::pair<LC_PaperSpace *, std::uint32_t>> paperHandles;
     for (const auto &paperPtr : m_graphic->paperSpaces()) {
       LC_PaperSpace *paper = paperPtr.get();
+      if (qEnvironmentVariableIsSet("ALCOCAD_NOPAPER2"))
+        break;
       if (paper->blockName().compare(QStringLiteral("*Paper_Space"),
                                      Qt::CaseInsensitive) == 0 ||
           paper->blockRecordHandle() == 0 ||
@@ -22779,6 +22793,9 @@ void RS_FilterDXFRW::writeObjects() {
           std::uint32_t recordedOutputHandle = 0;
           bool objectOccurrencesRecorded = false;
           const auto rollback = [&]() {
+            if (qEnvironmentVariableIsSet("ALCOCAD_FAILDBG"))
+              RS_DEBUG->print(RS_Debug::D_WARNING, "ALCOFAIL object kind=%d src=0x%X ord=%u",
+                              static_cast<int>(kind), sourceHandle, sourceOrdinal);
             m_dwgW->clearDwgObjectFrameProvenance();
             (void)m_dwgW->rollbackDwgWriteTransaction(transaction);
             if (objectOccurrencesRecorded)
@@ -29119,7 +29136,8 @@ void RS_FilterDXFRW::writeEntities() {
   }
   // ALCOCAD: il primo layout (*Paper_Space) va con le entità, nello spazio carta
   // (DXF: codice 67=1; DWG: blocco *Paper_Space).
-  if (m_graphic != nullptr && !m_writeFailed) {
+  if (m_graphic != nullptr && !m_writeFailed &&
+      !(m_dwgW != nullptr && qEnvironmentVariableIsSet("ALCOCAD_NOPAPER1"))) {
     if (LC_PaperSpace *paper =
             m_graphic->findPaperSpaceByName(QStringLiteral("*Paper_Space")))
       writeDxfPaperSpaceContent(paper);
