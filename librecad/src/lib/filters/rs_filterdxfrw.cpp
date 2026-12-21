@@ -1,3 +1,4 @@
+#define ALCO_FAIL() do { m_writeFailed = true; if (m_alcoTolerantDwg) RS_DEBUG->print(RS_Debug::D_WARNING, "ALCOFAIL line %d", __LINE__); } while (0)
 /****************************************************************************
 **
 ** This file is part of the LibreCAD project, a 2D CAD program
@@ -11773,6 +11774,95 @@ double RS_FilterDXFRW::importedHatchAngle(double drwAngle, bool legacyRadians,
  */
 bool RS_FilterDXFRW::fileExport(RS_Graphic &g, const QString &file,
                                 const RS2::FormatType type) {
+  if (fileExportOnce(g, file, type))
+    return true;
+#ifdef DWGSUPPORT
+  if (type != RS2::FormatDWG && type != RS2::FormatDWG2004 &&
+      type != RS2::FormatDWG2007 && type != RS2::FormatDWG2010 &&
+      type != RS2::FormatDWG2013 && type != RS2::FormatDWG2018)
+    return false;
+  // ALCOCAD: secondo tentativo tollerante. Gli oggetti di AutoCAD che il
+  // writer non sa riscrivere (stili tabella, oggetti verticali, blocchi
+  // anonimi senza definizione) vengono lasciati fuori; la geometria resta.
+  RS_DEBUG->print(RS_Debug::D_WARNING,
+                  "ALCOCAD: DWG export retry without advanced metadata");
+  const LC_DwgAdvancedMetadata savedMetadata = g.dwgAdvancedMetadata();
+  {
+    g.dwgAdvancedMetadata().keepOnlyPortableTables();
+  }
+  std::vector<RS_Entity *> hidden;
+  const auto hideOrphans = [&g, &hidden](RS_EntityContainer *container) {
+    if (container == nullptr)
+      return;
+    for (RS_Entity *entity :
+         lc::LC_ContainerTraverser{*container, RS2::ResolveNone}.entities()) {
+      if (entity == nullptr || entity->getFlag(RS2::FlagDeleted) ||
+          entity->rtti() != RS2::EntityInsert)
+        continue;
+      auto *insert = static_cast<RS_Insert *>(entity);
+      const QString name = insert->getName();
+      if (name.startsWith(QLatin1Char('*')) &&
+          !name.startsWith(QStringLiteral("*Model_Space"), Qt::CaseInsensitive) &&
+          !name.startsWith(QStringLiteral("*Paper_Space"), Qt::CaseInsensitive)) {
+        if (g.findBlock(name) == nullptr) {
+          entity->setFlag(RS2::FlagDeleted);
+          hidden.push_back(entity);
+        }
+      }
+    }
+  };
+  hideOrphans(&g);
+  for (unsigned i = 0; i < g.countBlocks(); ++i)
+    hideOrphans(g.blockAt(i));
+  // Le entita' vengono scritte come nuove (senza handle d'origine), cosi'
+  // il writer non cerca piu' gli oggetti AutoCAD collegati.
+  std::vector<std::pair<RS_Entity *, quint32>> handles;
+  const auto forget = [&handles](RS_EntityContainer *container) {
+    if (container == nullptr)
+      return;
+    for (RS_Entity *entity :
+         lc::LC_ContainerTraverser{*container, RS2::ResolveNone}.entities()) {
+      if (entity != nullptr && entity->sourceHandle() != 0) {
+        handles.emplace_back(entity, entity->sourceHandle());
+        entity->setSourceHandle(0);
+      }
+    }
+  };
+  forget(&g);
+  for (const auto &paper : g.paperSpaces()) {
+    if (paper) {
+      hideOrphans(paper->entities());
+      forget(paper->entities());
+    }
+  }
+  for (unsigned i = 0; i < g.countBlocks(); ++i) {
+    RS_Block *b = g.blockAt(i);
+    if (b != nullptr && b->sourceHandle() != 0) {
+      handles.emplace_back(b, b->sourceHandle());
+      b->setSourceHandle(0);
+    }
+    forget(b);
+  }
+  m_alcoTolerantDwg = true;
+  const bool ok = fileExportOnce(g, file, type);
+  m_alcoTolerantDwg = false;
+  for (RS_Entity *entity : hidden)
+    entity->delFlag(RS2::FlagDeleted);
+  for (auto &h : handles)
+    h.first->setSourceHandle(h.second);
+  g.dwgAdvancedMetadata() = savedMetadata;
+  if (ok)
+    RS_DEBUG->print(RS_Debug::D_WARNING,
+                    "ALCOCAD: DWG saved in tolerant mode (%d orphan inserts)",
+                    static_cast<int>(hidden.size()));
+  return ok;
+#else
+  return false;
+#endif
+}
+
+bool RS_FilterDXFRW::fileExportOnce(RS_Graphic &g, const QString &file,
+                                    const RS2::FormatType type) {
   // ALCOCAD: si salva sempre con il modello nel disegno e i layout al loro posto.
   struct ShownLayoutGuard {
     RS_Graphic &graphic;
@@ -12229,7 +12319,7 @@ bool RS_FilterDXFRW::fileExport(RS_Graphic &g, const QString &file,
                                   skips.blockDefinitions;
     if (success && hardSkips > 0) {
       success = false;
-      m_writeFailed = true;
+      ALCO_FAIL();
       RS_DEBUG->print(RS_Debug::D_WARNING,
                       "RS_FilterDXFRW: DWG write dropped %zu typed item(s) "
                       "(entities=%zu objects=%zu classes=%zu blocks=%zu; "
@@ -12284,7 +12374,7 @@ bool RS_FilterDXFRW::fileExport(RS_Graphic &g, const QString &file,
     if (!commitStagedOutput()) {
       RS_DEBUG->print(RS_Debug::D_WARNING,
                       "RS_FilterDXFRW: cannot commit staged DWG output");
-      m_writeFailed = true;
+      ALCO_FAIL();
       return false;
     }
     return true;
@@ -13262,7 +13352,7 @@ void RS_FilterDXFRW::prepareDxfEntityHandleMap() {
       return;
     const std::size_t count = ++rawSelfHandleCounts[key];
     if (count > 1) {
-      m_writeFailed = true;
+      ALCO_FAIL();
       RS_DEBUG->print(RS_Debug::D_WARNING,
                       "RS_FilterDXFRW: duplicate raw DXF self-handle %s; "
                       "export rejected",
@@ -13314,9 +13404,9 @@ void RS_FilterDXFRW::prepareDxfEntityHandleMap() {
       // before entity emission so typed and raw deferred references agree.
       if (!m_dxfW->bindSourceEntityHandle(sourceHandle,
                                           m_dxfW->remapHandle(sourceHandle)))
-        m_writeFailed = true;
+        ALCO_FAIL();
     } else if (m_dxfW->preallocateEntityHandle(sourceHandle) == 0) {
-      m_writeFailed = true;
+      ALCO_FAIL();
     }
   }
 
@@ -13340,7 +13430,7 @@ void RS_FilterDXFRW::prepareDxfEntityHandleMap() {
       const auto *insert = static_cast<const RS_Insert *>(entity);
       if (emittedHandle == 0 || insert->getName().isEmpty()) {
         if (emittedHandle == 0)
-          m_writeFailed = true;
+          ALCO_FAIL();
         continue;
       }
       auto &handles = m_dxfBlockInsertHandles[insert->getName().toUpper()];
@@ -13457,13 +13547,13 @@ void RS_FilterDXFRW::writeBlocks() {
     const std::uint64_t blockTransaction =
         m_dwgW->beginDwgWriteTransaction(false, false, false);
     if (blockTransaction == 0) {
-      m_writeFailed = true;
+      ALCO_FAIL();
       return;
     }
     const auto rollbackBlockPhase = [&]() {
       (void)m_dwgW->rollbackDwgWriteTransaction(blockTransaction);
       restoreDwgWriteIdentity(identityCheckpoint);
-      m_writeFailed = true;
+      ALCO_FAIL();
     };
     if (!validateDwgExportAdmissionPlan(
             DwgOpaqueTableFailurePhase::PostClasses)) {
@@ -13485,11 +13575,11 @@ void RS_FilterDXFRW::writeBlocks() {
       const std::uint32_t handle = m_dwgW->defineBlock(
           blk->getName().toUtf8().constData(), bp, blk->getInsertionUnits());
       if (handle == 0) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       if (!bindDwgWriteBlockName(definition.normalizedName, handle)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       const std::uint32_t sourceHandle = definition.sourceHandle;
@@ -13500,7 +13590,7 @@ void RS_FilterDXFRW::writeBlocks() {
         if (!selectDwgWriteIdentity(RS_FilterDXFRW_DwgWriteIdentityRegistry::
                                         DwgWriteSourceKind::Block,
                                     sourceHandle, handle)) {
-          m_writeFailed = true;
+          ALCO_FAIL();
           continue;
         }
         const bool inserted =
@@ -13537,7 +13627,7 @@ void RS_FilterDXFRW::writeBlocks() {
       if (!selectDwgWriteIdentity(
               RS_FilterDXFRW_DwgWriteIdentityRegistry::DwgWriteSourceKind::Block,
               sourceHandle, handle)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       m_dwgWriteBlockHandleRemap.emplace(sourceHandle, handle);
@@ -13692,7 +13782,7 @@ void RS_FilterDXFRW::writeDxfPaperSpaceContent(LC_PaperSpace *paper) {
 #ifdef DWGSUPPORT
     if (m_dwgW != nullptr) {
       if (!m_dwgW->writeViewport(&viewport))
-        m_writeFailed = true;
+        ALCO_FAIL();
       continue;
     }
 #endif
@@ -15893,7 +15983,7 @@ bool RS_FilterDXFRW::stageDwgTableRecordIdentity(DwgWriteSourceKind kind,
                     "source=0x%X output=0x%X ambiguous=%d",
                     static_cast<int>(kind), sourceHandle, outputHandle,
                     ambiguous ? 1 : 0);
-    m_writeFailed = true;
+    ALCO_FAIL();
     return false;
   }
   return true;
@@ -15938,7 +16028,7 @@ bool RS_FilterDXFRW::commitDwgTableRecordIdentities() {
   const auto checkpoint = checkpointDwgWriteIdentity();
   const auto fail = [this, &checkpoint]() {
     restoreDwgWriteIdentity(checkpoint);
-    m_writeFailed = true;
+    ALCO_FAIL();
     return false;
   };
 
@@ -16022,7 +16112,7 @@ bool RS_FilterDXFRW::commitDwgTableControlIdentities() {
   const auto checkpoint = checkpointDwgWriteIdentity();
   const auto fail = [this, &checkpoint]() {
     restoreDwgWriteIdentity(checkpoint);
-    m_writeFailed = true;
+    ALCO_FAIL();
     return false;
   };
 
@@ -16085,7 +16175,7 @@ bool RS_FilterDXFRW::commitDwgGeneratedEntityWrite(std::uint32_t outputHandle) {
     if (ownerIt->second.kind != DwgWriteSourceKind::Entity ||
         !selectDwgWriteIdentity(DwgWriteSourceKind::Entity, 0, outputHandle) ||
         !commitDwgWriteIdentity(DwgWriteSourceKind::Entity, outputHandle)) {
-      m_writeFailed = true;
+      ALCO_FAIL();
       return false;
     }
     return true;
@@ -16094,7 +16184,7 @@ bool RS_FilterDXFRW::commitDwgGeneratedEntityWrite(std::uint32_t outputHandle) {
   if (!reserveDwgWriteIdentity(DwgWriteSourceKind::Entity, 0, outputHandle) ||
       !selectDwgWriteIdentity(DwgWriteSourceKind::Entity, 0, outputHandle) ||
       !commitDwgWriteIdentity(DwgWriteSourceKind::Entity, outputHandle)) {
-    m_writeFailed = true;
+    ALCO_FAIL();
     return false;
   }
   return true;
@@ -16126,7 +16216,7 @@ void RS_FilterDXFRW::prepareDwgEntityHandleMap() {
     for (const auto &prepared : m_shapesToExport) {
       const DRW_Shape &shape = prepared.shape;
       if (shape.handle == 0 || !shapeHandles.insert(shape.handle).second) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         return;
       }
       if (!prepared.ownerBlockName.empty()) {
@@ -16174,7 +16264,7 @@ void RS_FilterDXFRW::prepareDwgEntityHandleMap() {
     const auto reserve = [&](RS_Entity *entity) {
       const std::uint32_t sourceHandle = entity->sourceHandle();
       if (shapeHandles.count(sourceHandle) != 0) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         return;
       }
       if (sourceHandle != 0)
@@ -16184,7 +16274,7 @@ void RS_FilterDXFRW::prepareDwgEntityHandleMap() {
 
       const std::uint32_t emittedHandle = m_dwgW->allocNextHandle();
       if (emittedHandle == 0) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         return;
       }
       if (sourceHandle == 0) {
@@ -16195,7 +16285,7 @@ void RS_FilterDXFRW::prepareDwgEntityHandleMap() {
         if (!selectDwgWriteIdentity(RS_FilterDXFRW_DwgWriteIdentityRegistry::
                                         DwgWriteSourceKind::Entity,
                                     sourceHandle, emittedHandle)) {
-          m_writeFailed = true;
+          ALCO_FAIL();
           return;
         }
         m_dwgWriteEntityHandleByEntity.emplace(entity, emittedHandle);
@@ -16218,7 +16308,7 @@ void RS_FilterDXFRW::prepareDwgEntityHandleMap() {
       for (std::size_t index = 0; index <= planned->second.size(); ++index) {
         const std::uint32_t childHandle = m_dwgW->allocNextHandle();
         if (childHandle == 0) {
-          m_writeFailed = true;
+          ALCO_FAIL();
           break;
         }
         childHandles.push_back(childHandle);
@@ -16244,7 +16334,7 @@ void RS_FilterDXFRW::prepareDwgEntityHandleMap() {
     for (const DRW_Shape *shape : ownerShapes) {
       const std::uint32_t emittedHandle = m_dwgW->allocNextHandle();
       if (emittedHandle == 0) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         return;
       }
       noteDwgWriteSourceKind(shape->handle, DwgWriteSourceKind::Entity);
@@ -16268,7 +16358,7 @@ void RS_FilterDXFRW::prepareDwgEntityHandleMap() {
       return;
   }
   if (!shapesByOwner.empty() || !shapesByBlockName.empty())
-    m_writeFailed = true;
+    ALCO_FAIL();
 }
 
 bool RS_FilterDXFRW::prepareDwgExportAdmissionPlan() {
@@ -16359,6 +16449,9 @@ bool RS_FilterDXFRW::prepareDwgExportAdmissionPlan() {
     }
   };
   collectInserts(m_graphic);
+  for (const auto &paper : m_graphic->paperSpaces())
+    if (paper)
+      collectInserts(paper->entities());
   for (unsigned index = 0; index < m_graphic->countBlocks(); ++index) {
     const RS_Block *block = m_graphic->blockAt(index);
     if (block != nullptr && !block->isDeleted())
@@ -16402,6 +16495,9 @@ bool RS_FilterDXFRW::prepareDwgExportAdmissionPlan() {
     }
   };
   collectWipeouts(m_graphic);
+  for (const auto &paper : m_graphic->paperSpaces())
+    if (paper)
+      collectWipeouts(paper->entities());
   for (unsigned index = 0; index < m_graphic->countBlocks(); ++index) {
     const RS_Block *block = m_graphic->blockAt(index);
     if (block != nullptr && !block->isDeleted())
@@ -18361,29 +18457,29 @@ bool RS_FilterDXFRW::commitDwgEntityWrite(const RS_Entity *entity) {
   const std::uint32_t outputHandle = entityIt->second;
   const auto *frame = findDwgWriteObjectOccurrences(outputHandle);
   if (frame == nullptr) {
-    m_writeFailed = true;
+    ALCO_FAIL();
     return false;
   }
   if (DwgEntityWritePlan *plan = findDwgEntityWritePlan(entity)) {
     if (!plan->admitted || plan->outputHandle != outputHandle ||
         plan->sourceHandle != entity->sourceHandle()) {
-      m_writeFailed = true;
+      ALCO_FAIL();
       return false;
     }
     if (plan->route == DwgEntityWritePlanRoute::FixedSingleFrame) {
       if (!commitDwgFixedEntityFrame(plan->fixedRoute, plan->sourceHandle,
                                      outputHandle, *frame)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         return false;
       }
     } else if (!commitDwgClassFrame(DwgWriteSourceKind::Entity,
                                     plan->sourceHandle, outputHandle,
                                     plan->expectedFrameType)) {
-      m_writeFailed = true;
+      ALCO_FAIL();
       return false;
     }
     if (!commitDwgEntityWritePlan(entity, *frame)) {
-      m_writeFailed = true;
+      ALCO_FAIL();
       return false;
     }
   } else {
@@ -18398,7 +18494,7 @@ bool RS_FilterDXFRW::commitDwgEntityWrite(const RS_Entity *entity) {
           !commitDwgFixedEntityFrame(fixedIt->second.route,
                                      entity->sourceHandle(), outputHandle,
                                      *frame)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         return false;
       }
     }
@@ -18410,7 +18506,7 @@ bool RS_FilterDXFRW::commitDwgEntityWrite(const RS_Entity *entity) {
          !commitDwgClassFrame(DwgWriteSourceKind::Entity,
                               entity->sourceHandle(), outputHandle,
                               frame->classNumber))) {
-      m_writeFailed = true;
+      ALCO_FAIL();
       return false;
     }
   }
@@ -18418,7 +18514,7 @@ bool RS_FilterDXFRW::commitDwgEntityWrite(const RS_Entity *entity) {
   if (!commitDwgWriteIdentity(
           RS_FilterDXFRW_DwgWriteIdentityRegistry::DwgWriteSourceKind::Entity,
           outputHandle)) {
-    m_writeFailed = true;
+    ALCO_FAIL();
     return false;
   }
 
@@ -18455,7 +18551,7 @@ bool RS_FilterDXFRW::recordDwgEntityFrame(std::uint32_t outputHandle) {
   DRW::DwgObjectFrameReceipt frame;
   if (!m_dwgW->getLastDwgObjectFrame(frame) ||
       !recordDwgWriteObjectOccurrences(outputHandle, frame)) {
-    m_writeFailed = true;
+    ALCO_FAIL();
     return false;
   }
   return true;
@@ -18628,20 +18724,20 @@ void RS_FilterDXFRW::writeDwgClasses() {
       RS_DEBUG->print(RS_Debug::D_WARNING,
                       "RS_FilterDXFRW: DWG DataStorage replay plan changed "
                       "during handle planning");
-      m_writeFailed = true;
+      ALCO_FAIL();
       m_dwgW->markDwgWriteFailure();
       return;
     }
   }
   if (!prepareDwgExportAdmissionPlan()) {
-    m_writeFailed = true;
+    ALCO_FAIL();
     m_dwgW->markDwgWriteFailure();
     return;
   }
   if (!prepareDwgFieldWritePlan()) {
     RS_DEBUG->print(RS_Debug::D_WARNING,
                     "RS_FilterDXFRW: DWG FIELD admission plan is invalid");
-    m_writeFailed = true;
+    ALCO_FAIL();
     m_dwgW->markDwgWriteFailure();
     return;
   }
@@ -18660,7 +18756,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
         graph->rootEntryName.empty() ||
         !m_dwgW->registerDwgNamedObjectDictionaryEntry(
             graph->rootEntryName, graph->childOutputHandle)) {
-      m_writeFailed = true;
+      ALCO_FAIL();
       m_dwgW->markDwgWriteFailure();
       return;
     }
@@ -18723,14 +18819,14 @@ void RS_FilterDXFRW::writeDwgClasses() {
     return true;
   };
   if (canRegisterCustomClassObjects && !admitSourceBackedDimArc()) {
-    m_writeFailed = true;
+    ALCO_FAIL();
     m_dwgW->markDwgWriteFailure();
     return;
   }
   if (!prepareDwgEntityWritePlans() || !admitDwgEntityWritePlans()) {
     RS_DEBUG->print(RS_Debug::D_WARNING,
                     "RS_FilterDXFRW: DWG entity-frame plan admission failed");
-    m_writeFailed = true;
+    ALCO_FAIL();
     m_dwgW->markDwgWriteFailure();
     return;
   }
@@ -18772,7 +18868,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       !admitSourceBackedMetadataEntity(metadata.sectionObjects(),
                                        DRW_SectionObject::kDwgClassNum,
                                        DRW::AC1021)) {
-    m_writeFailed = true;
+    ALCO_FAIL();
     m_dwgW->markDwgWriteFailure();
     return;
   }
@@ -18787,14 +18883,14 @@ void RS_FilterDXFRW::writeDwgClasses() {
           if (decision != nullptr &&
               decision->decision == DwgDataStorageDecision::EmitRaw)
             return;
-          m_writeFailed = true;
+          ALCO_FAIL();
           return;
         }
         handles.insert(sourceHandle);
         if (decision != nullptr &&
             !recordDwgDataStorageClassAdmission(
                 sourceHandle, DwgDataStorageCarrier::Kind::Typed)) {
-          m_writeFailed = true;
+          ALCO_FAIL();
           return;
         }
         const std::uint32_t outputHandle = resolveDwgWriteHandle(sourceHandle);
@@ -18803,7 +18899,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
             !admitDwgClassFrameDescriptor(
                 DwgWriteSourceKind::Object, sourceHandle, outputHandle,
                 classNumber, 0, m_dwgW->getVersion())) {
-          m_writeFailed = true;
+          ALCO_FAIL();
         }
       };
   const auto hasUnresolvedSortEntsReference = [this](
@@ -18837,11 +18933,12 @@ void RS_FilterDXFRW::writeDwgClasses() {
       ++nativePlotSettingsCount;
   }
   const bool emitNativePlotSettings =
+      !m_alcoTolerantDwg &&
       canRegisterCustomClassObjects && nativePlotSettingsCount != 0;
   if (emitNativePlotSettings) {
     if (metadata.plotSettings().empty()) {
       if (!m_dwgW->registerPlotSettingsObjectClass())
-        m_writeFailed = true;
+        ALCO_FAIL();
     } else {
       for (std::size_t index = 0; index < metadata.plotSettings().size();
            ++index) {
@@ -18850,7 +18947,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
           continue;
         if (settings.handle == 0) {
           if (!m_dwgW->registerPlotSettingsObjectClass()) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             break;
           }
           continue;
@@ -18858,7 +18955,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
         const std::uint32_t outputHandle =
             resolveDwgWriteHandle(settings.handle);
         if (!m_dwgW->registerPlotSettingsObjectClass(outputHandle)) {
-          m_writeFailed = true;
+          ALCO_FAIL();
           break;
         }
         std::uint16_t classNumber = 0;
@@ -18866,7 +18963,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
             !admitDwgClassFrameDescriptor(
                 DwgWriteSourceKind::Object, settings.handle, outputHandle,
                 classNumber, 0, m_dwgW->getVersion())) {
-          m_writeFailed = true;
+          ALCO_FAIL();
           break;
         }
       }
@@ -18884,17 +18981,17 @@ void RS_FilterDXFRW::writeDwgClasses() {
           static_cast<std::uint32_t>(index + 1), m_dwgW->getVersion());
     };
     if (classNumber < 500) {
-      m_writeFailed = true;
+      ALCO_FAIL();
     } else if (metadata.plotSettings().empty()) {
       if (!admitGeneratedPlotSettings(0))
-        m_writeFailed = true;
+        ALCO_FAIL();
     } else {
       for (std::size_t index = 0; index < metadata.plotSettings().size();
            ++index) {
         const auto &settings = metadata.plotSettings()[index];
         if (settings.handle == 0 && isDwgTypedPlotSettingsSelected(index) &&
             !admitGeneratedPlotSettings(index)) {
-          m_writeFailed = true;
+          ALCO_FAIL();
           break;
         }
       }
@@ -18979,7 +19076,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
         DRW_BlockRepresentationData data =
             blockRepresentationFromMetadata(record);
         if (hasDxfTableAppDataUnsupportedByDwg(data)) {
-          m_writeFailed = true;
+          ALCO_FAIL();
           continue;
         }
         nativeBlockRepresentationHandles.insert(record.handle);
@@ -18996,7 +19093,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       }
       DRW_Sun sun = sunFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(sun)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(sun);
@@ -19014,7 +19111,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       DRW_DimensionAssociation association =
           dimensionAssociationFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(association)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(association);
@@ -19033,7 +19130,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       }
       DRW_EvaluationGraph graph = evaluationGraphFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(graph)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(graph);
@@ -19051,7 +19148,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
         continue;
       DRW_Section section = sectionFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(section)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(section);
@@ -19104,7 +19201,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       }
       DRW_Material material = materialFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(material)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(material);
@@ -19122,7 +19219,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
         }
         DRW_DbColor color = dbColorFromMetadata(record);
         if (hasDxfTableAppDataUnsupportedByDwg(color)) {
-          m_writeFailed = true;
+          ALCO_FAIL();
           continue;
         }
         remapClassInstanceHandle(color);
@@ -19145,7 +19242,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       }
       DRW_LightList lightList = lightListFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(lightList)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(lightList);
@@ -19164,7 +19261,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       }
       DRW_Background background = backgroundFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(background)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(background);
@@ -19183,7 +19280,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       }
       DRW_SunStudy study = sunStudyFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(study)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(study);
@@ -19202,7 +19299,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       }
       DRW_MotionPath path = motionPathFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(path)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(path);
@@ -19221,7 +19318,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       }
       DRW_CurvePath path = curvePathFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(path)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(path);
@@ -19240,7 +19337,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       }
       DRW_PointPath path = pointPathFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(path)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(path);
@@ -19259,7 +19356,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       }
       DRW_ObjectPtr object = objectPtrFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(object)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(object);
@@ -19278,7 +19375,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       }
       DRW_PartialViewingIndex index = partialViewingIndexFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(index)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(index);
@@ -19297,7 +19394,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       }
       DRW_RenderSettings settings = renderSettingsFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(settings)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(settings);
@@ -19316,7 +19413,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       }
       DRW_VisualStyle style = visualStyleFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(style)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(style);
@@ -19333,7 +19430,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       DRW_TvDeviceProperties properties =
           tvDevicePropertiesFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(properties)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(properties);
@@ -19351,7 +19448,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
         continue;
       DRW_VxControl control = vxControlFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(control)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(control);
@@ -19369,7 +19466,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
         continue;
       DRW_VxTableRecord tableRecord = vxTableRecordFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(tableRecord)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(tableRecord);
@@ -19389,7 +19486,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       }
       DRW_RasterVariables rv = rasterVariablesFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(rv)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(rv);
@@ -19407,7 +19504,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       }
       DRW_WipeoutVariables wv = wipeoutVariablesFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(wv)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(wv);
@@ -19425,7 +19522,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       }
       DRW_GeoData gd = geoDataFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(gd)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(gd);
@@ -19444,7 +19541,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       }
       DRW_SpatialFilter sf = spatialFilterFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(sf)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(sf);
@@ -19467,7 +19564,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       }
       DRW_Scale s = scaleFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(s)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(s);
@@ -19484,7 +19581,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       }
       DRW_IDBuffer b = idBufferFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(b)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(b);
@@ -19501,7 +19598,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       }
       DRW_LayerIndex li = layerIndexFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(li)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(li);
@@ -19520,7 +19617,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       }
       DRW_SpatialIndex si = spatialIndexFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(si)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(si);
@@ -19537,7 +19634,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       }
       DRW_DictionaryVar dv = dictionaryVarFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(dv)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(dv);
@@ -19560,7 +19657,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       if (!canWriteDwgDictionaryWithDefaultRecord(metadata, record,
                                                   m_dwgW->getVersion())) {
         if (!metadata.hasRawObjectForHandle(record.handle))
-          m_writeFailed = true;
+          ALCO_FAIL();
         continue;
       }
       DRW_DictionaryWithDefault dwd = dictionaryWithDefaultFromMetadata(record);
@@ -19578,7 +19675,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       }
       DRW_SortEntsTable se = sortEntsTableFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(se)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       if (hasReplayableRawSortEntsTable(metadata, record.handle,
@@ -19613,7 +19710,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
                        .classAdmitted;
           });
       if (!fieldsAdmitted) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       DRW_FieldList fl = candidate.payload;
@@ -19634,7 +19731,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       DRW_UnderlayDefinition definition =
           underlayDefinitionFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(definition)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(definition);
@@ -19650,7 +19747,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
         continue;
       DRW_PointCloudDef definition = pointCloudDefinitionFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(definition)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(definition);
@@ -19667,7 +19764,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       DRW_NavisworksModelDef definition =
           navisworksModelDefinitionFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(definition)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(definition);
@@ -19683,7 +19780,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
         continue;
       DRW_PointCloudColorMap colorMap = pointCloudColorMapFromMetadata(record);
       if (hasDxfTableAppDataUnsupportedByDwg(colorMap)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(colorMap);
@@ -19707,7 +19804,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       DRW_TableStyle style = *record.nativeTableStyle;
       if (hasDxfTableAppDataUnsupportedByDwg(style) ||
           !style.validateDwgPayload(m_dwgW->getVersion())) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       remapClassInstanceHandle(style);
@@ -19773,7 +19870,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
     if (decision.decision == DwgDataStorageDecision::EmitRaw &&
         hasDwgDataStorageClassAdmission(decision.ownerHandle,
                                         DwgDataStorageCarrier::Kind::Typed)) {
-      m_writeFailed = true;
+      ALCO_FAIL();
       RS_DEBUG->print(RS_Debug::D_WARNING,
                       "RS_FilterDXFRW: raw DataStorage decision 0x%X has a "
                       "typed CLASSES admission",
@@ -19827,7 +19924,7 @@ void RS_FilterDXFRW::writeDwgClasses() {
       }
       DRW_UnsupportedObject object = rawObjectFromMetadata(record);
       if (!registerRawClass(object, record))
-        m_writeFailed = true;
+        ALCO_FAIL();
       continue;
     }
     if (!record.isCustomClass) {
@@ -19980,12 +20077,12 @@ void RS_FilterDXFRW::writeDwgClasses() {
       continue;
     DRW_UnsupportedObject object = rawObjectFromMetadata(record);
     if (!registerRawClass(object, record))
-      m_writeFailed = true;
+      ALCO_FAIL();
   }
   m_dwgFieldWritePlan.classesAdmitted = !m_writeFailed;
   if (!validateDwgDataStorageAdmissionSummary(
           /*requireClassAdmission=*/true)) {
-    m_writeFailed = true;
+    ALCO_FAIL();
     RS_DEBUG->print(
         RS_Debug::D_WARNING,
         "RS_FilterDXFRW: DataStorage admission diverged before CLASSES");
@@ -20107,7 +20204,7 @@ bool RS_FilterDXFRW::writeLTypeRecord(DRW_LType &ltype) {
       RS_DEBUG->print(RS_Debug::D_WARNING,
                       "RS_FilterDXFRW: cannot convert DXF LTYPE "
                       "application data to DWG");
-      m_writeFailed = true;
+      ALCO_FAIL();
       return false;
     }
     const std::uint32_t sourceHandle = ltype.handle;
@@ -20119,7 +20216,7 @@ bool RS_FilterDXFRW::writeLTypeRecord(DRW_LType &ltype) {
           ltype.handle;
       return true;
     }
-    m_writeFailed = true;
+    ALCO_FAIL();
     return false;
   }
   return noteDxfWrite(m_dxfW->writeLineType(&ltype));
@@ -20288,14 +20385,14 @@ void RS_FilterDXFRW::writeLayers() {
         RS_DEBUG->print(RS_Debug::D_WARNING,
                         "RS_FilterDXFRW: cannot convert DXF LAYER "
                         "application data to DWG");
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       if (!restoreTableEntryExtData(lay, sourceLayer->extData)) {
         RS_DEBUG->print(RS_Debug::D_WARNING,
                         "RS_FilterDXFRW: cannot restore DXF LAYER "
                         "XDATA");
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       lay.appData = sourceLayer->appData;
@@ -20308,10 +20405,10 @@ void RS_FilterDXFRW::writeLayers() {
       try {
         if (!lay.addExtData(std::make_unique<DRW_Variant>(1001, "LibreCad")) ||
             !lay.addExtData(std::make_unique<DRW_Variant>(1070, 1))) {
-          m_writeFailed = true;
+          ALCO_FAIL();
         }
       } catch (...) {
-        m_writeFailed = true;
+        ALCO_FAIL();
       }
       // RS_DEBUG->print(RS_Debug::D_WARNING, "RS_FilterDXF::writeLayers: layer
       // %s saved as construction layer", lay.name.c_str());
@@ -20321,7 +20418,7 @@ void RS_FilterDXFRW::writeLayers() {
       if (!m_dwgW->addLayer(&lay) ||
           !stageDwgTableRecordIdentity(DwgWriteSourceKind::TableRecord,
                                        sourceHandle, lay.handle))
-        m_writeFailed = true;
+        ALCO_FAIL();
       else
         m_dwgWriteLayerHandleByName[normalizeDwgTableName(lay.name)] =
             lay.handle;
@@ -20384,14 +20481,14 @@ void RS_FilterDXFRW::writeUCSs() {
         RS_DEBUG->print(RS_Debug::D_WARNING,
                         "RS_FilterDXFRW: cannot convert DXF UCS "
                         "application data or XDATA to DWG");
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       if (!restoreTableEntryExtData(ucs, ucsMetadata->extData)) {
         RS_DEBUG->print(RS_Debug::D_WARNING,
                         "RS_FilterDXFRW: cannot restore DXF UCS "
                         "XDATA");
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       ucs.appData = ucsMetadata->appData;
@@ -20404,7 +20501,7 @@ void RS_FilterDXFRW::writeUCSs() {
         ucs.handle = ucsMetadata->handle;
       const std::uint32_t sourceHandle = ucs.handle;
       if (!m_dwgW->addUCS(&ucs)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       if (sourceHandle != 0 && ucs.handle != 0) {
@@ -20414,12 +20511,12 @@ void RS_FilterDXFRW::writeUCSs() {
           RS_DEBUG->print(RS_Debug::D_WARNING,
                           "RS_FilterDXFRW: duplicate DWG UCS handle 0x%X",
                           sourceHandle);
-          m_writeFailed = true;
+          ALCO_FAIL();
         }
       }
       if (!stageDwgTableRecordIdentity(DwgWriteSourceKind::TableRecord,
                                        sourceHandle, ucs.handle))
-        m_writeFailed = true;
+        ALCO_FAIL();
     } else {
       noteDxfWrite(m_dxfW->writeUCS(&ucs));
     }
@@ -20558,14 +20655,14 @@ void RS_FilterDXFRW::writeViews() {
         RS_DEBUG->print(RS_Debug::D_WARNING,
                         "RS_FilterDXFRW: cannot convert DXF VIEW "
                         "application data or XDATA to DWG");
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       if (!restoreTableEntryExtData(vie, viewMetadata->extData)) {
         RS_DEBUG->print(RS_Debug::D_WARNING,
                         "RS_FilterDXFRW: cannot restore DXF VIEW "
                         "XDATA");
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       vie.handle = viewMetadata->handle;
@@ -20603,7 +20700,7 @@ void RS_FilterDXFRW::writeViews() {
     if (m_dwgW != nullptr) {
       const std::uint32_t sourceHandle = vie.handle;
       if (!m_dwgW->addView(&vie)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       if (sourceHandle != 0 && vie.handle != 0) {
@@ -20613,12 +20710,12 @@ void RS_FilterDXFRW::writeViews() {
           RS_DEBUG->print(RS_Debug::D_WARNING,
                           "RS_FilterDXFRW: duplicate DWG VIEW handle 0x%X",
                           sourceHandle);
-          m_writeFailed = true;
+          ALCO_FAIL();
         }
       }
       if (!stageDwgTableRecordIdentity(DwgWriteSourceKind::TableRecord,
                                        sourceHandle, vie.handle)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
       } else {
         for (const PendingOptionalDrop &drop : optionalDrops) {
           if (!recordDwgWriteOptionalDrop(
@@ -20626,7 +20723,7 @@ void RS_FilterDXFRW::writeViews() {
                   drop.referenceName, drop.referenceOrdinal, drop.targetKind,
                   drop.targetSourceHandle, drop.targetStatus,
                   m_dwgW->getVersion(), "DWG VIEWS", drop.reason)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             break;
           }
         }
@@ -20768,7 +20865,7 @@ bool RS_FilterDXFRW::writeTextStyleRecord(DRW_Textstyle &textStyle) {
       RS_DEBUG->print(RS_Debug::D_WARNING,
                       "RS_FilterDXFRW: cannot convert DXF STYLE "
                       "application data to DWG");
-      m_writeFailed = true;
+      ALCO_FAIL();
       return false;
     }
     const std::uint32_t sourceHandle = textStyle.handle;
@@ -20781,7 +20878,7 @@ bool RS_FilterDXFRW::writeTextStyleRecord(DRW_Textstyle &textStyle) {
             textStyle.handle;
       return true;
     }
-    m_writeFailed = true;
+    ALCO_FAIL();
     return false;
   }
   return noteDxfWrite(m_dxfW->writeTextstyle(&textStyle));
@@ -20831,7 +20928,7 @@ void RS_FilterDXFRW::writeVports() {
       RS_DEBUG->print(RS_Debug::D_WARNING,
                       "RS_FilterDXFRW: cannot restore DXF VPORT "
                       "XDATA");
-      m_writeFailed = true;
+      ALCO_FAIL();
       return;
     }
     if (!hasUnsupportedAppData)
@@ -20876,7 +20973,7 @@ void RS_FilterDXFRW::writeVports() {
     }
     const std::uint32_t sourceHandle = vp.handle;
     if (!m_dwgW->addVport(&vp)) {
-      m_writeFailed = true;
+      ALCO_FAIL();
       return;
     }
     m_dwgWriteVportHandleRemap[DRW_Vport::kDwgActiveHandle] = vp.handle;
@@ -20888,12 +20985,12 @@ void RS_FilterDXFRW::writeVports() {
             RS_Debug::D_WARNING,
             "RS_FilterDXFRW: duplicate DWG active VPORT handle 0x%X",
             sourceHandle);
-        m_writeFailed = true;
+        ALCO_FAIL();
       }
     }
     if (!stageDwgTableRecordIdentity(DwgWriteSourceKind::TableRecord,
                                      sourceHandle, vp.handle))
-      m_writeFailed = true;
+      ALCO_FAIL();
     auto remapHandle = [this](std::uint32_t handle) {
       const auto objectIt = m_dwgWriteHandleRemap.find(handle);
       if (objectIt != m_dwgWriteHandleRemap.end())
@@ -20971,7 +21068,7 @@ void RS_FilterDXFRW::writeVports() {
         RS_DEBUG->print(RS_Debug::D_WARNING,
                         "RS_FilterDXFRW: duplicate generated DWG VPORT "
                         "'*ACTIVE' record");
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       if (record.handle == DRW_Vport::kDwgActiveHandle) {
@@ -20979,14 +21076,14 @@ void RS_FilterDXFRW::writeVports() {
                         "RS_FilterDXFRW: DWG VPORT handle 0x%X is reserved "
                         "for '*ACTIVE'",
                         record.handle);
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       if (!emittedVportNames.insert(normalizedName).second) {
         RS_DEBUG->print(RS_Debug::D_WARNING,
                         "RS_FilterDXFRW: duplicate DWG VPORT name '%s'",
                         record.name.c_str());
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       if (hasCustomDxfApplicationGroups(record.appData)) {
@@ -21012,7 +21109,7 @@ void RS_FilterDXFRW::writeVports() {
       if (!restoreTableEntryExtData(named, record.extData)) {
         RS_DEBUG->print(RS_Debug::D_WARNING,
                         "RS_FilterDXFRW: cannot restore DXF VPORT XDATA");
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       named.reactorHandles = record.reactorHandles;
@@ -21030,7 +21127,7 @@ void RS_FilterDXFRW::writeVports() {
                                               "VPORT base UCS", optionalDrops);
       const std::uint32_t sourceHandle = record.handle;
       if (!m_dwgW->addVport(&named)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       if (sourceHandle != 0 && named.handle != 0) {
@@ -21040,13 +21137,13 @@ void RS_FilterDXFRW::writeVports() {
           RS_DEBUG->print(RS_Debug::D_WARNING,
                           "RS_FilterDXFRW: duplicate DWG VPORT handle 0x%X",
                           sourceHandle);
-          m_writeFailed = true;
+          ALCO_FAIL();
         }
       }
       const bool identityCommitted = stageDwgTableRecordIdentity(
           DwgWriteSourceKind::TableRecord, sourceHandle, named.handle);
       if (!identityCommitted) {
-        m_writeFailed = true;
+        ALCO_FAIL();
       } else {
         for (const PendingOptionalDrop &drop : optionalDrops) {
           if (!recordDwgWriteOptionalDrop(
@@ -21054,7 +21151,7 @@ void RS_FilterDXFRW::writeVports() {
                   drop.referenceName, drop.referenceOrdinal, drop.targetKind,
                   drop.targetSourceHandle, drop.targetStatus,
                   m_dwgW->getVersion(), "DWG VPORTS", drop.reason)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             break;
           }
         }
@@ -21070,7 +21167,7 @@ void RS_FilterDXFRW::writeVports() {
                           "RS_FilterDXFRW: duplicate DWG viewport-header "
                           "handle 0x%X",
                           record.handle);
-          m_writeFailed = true;
+          ALCO_FAIL();
         }
       }
     }
@@ -21174,13 +21271,13 @@ void RS_FilterDXFRW::writeVports() {
           header.xDictHandle != 0 ? record.xDictFlag : 0,
           encodedDwgDataStoragePresenceBit(record.handle, record.hasDsData));
       if (!m_dwgW->addViewportEntityHeader(&header)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       const bool identityCommitted = stageDwgTableRecordIdentity(
           DwgWriteSourceKind::TableRecord, record.handle, header.handle);
       if (!identityCommitted) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       for (const PendingOptionalDrop &drop : optionalDrops) {
@@ -21190,7 +21287,7 @@ void RS_FilterDXFRW::writeVports() {
                 drop.targetSourceHandle, drop.targetStatus,
                 m_dwgW->getVersion(), "DWG VPORT_ENTITY_HEADERS",
                 drop.reason)) {
-          m_writeFailed = true;
+          ALCO_FAIL();
           break;
         }
       }
@@ -21224,14 +21321,14 @@ void RS_FilterDXFRW::writeDimstyles() {
         RS_DEBUG->print(RS_Debug::D_WARNING,
                         "RS_FilterDXFRW: cannot convert DXF DIMSTYLE "
                         "application data to DWG");
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       if (!restoreTableEntryExtData(dst, sourceStyle->extData)) {
         RS_DEBUG->print(RS_Debug::D_WARNING,
                         "RS_FilterDXFRW: cannot restore DXF "
                         "DIMSTYLE XDATA");
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       dst.appData = sourceStyle->appData;
@@ -21244,7 +21341,7 @@ void RS_FilterDXFRW::writeDimstyles() {
       if (!m_dwgW->addDimstyle(&dst) ||
           !stageDwgTableRecordIdentity(DwgWriteSourceKind::TableRecord,
                                        sourceHandle, dst.handle))
-        m_writeFailed = true;
+        ALCO_FAIL();
     } else {
       noteDxfWrite(m_dxfW->writeDimstyle(&dst));
     }
@@ -21662,10 +21759,10 @@ void RS_FilterDXFRW::prepareDRWDimStyleExtData(DRW_Dimstyle &d,
           !d.addExtData(std::make_unique<DRW_Variant>(1070, 392)) ||
           !d.addExtData(
               std::make_unique<DRW_Variant>(1070, tolerance->adjustment()))) {
-        m_writeFailed = true;
+        ALCO_FAIL();
       }
     } catch (...) {
-      m_writeFailed = true;
+      ALCO_FAIL();
     }
   }
   // R2000/R2004 keep a style's own DIMLTYPE/DIMLTEX1/DIMLTEX2 in this XDATA
@@ -21693,10 +21790,10 @@ void RS_FilterDXFRW::prepareDRWDimStyleExtData(DRW_Dimstyle &d,
             !d.addExtData(std::make_unique<DRW_Variant>(1070, typeCode)) ||
             !d.addExtData(std::make_unique<DRW_Variant>(
                 1005, toHexStr(handle).toStdString()))) {
-          m_writeFailed = true;
+          ALCO_FAIL();
         }
       } catch (...) {
-        m_writeFailed = true;
+        ALCO_FAIL();
       }
     };
     addLineTypeXData(
@@ -21760,7 +21857,7 @@ void RS_FilterDXFRW::writeObjects() {
   if (m_dwgW) {
     if (!validateDwgDataStorageAdmissionSummary(
             /*requireClassAdmission=*/true)) {
-      m_writeFailed = true;
+      ALCO_FAIL();
       m_dwgW->markDwgWriteFailure();
       RS_DEBUG->print(
           RS_Debug::D_WARNING,
@@ -21768,7 +21865,7 @@ void RS_FilterDXFRW::writeObjects() {
       return;
     }
     if (!validateDwgExportAdmissionPlan(DwgOpaqueTableFailurePhase::Objects)) {
-      m_writeFailed = true;
+      ALCO_FAIL();
       m_dwgW->markDwgWriteFailure();
       RS_DEBUG->print(
           RS_Debug::D_WARNING,
@@ -21776,7 +21873,7 @@ void RS_FilterDXFRW::writeObjects() {
       return;
     }
     if (!validateDwgFieldWritePlan(/*requireClassAdmission=*/true)) {
-      m_writeFailed = true;
+      ALCO_FAIL();
       m_dwgW->markDwgWriteFailure();
       RS_DEBUG->print(RS_Debug::D_WARNING,
                       "RS_FilterDXFRW: DWG FIELD admission changed before "
@@ -21805,7 +21902,7 @@ void RS_FilterDXFRW::writeObjects() {
           if (referenceContext.producerOutputHandle == 0 ||
               targetSourceHandle == 0 || m_dwgW == nullptr ||
               referenceName == nullptr || reason == nullptr) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             return false;
           }
           if (!recordDwgWriteOptionalDrop(
@@ -21814,7 +21911,7 @@ void RS_FilterDXFRW::writeObjects() {
                   referenceContext.producerOutputHandle, referenceName,
                   referenceOrdinal, targetKind, targetSourceHandle,
                   targetStatus, m_dwgW->getVersion(), "DWG OBJECTS", reason)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             return false;
           }
           return true;
@@ -21830,7 +21927,7 @@ void RS_FilterDXFRW::writeObjects() {
                targetKind != DwgWriteSourceKind::FixedStructural) ||
               targetOutputHandle == 0 || m_dwgW == nullptr ||
               referenceName == nullptr) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             return false;
           }
           const DwgWriteReferenceReceipt receipt{
@@ -21853,7 +21950,7 @@ void RS_FilterDXFRW::writeObjects() {
                 "producer=0x%X target=0x%X kind=%d name=%s ordinal=%u",
                 referenceContext.producerSourceHandle, targetSourceHandle,
                 static_cast<int>(targetKind), referenceName, referenceOrdinal);
-            m_writeFailed = true;
+            ALCO_FAIL();
             return false;
           }
           return true;
@@ -21945,7 +22042,7 @@ void RS_FilterDXFRW::writeObjects() {
     const auto resolveRequiredEntityHandle = [this](std::uint32_t sourceHandle,
                                                     const char *referenceKind) {
       if (sourceHandle == 0) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         RS_DEBUG->print(RS_Debug::D_WARNING,
                         "RS_FilterDXFRW: zero required DWG %s target",
                         referenceKind == nullptr ? "entity" : referenceKind);
@@ -21955,7 +22052,7 @@ void RS_FilterDXFRW::writeObjects() {
       const DwgWriteReferenceStatus status =
           resolveDwgWriteEntityHandle(sourceHandle, &outputHandle);
       if (status != DwgWriteReferenceStatus::Committed || outputHandle == 0) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         RS_DEBUG->print(RS_Debug::D_WARNING,
                         "RS_FilterDXFRW: unresolved required DWG %s target "
                         "0x%X",
@@ -21972,7 +22069,7 @@ void RS_FilterDXFRW::writeObjects() {
         std::uint32_t sourceHandle, const char *referenceKind)
         -> std::optional<std::pair<std::uint32_t, DwgWriteSourceKind>> {
       if (sourceHandle == 0) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         RS_DEBUG->print(
             RS_Debug::D_WARNING, "RS_FilterDXFRW: zero required DWG %s target",
             referenceKind == nullptr ? "entity" : referenceKind);
@@ -22000,7 +22097,7 @@ void RS_FilterDXFRW::writeObjects() {
         return std::make_pair(outputHandle, DwgWriteSourceKind::RawCarrier);
       }
 
-      m_writeFailed = true;
+      ALCO_FAIL();
       RS_DEBUG->print(
           RS_Debug::D_WARNING,
           "RS_FilterDXFRW: unresolved required DWG %s target 0x%X",
@@ -22035,7 +22132,7 @@ void RS_FilterDXFRW::writeObjects() {
                status != DwgWriteReferenceStatus::Selected &&
                status != DwgWriteReferenceStatus::Committed) ||
               outputHandle == 0) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             RS_DEBUG->print(RS_Debug::D_WARNING,
                             "RS_FilterDXFRW: unresolved required DWG %s target "
                             "0x%X",
@@ -22162,7 +22259,7 @@ void RS_FilterDXFRW::writeObjects() {
     const auto remapRequiredSortBlockOwnerHandle =
         [this, &recordRetainedReference](std::uint32_t sourceHandle) {
           if (sourceHandle == 0) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             return std::uint32_t{0};
           }
           std::uint32_t outputHandle = 0;
@@ -22172,7 +22269,7 @@ void RS_FilterDXFRW::writeObjects() {
                status != DwgWriteReferenceStatus::Selected &&
                status != DwgWriteReferenceStatus::Committed) ||
               outputHandle == 0) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             RS_DEBUG->print(RS_Debug::D_WARNING,
                             "RS_FilterDXFRW: unresolved required DWG "
                             "SORTENTSTABLE block owner 0x%X",
@@ -22446,7 +22543,7 @@ void RS_FilterDXFRW::writeObjects() {
                ++ordinal) {
             const DRW_Dictionary::Entry &entry = dictionary.m_entries[ordinal];
             if (entry.m_name.empty() || entry.m_handle == 0) {
-              m_writeFailed = true;
+              ALCO_FAIL();
               RS_DEBUG->print(RS_Debug::D_WARNING,
                               "RS_FilterDXFRW: invalid required DWG dictionary "
                               "entry at index %d",
@@ -22461,7 +22558,7 @@ void RS_FilterDXFRW::writeObjects() {
               // version is different from a genuinely dangling member. Do
               // not silently sever that ownership edge.
               if (metadata.hasRawObjectForHandle(entry.m_handle)) {
-                m_writeFailed = true;
+                ALCO_FAIL();
                 RS_DEBUG->print(
                     RS_Debug::D_WARNING,
                     "RS_FilterDXFRW: unresolved DWG DICTIONARY "
@@ -22472,7 +22569,7 @@ void RS_FilterDXFRW::writeObjects() {
               if (status != DwgWriteReferenceStatus::Missing &&
                   status != DwgWriteReferenceStatus::Suppressed &&
                   status != DwgWriteReferenceStatus::Ambiguous) {
-                m_writeFailed = true;
+                ALCO_FAIL();
                 RS_DEBUG->print(
                     RS_Debug::D_WARNING,
                     "RS_FilterDXFRW: unresolved DWG DICTIONARY "
@@ -22594,7 +22691,7 @@ void RS_FilterDXFRW::writeObjects() {
               (isGenerated ? sourceOrdinal == 0 : sourceOrdinal != 0))
             return false;
           if (!isGenerated && isDwgWriteSourceAmbiguous(sourceHandle, kind)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             return false;
           }
           const auto identityCheckpoint = checkpointDwgWriteIdentity();
@@ -22602,7 +22699,7 @@ void RS_FilterDXFRW::writeObjects() {
               isGenerated ? 0 : remapHandle(sourceHandle);
           if (!isGenerated &&
               !selectDwgWriteIdentity(kind, sourceHandle, outputHandle)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             return false;
           }
           std::uint16_t admittedClassNumber = 0;
@@ -22621,14 +22718,14 @@ void RS_FilterDXFRW::writeObjects() {
           if ((!isGenerated && hasClassAdmission != hasWriterClass) ||
               (isGenerated && !hasClassAdmission) || classAdmissionMismatch) {
             restoreDwgWriteIdentity(identityCheckpoint);
-            m_writeFailed = true;
+            ALCO_FAIL();
             return false;
           }
           const std::uint64_t transaction =
               m_dwgW->beginDwgWriteTransaction(false, false, false);
           if (transaction == 0) {
             restoreDwgWriteIdentity(identityCheckpoint);
-            m_writeFailed = true;
+            ALCO_FAIL();
             return false;
           }
           std::uint32_t dataStorageCommitHandle = 0;
@@ -22644,7 +22741,7 @@ void RS_FilterDXFRW::writeObjects() {
               failDwgDataStorageCommit(dataStorageCommitHandle);
             }
             restoreDwgWriteIdentity(identityCheckpoint);
-            m_writeFailed = true;
+            ALCO_FAIL();
           };
           const DwgDataStorageCarrier::Kind actualKind =
               kind == DwgWriteSourceKind::RawCarrier
@@ -22839,6 +22936,7 @@ void RS_FilterDXFRW::writeObjects() {
         ++nativePlotSettingsCount;
     }
     const bool emitNativePlotSettings =
+        !m_alcoTolerantDwg &&
         canRegisterCustomClassObjects && nativePlotSettingsCount != 0;
     std::set<std::uint32_t> nativeSunHandles;
     std::set<std::uint32_t> nativeSunStudyHandles;
@@ -22893,7 +22991,7 @@ void RS_FilterDXFRW::writeObjects() {
                   m_dwgW->getVersion(),
                   DRW_Field::DwgReferenceKind::ChildField);
           if (!policy.hasHandleStreamSlot) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             return false;
           }
           std::vector<std::uint32_t> remapped;
@@ -22910,7 +23008,7 @@ void RS_FilterDXFRW::writeObjects() {
                     sourceHandle, outputHandle, DwgWriteSourceKind::Object,
                     "FIELD child", static_cast<std::uint32_t>(ordinal),
                     policy.wireHandleCode, true)) {
-              m_writeFailed = true;
+              ALCO_FAIL();
               return false;
             }
             remapped.push_back(outputHandle);
@@ -22925,7 +23023,7 @@ void RS_FilterDXFRW::writeObjects() {
               DRW_Field::dwgReferencePolicy(m_dwgW->getVersion(),
                                              DRW_Field::DwgReferenceKind::Object);
           if (!policy.hasHandleStreamSlot) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             return false;
           }
           std::vector<std::uint32_t> remapped;
@@ -22942,7 +23040,7 @@ void RS_FilterDXFRW::writeObjects() {
                                          "FIELD object",
                                          static_cast<std::uint32_t>(ordinal),
                                          policy.wireHandleCode, true)) {
-              m_writeFailed = true;
+              ALCO_FAIL();
               return false;
             }
             remapped.push_back(outputHandle);
@@ -22970,7 +23068,7 @@ void RS_FilterDXFRW::writeObjects() {
           outputHandle == 0 ||
           !recordRetainedReference(sourceHandle, outputHandle, targetKind, kind,
                                    ordinal, policy.wireHandleCode, true)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         return false;
       }
       value.m_handle = outputHandle;
@@ -23038,7 +23136,7 @@ void RS_FilterDXFRW::writeObjects() {
         const bool plotSettingsValid = sanitizeCommonObjectReferences(
             plotSettings, "PLOTSETTINGS common reference");
         if (!plotSettingsValid)
-          m_writeFailed = true;
+          ALCO_FAIL();
         if (m_dwgW->getVersion() >= DRW::AC1018) {
           plotSettings.plotViewHandle.ref = remapViewHandle(
               plotSettings.plotViewHandle.ref, "PLOTSETTINGS plot VIEW");
@@ -23076,7 +23174,7 @@ void RS_FilterDXFRW::writeObjects() {
           RS_DEBUG->print(RS_Debug::D_WARNING,
                           "RS_FilterDXFRW: failed to write DWG "
                           "PLOTSETTINGS");
-          m_writeFailed = true;
+          ALCO_FAIL();
         }
       };
       if (metadata.plotSettings().empty()) {
@@ -23106,7 +23204,7 @@ void RS_FilterDXFRW::writeObjects() {
             RS_DEBUG->print(RS_Debug::D_WARNING,
                             "RS_FilterDXFRW: cannot convert DXF SUN "
                             "application data to DWG");
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativeSunHandles.insert(record.handle);
@@ -23118,7 +23216,7 @@ void RS_FilterDXFRW::writeObjects() {
             record.handle != 0) {
           DRW_Section section = sectionFromMetadata(record);
           if (hasDxfTableAppDataUnsupportedByDwg(section)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativeSectionHandles.insert(record.handle);
@@ -23154,7 +23252,7 @@ void RS_FilterDXFRW::writeObjects() {
                                       m_dwgW->getVersion())) {
           DRW_Material material = materialFromMetadata(record);
           if (hasDxfTableAppDataUnsupportedByDwg(material)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativeMaterialHandles.insert(record.handle);
@@ -23171,7 +23269,7 @@ void RS_FilterDXFRW::writeObjects() {
                 })) {
           DRW_LightList lightList = lightListFromMetadata(record);
           if (hasDxfTableAppDataUnsupportedByDwg(lightList)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativeLightListHandles.insert(record.handle);
@@ -23185,7 +23283,7 @@ void RS_FilterDXFRW::writeObjects() {
                                         m_dwgW->getVersion())) {
           DRW_Background background = backgroundFromMetadata(record);
           if (hasDxfTableAppDataUnsupportedByDwg(background)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativeBackgroundHandles.insert(record.handle);
@@ -23199,7 +23297,7 @@ void RS_FilterDXFRW::writeObjects() {
                                       m_dwgW->getVersion())) {
           DRW_SunStudy study = sunStudyFromMetadata(record);
           if (hasDxfTableAppDataUnsupportedByDwg(study)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativeSunStudyHandles.insert(record.handle);
@@ -23213,7 +23311,7 @@ void RS_FilterDXFRW::writeObjects() {
                                         m_dwgW->getVersion())) {
           DRW_MotionPath path = motionPathFromMetadata(record);
           if (hasDxfTableAppDataUnsupportedByDwg(path)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativeMotionPathHandles.insert(record.handle);
@@ -23227,7 +23325,7 @@ void RS_FilterDXFRW::writeObjects() {
                                        m_dwgW->getVersion())) {
           DRW_CurvePath path = curvePathFromMetadata(record);
           if (hasDxfTableAppDataUnsupportedByDwg(path)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativeCurvePathHandles.insert(record.handle);
@@ -23241,7 +23339,7 @@ void RS_FilterDXFRW::writeObjects() {
                                        m_dwgW->getVersion())) {
           DRW_PointPath path = pointPathFromMetadata(record);
           if (hasDxfTableAppDataUnsupportedByDwg(path)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativePointPathHandles.insert(record.handle);
@@ -23255,7 +23353,7 @@ void RS_FilterDXFRW::writeObjects() {
                                        m_dwgW->getVersion())) {
           DRW_ObjectPtr object = objectPtrFromMetadata(record);
           if (hasDxfTableAppDataUnsupportedByDwg(object)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativeObjectPtrHandles.insert(record.handle);
@@ -23270,7 +23368,7 @@ void RS_FilterDXFRW::writeObjects() {
           DRW_PartialViewingIndex index =
               partialViewingIndexFromMetadata(record);
           if (hasDxfTableAppDataUnsupportedByDwg(index)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativePartialViewingIndexHandles.insert(record.handle);
@@ -23284,7 +23382,7 @@ void RS_FilterDXFRW::writeObjects() {
                 metadata, record.handle, record.kind, m_dwgW->getVersion())) {
           DRW_RenderSettings settings = renderSettingsFromMetadata(record);
           if (hasDxfTableAppDataUnsupportedByDwg(settings)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativeRenderSettingsHandles.insert(record.handle);
@@ -23301,7 +23399,7 @@ void RS_FilterDXFRW::writeObjects() {
             RS_DEBUG->print(RS_Debug::D_WARNING,
                             "RS_FilterDXFRW: cannot convert DXF VISUALSTYLE "
                             "application data to DWG");
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativeVisualStyleHandles.insert(record.handle);
@@ -23314,7 +23412,7 @@ void RS_FilterDXFRW::writeObjects() {
           DRW_TvDeviceProperties properties =
               tvDevicePropertiesFromMetadata(record);
           if (hasDxfTableAppDataUnsupportedByDwg(properties)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativeTvDevicePropertiesHandles.insert(record.handle);
@@ -23328,7 +23426,7 @@ void RS_FilterDXFRW::writeObjects() {
                                        m_dwgW->getVersion())) {
           DRW_VxControl control = vxControlFromMetadata(record);
           if (hasDxfTableAppDataUnsupportedByDwg(control)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativeVxControlHandles.insert(record.handle);
@@ -23342,7 +23440,7 @@ void RS_FilterDXFRW::writeObjects() {
                                            m_dwgW->getVersion())) {
           DRW_VxTableRecord tableRecord = vxTableRecordFromMetadata(record);
           if (hasDxfTableAppDataUnsupportedByDwg(tableRecord)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativeVxTableRecordHandles.insert(record.handle);
@@ -23357,7 +23455,7 @@ void RS_FilterDXFRW::writeObjects() {
             record.handle != 0) {
           DRW_RasterVariables rv = rasterVariablesFromMetadata(record);
           if (hasDxfTableAppDataUnsupportedByDwg(rv)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativeRasterVariablesHandles.insert(record.handle);
@@ -23370,7 +23468,7 @@ void RS_FilterDXFRW::writeObjects() {
             record.handle != 0) {
           DRW_WipeoutVariables wv = wipeoutVariablesFromMetadata(record);
           if (hasDxfTableAppDataUnsupportedByDwg(wv)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativeWipeoutVariablesHandles.insert(record.handle);
@@ -23387,7 +23485,7 @@ void RS_FilterDXFRW::writeObjects() {
             record.handle != 0) {
           DRW_GeoData gd = geoDataFromMetadata(record);
           if (hasDxfTableAppDataUnsupportedByDwg(gd)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativeGeoDataHandles.insert(record.handle);
@@ -23402,7 +23500,7 @@ void RS_FilterDXFRW::writeObjects() {
             record.handle != 0) {
           DRW_SpatialFilter sf = spatialFilterFromMetadata(record);
           if (hasDxfTableAppDataUnsupportedByDwg(sf)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativeSpatialFilterHandles.insert(record.handle);
@@ -23417,7 +23515,7 @@ void RS_FilterDXFRW::writeObjects() {
             record.handle != 0) {
           DRW_Scale scale = scaleFromMetadata(record);
           if (hasDxfTableAppDataUnsupportedByDwg(scale)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativeScaleHandles.insert(record.handle);
@@ -23429,7 +23527,7 @@ void RS_FilterDXFRW::writeObjects() {
             record.handle != 0) {
           DRW_IDBuffer idBuffer = idBufferFromMetadata(record);
           if (hasDxfTableAppDataUnsupportedByDwg(idBuffer)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativeIDBufferHandles.insert(record.handle);
@@ -23441,7 +23539,7 @@ void RS_FilterDXFRW::writeObjects() {
             record.handle != 0) {
           DRW_LayerIndex layerIndex = layerIndexFromMetadata(record);
           if (hasDxfTableAppDataUnsupportedByDwg(layerIndex)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativeLayerIndexHandles.insert(record.handle);
@@ -23455,7 +23553,7 @@ void RS_FilterDXFRW::writeObjects() {
                                           m_dwgW->getVersion())) {
           DRW_SpatialIndex spatialIndex = spatialIndexFromMetadata(record);
           if (hasDxfTableAppDataUnsupportedByDwg(spatialIndex)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativeSpatialIndexHandles.insert(record.handle);
@@ -23467,7 +23565,7 @@ void RS_FilterDXFRW::writeObjects() {
             record.handle != 0) {
           DRW_DictionaryVar dictionaryVar = dictionaryVarFromMetadata(record);
           if (hasDxfTableAppDataUnsupportedByDwg(dictionaryVar)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativeDictionaryVarHandles.insert(record.handle);
@@ -23482,7 +23580,7 @@ void RS_FilterDXFRW::writeObjects() {
           if (!canWriteDwgDictionaryWithDefaultRecord(metadata, record,
                                                       m_dwgW->getVersion())) {
             if (!metadata.hasRawObjectForHandle(record.handle))
-              m_writeFailed = true;
+              ALCO_FAIL();
             continue;
           }
           nativeDictionaryWithDefaultHandles.insert(record.handle);
@@ -23494,7 +23592,7 @@ void RS_FilterDXFRW::writeObjects() {
             record.handle != 0) {
           DRW_SortEntsTable sortEntsTable = sortEntsTableFromMetadata(record);
           if (hasDxfTableAppDataUnsupportedByDwg(sortEntsTable)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           const bool hasUnresolvedSortKey = std::any_of(
@@ -23539,7 +23637,7 @@ void RS_FilterDXFRW::writeObjects() {
                 RS_Debug::D_WARNING,
                 "RS_FilterDXFRW: cannot convert DXF UNDERLAYDEFINITION "
                 "application data to DWG");
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativeUnderlayDefinitionHandles.insert(record.handle);
@@ -23556,7 +23654,7 @@ void RS_FilterDXFRW::writeObjects() {
                 RS_Debug::D_WARNING,
                 "RS_FilterDXFRW: cannot convert DXF POINTCLOUDDEFINITION "
                 "application data to DWG");
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativePointCloudDefinitionHandles.insert(record.handle);
@@ -23573,7 +23671,7 @@ void RS_FilterDXFRW::writeObjects() {
                 RS_Debug::D_WARNING,
                 "RS_FilterDXFRW: cannot convert DXF NAVISWORKSMODELDEF "
                 "application data to DWG");
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativeNavisworksModelDefinitionHandles.insert(record.handle);
@@ -23590,7 +23688,7 @@ void RS_FilterDXFRW::writeObjects() {
                 RS_Debug::D_WARNING,
                 "RS_FilterDXFRW: cannot convert DXF POINTCLOUDCOLORMAP "
                 "application data to DWG");
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativePointCloudColorMapHandles.insert(record.handle);
@@ -23615,7 +23713,7 @@ void RS_FilterDXFRW::writeObjects() {
             record.handle != 0) {
           DRW_AcDbPlaceholder placeholder = placeholderFromMetadata(record);
           if (hasDxfTableAppDataUnsupportedByDwg(placeholder)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativePlaceholderHandles.insert(record.handle);
@@ -23627,7 +23725,7 @@ void RS_FilterDXFRW::writeObjects() {
                                         m_dwgW->getVersion())) {
           if (project.hasDataStorageBinaryData() ||
               hasDxfTableAppDataUnsupportedByDwg(project)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativeVbaProjectHandles.insert(project.handle);
@@ -23642,7 +23740,7 @@ void RS_FilterDXFRW::writeObjects() {
           if (!canWriteDwgDictionaryRecord(metadata, record,
                                            m_dwgW->getVersion())) {
             if (!metadata.hasRawObjectForHandle(record.handle))
-              m_writeFailed = true;
+              ALCO_FAIL();
             continue;
           }
           nativeDictionaryHandles.insert(record.handle);
@@ -23687,7 +23785,7 @@ void RS_FilterDXFRW::writeObjects() {
         DRW_TableStyle style = *record.nativeTableStyle;
         if (hasDxfTableAppDataUnsupportedByDwg(style) ||
             !style.validateDwgPayload(m_dwgW->getVersion())) {
-          m_writeFailed = true;
+          ALCO_FAIL();
           continue;
         }
         // The class was admitted before CLASSES was emitted. The
@@ -23713,7 +23811,7 @@ void RS_FilterDXFRW::writeObjects() {
             record.handle != 0) {
           DRW_DbColor color = dbColorFromMetadata(record);
           if (hasDxfTableAppDataUnsupportedByDwg(color)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativeDbColorHandles.insert(record.handle);
@@ -23730,7 +23828,7 @@ void RS_FilterDXFRW::writeObjects() {
           if (hasDxfTableAppDataUnsupportedByDwg(association) ||
               !canWriteNativeDimensionAssociation(association)) {
             if (hasDxfTableAppDataUnsupportedByDwg(association))
-              m_writeFailed = true;
+              ALCO_FAIL();
             continue;
           }
           nativeDimensionAssociationHandles.insert(record.handle);
@@ -23744,7 +23842,7 @@ void RS_FilterDXFRW::writeObjects() {
           if (hasDxfTableAppDataUnsupportedByDwg(graph) ||
               !canWriteNativeEvaluationGraph(graph)) {
             if (hasDxfTableAppDataUnsupportedByDwg(graph))
-              m_writeFailed = true;
+              ALCO_FAIL();
             continue;
           }
           nativeEvaluationGraphHandles.insert(record.handle);
@@ -23761,7 +23859,7 @@ void RS_FilterDXFRW::writeObjects() {
           DRW_BlockRepresentationData data =
               blockRepresentationFromMetadata(record);
           if (hasDxfTableAppDataUnsupportedByDwg(data)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             continue;
           }
           nativeBlockRepresentationHandles.insert(record.handle);
@@ -23847,7 +23945,7 @@ void RS_FilterDXFRW::writeObjects() {
                .second ||
           !ownerGraphDictionaryIndexes.insert(graph->childDictionaryIndex)
                .second) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         m_dwgW->markDwgWriteFailure();
         return;
       }
@@ -24085,7 +24183,7 @@ void RS_FilterDXFRW::writeObjects() {
       if (graph->rawObjectIndex >= metadata.rawObjects().size() ||
           graph->rootDictionaryIndex >= metadata.dictionaries().size() ||
           graph->childDictionaryIndex >= metadata.dictionaries().size()) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         m_dwgW->markDwgWriteFailure();
         return;
       }
@@ -24116,7 +24214,7 @@ void RS_FilterDXFRW::writeObjects() {
           !canWriteDwgDictionaryRecord(metadata, source,
                                        m_dwgW->getVersion()) ||
           hasDxfTableAppDataUnsupportedByDwg(dictionaryFromMetadata(source))) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         m_dwgW->markDwgWriteFailure();
         return;
       }
@@ -24132,7 +24230,7 @@ void RS_FilterDXFRW::writeObjects() {
                           [&dictionary, this] {
                             return m_dwgW->writeDictionary(&dictionary);
                           })) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         m_dwgW->markDwgWriteFailure();
         return;
       }
@@ -24452,7 +24550,7 @@ void RS_FilterDXFRW::writeObjects() {
       if (nativeObjectHandles.count(record.handle) != 0) {
         hasBlockedReplay = true;
         ++blockedWriterRejected;
-        m_writeFailed = true;
+        ALCO_FAIL();
         RS_DEBUG->print(RS_Debug::D_WARNING,
                         "RS_FilterDXFRW: raw DWG object %s collides with a "
                         "typed OBJECT handle 0x%X; export rejected",
@@ -24492,7 +24590,7 @@ void RS_FilterDXFRW::writeObjects() {
           !isDwgWriteOpaqueReferenceStable(record.parentHandle)) {
         hasBlockedReplay = true;
         ++blockedWriterRejected;
-        m_writeFailed = true;
+        ALCO_FAIL();
         RS_DEBUG->print(RS_Debug::D_WARNING,
                         "RS_FilterDXFRW: opaque DWG OBJECT %s has a remapped "
                         "owner 0x%X; export rejected",
@@ -24531,7 +24629,7 @@ void RS_FilterDXFRW::writeObjects() {
       if (record.handle == 0) {
         hasBlockedReplay = true;
         ++blockedWriterRejected;
-        m_writeFailed = true;
+        ALCO_FAIL();
         RS_DEBUG->print(RS_Debug::D_WARNING,
                         "RS_FilterDXFRW: raw DWG object %s has no self-handle; "
                         "export rejected",
@@ -24542,7 +24640,7 @@ void RS_FilterDXFRW::writeObjects() {
       if (!replayedRawObjectHandles.insert(record.handle).second) {
         hasBlockedReplay = true;
         ++blockedWriterRejected;
-        m_writeFailed = true;
+        ALCO_FAIL();
         RS_DEBUG->print(RS_Debug::D_WARNING,
                         "RS_FilterDXFRW: duplicate raw DWG self-handle 0x%X; "
                         "export rejected",
@@ -24554,7 +24652,7 @@ void RS_FilterDXFRW::writeObjects() {
                                                    m_dwgW->getVersion())) {
         hasBlockedReplay = true;
         ++blockedWriterRejected;
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       const std::uint32_t sourceOwner =
@@ -24568,7 +24666,7 @@ void RS_FilterDXFRW::writeObjects() {
         if (targetOwner == 0) {
           hasBlockedReplay = true;
           ++blockedWriterRejected;
-          m_writeFailed = true;
+          ALCO_FAIL();
           continue;
         }
         // R2000/R2004 owner bytes are not safely locatable in an
@@ -24578,7 +24676,7 @@ void RS_FilterDXFRW::writeObjects() {
              object.m_parentHandle == DRW::NoHandle)) {
           hasBlockedReplay = true;
           ++blockedWriterRejected;
-          m_writeFailed = true;
+          ALCO_FAIL();
           continue;
         }
         object.m_blockOwnerHandle = targetOwner;
@@ -24593,13 +24691,13 @@ void RS_FilterDXFRW::writeObjects() {
         hasBlockedReplay = true;
         ++blockedWriterRejected;
         if (object.m_isEntity && object.m_isCustomClass)
-          m_writeFailed = true;
+          ALCO_FAIL();
       }
     }
     if (!validateDwgOpaqueTableReferenceReceipts(
             DwgOpaqueTableReceiptStage::RawObjectsEmitted,
             DwgOpaqueTableFailurePhase::Objects)) {
-      m_writeFailed = true;
+      ALCO_FAIL();
       m_dwgW->markDwgWriteFailure();
       RS_DEBUG->print(RS_Debug::D_WARNING,
                       "RS_FilterDXFRW: opaque DWG table relation receipts are "
@@ -26139,7 +26237,7 @@ void RS_FilterDXFRW::writeObjects() {
             remapRequiredSortBlockOwnerHandle(se.m_blockOwnerHandle);
         if (se.m_entityHandles.size() != se.m_sortHandles.size() ||
             se.m_entityHandles.size() > DRW_SortEntsTable::kMaxEntries) {
-          m_writeFailed = true;
+          ALCO_FAIL();
           hasBlockedReplay = true;
           ++blockedWriterRejected;
           continue;
@@ -26231,7 +26329,7 @@ void RS_FilterDXFRW::writeObjects() {
                                          "SORTENTSTABLE sort",
                                          static_cast<std::uint32_t>(i), 0,
                                          false});
-            m_writeFailed = true;
+            ALCO_FAIL();
             break;
           }
           entityHandles.push_back(entityHandle);
@@ -26314,7 +26412,7 @@ void RS_FilterDXFRW::writeObjects() {
       for (auto &candidate : m_dwgFieldWritePlan.fieldListCandidates) {
         if (!candidate.classAdmitted ||
             nativeFieldListHandles.count(candidate.sourceHandle) == 0) {
-          m_writeFailed = true;
+          ALCO_FAIL();
           continue;
         }
         DRW_FieldList fl = candidate.payload;
@@ -26377,7 +26475,7 @@ void RS_FilterDXFRW::writeObjects() {
         }
         if (!fieldsValid ||
             fieldReferenceIndex != candidate.fieldCandidateIndexes.size()) {
-          m_writeFailed = true;
+          ALCO_FAIL();
           hasBlockedReplay = true;
           ++blockedWriterRejected;
           continue;
@@ -26421,7 +26519,7 @@ void RS_FilterDXFRW::writeObjects() {
       for (auto &candidate : m_dwgFieldWritePlan.fieldCandidates) {
         if (!candidate.classAdmitted ||
             nativeFieldHandles.count(candidate.sourceHandle) == 0) {
-          m_writeFailed = true;
+          ALCO_FAIL();
           continue;
         }
         DRW_Field f = candidate.payload;
@@ -26486,7 +26584,7 @@ void RS_FilterDXFRW::writeObjects() {
                          .objectEmitted;
             });
         if (!targetsCommitted) {
-          m_writeFailed = true;
+          ALCO_FAIL();
           hasBlockedReplay = true;
           ++blockedWriterRejected;
         }
@@ -27208,7 +27306,7 @@ void RS_FilterDXFRW::writeObjects() {
       }
     }
     if (blockedDataStorage > 0) {
-      m_writeFailed = true;
+      ALCO_FAIL();
       RS_DEBUG->print(
           RS_Debug::D_WARNING,
           "DWG export rejected: %d parsed DataStorage section/carrier "
@@ -27221,7 +27319,7 @@ void RS_FilterDXFRW::writeObjects() {
   const auto &metadata = m_graphic->dwgAdvancedMetadata();
   LC_PlotSettings *gps = m_graphic->getPlotSettings();
   if (gps == nullptr) {
-    m_writeFailed = true;
+    ALCO_FAIL();
     return;
   }
   const auto writePlotSettings = [this, gps](DRW_PlotSettings ps,
@@ -27229,7 +27327,7 @@ void RS_FilterDXFRW::writeObjects() {
     if (overlayActiveSettings) {
       overlayActivePlotSettings(ps, *gps);
       if (!setManualPrintLayout(ps, gps->hasManualPrintLayout())) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         return;
       }
     }
@@ -27595,7 +27693,7 @@ void RS_FilterDXFRW::collectDwgAppIds() {
       DRW_AppId appId;
       appId.name = name;
       if (!m_dwgW->addAppId(&appId))
-        m_writeFailed = true;
+        ALCO_FAIL();
     }
   };
   const auto collectFromEntity = [&collectExtData](const RS_Entity *entity) {
@@ -28115,7 +28213,7 @@ void RS_FilterDXFRW::writeAppId() {
       RS_DEBUG->print(RS_Debug::D_WARNING,
                       "RS_FilterDXFRW: cannot convert DXF APPID "
                       "application data to DWG");
-      m_writeFailed = true;
+      ALCO_FAIL();
       return;
     }
     if (m_dwgW != nullptr) {
@@ -28123,7 +28221,7 @@ void RS_FilterDXFRW::writeAppId() {
       if (!m_dwgW->addAppId(&appId) ||
           !stageDwgTableRecordIdentity(DwgWriteSourceKind::TableRecord,
                                        sourceHandle, appId.handle))
-        m_writeFailed = true;
+        ALCO_FAIL();
     } else {
       noteDxfWrite(m_dxfW->writeAppId(&appId));
     }
@@ -28144,7 +28242,7 @@ void RS_FilterDXFRW::writeAppId() {
       RS_DEBUG->print(RS_Debug::D_WARNING,
                       "RS_FilterDXFRW: cannot preserve application "
                       "data on the codec-owned ACAD APPID");
-      m_writeFailed = true;
+      ALCO_FAIL();
     }
   }
 
@@ -28194,13 +28292,13 @@ bool RS_FilterDXFRW::finalizeDwgWrite() {
       RS_DEBUG->print(RS_Debug::D_WARNING,
                       "RS_FilterDXFRW: DWG DataStorage section receipts are "
                       "missing, stale, or bound to the wrong source record");
-      m_writeFailed = true;
+      ALCO_FAIL();
       return false;
     }
     const auto checkpoint = checkpointDwgWriteIdentity();
     const auto fail = [this, &checkpoint]() {
       restoreDwgWriteIdentity(checkpoint);
-      m_writeFailed = true;
+      ALCO_FAIL();
       return false;
     };
     const bool tableRecordsOk = commitDwgTableRecordIdentities();
@@ -28247,14 +28345,14 @@ bool RS_FilterDXFRW::finalizeDwgWriteStructure() {
   DRW::DwgBlockWriteResult result;
   if (!m_dwgW->getEmittedDwgBlockWriteResult(result) ||
       result.blockControlHandle == 0) {
-    m_writeFailed = true;
+    ALCO_FAIL();
     return false;
   }
 
   const auto checkpoint = checkpointDwgWriteIdentity();
   const auto fail = [this, &checkpoint]() {
     restoreDwgWriteIdentity(checkpoint);
-    m_writeFailed = true;
+    ALCO_FAIL();
     return false;
   };
 
@@ -28409,6 +28507,25 @@ bool RS_FilterDXFRW::finalizeDwgWriteStructure() {
 
   if (m_dwgPostObjectsTestHook)
     m_dwgPostObjectsTestHook();
+  if (m_alcoTolerantDwg) {
+    // ALCOCAD: nel salvataggio tollerante le ricevute di oggetti che non sono
+    // stati scritti (perche' omessi) non contano.
+    auto &drops = m_dwgWriteOptionalDropReceipts;
+    drops.erase(std::remove_if(drops.begin(), drops.end(),
+                               [this](const DwgWriteOptionalDropReceipt &r) {
+                                 return !isDwgWriteOutputCommitted(
+                                     r.producerOutputHandle);
+                               }),
+                drops.end());
+    auto &refs = m_dwgWriteReferenceReceipts;
+    refs.erase(std::remove_if(refs.begin(), refs.end(),
+                              [this](const DwgWriteReferenceReceipt &r) {
+                                return !isDwgWriteOutputCommitted(
+                                           r.producerOutputHandle) &&
+                                       !r.required;
+                              }),
+               refs.end());
+  }
   const bool fieldReceiptsValid = validateDwgFieldWriteReceipts();
   const bool ownerReceiptsValid = validateDwgWriteOwnerReceipts(&result);
   const bool referenceReceiptsValid = validateDwgWriteReferenceReceipts();
@@ -28561,7 +28678,7 @@ void RS_FilterDXFRW::prepareShapesForExport() {
           !std::isfinite(shape.m_scale) || !std::isfinite(shape.m_rotation) ||
           !std::isfinite(shape.m_widthFactor) || !std::isfinite(shape.m_oblique) ||
           !std::isfinite(shape.m_thickness)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       std::string ownerBlockName = rec.ownerBlockName;
@@ -28693,7 +28810,7 @@ void RS_FilterDXFRW::writeEntities() {
 #ifdef DWGSUPPORT
   if (m_dwgW != nullptr && !validateDwgExportAdmissionPlan(
                                DwgOpaqueTableFailurePhase::PostClasses)) {
-    m_writeFailed = true;
+    ALCO_FAIL();
     m_dwgW->markDwgWriteFailure();
     return;
   }
@@ -28724,7 +28841,7 @@ void RS_FilterDXFRW::writeEntities() {
         "RS_FilterDXFRW: rejecting DWG %s with unresolved owner 0x%X "
         "(status=%d)",
         recordName, sourceHandle, static_cast<int>(status));
-    m_writeFailed = true;
+    ALCO_FAIL();
     return false;
   };
   const auto writeDwgMetadataEntityWithCompletion =
@@ -28735,7 +28852,7 @@ void RS_FilterDXFRW::writeEntities() {
             RS_FilterDXFRW_DwgWriteIdentityRegistry::DwgWriteSourceKind;
         if (m_dwgW == nullptr || sourceHandle == 0 ||
             isDwgWriteSourceAmbiguous(sourceHandle, SourceKind::Entity)) {
-          m_writeFailed = true;
+          ALCO_FAIL();
           return false;
         }
 
@@ -28745,7 +28862,7 @@ void RS_FilterDXFRW::writeEntities() {
         if (ownerStatus != DwgWriteReferenceStatus::LegacySpaceAlias &&
             ownerStatus != DwgWriteReferenceStatus::Selected &&
             ownerStatus != DwgWriteReferenceStatus::Committed) {
-          m_writeFailed = true;
+          ALCO_FAIL();
           RS_DEBUG->print(
               RS_Debug::D_WARNING,
               "RS_FilterDXFRW: rejecting DWG %s with unresolved owner 0x%X",
@@ -28757,7 +28874,7 @@ void RS_FilterDXFRW::writeEntities() {
         if (lookupDwgWriteIdentity(SourceKind::Entity, sourceHandle,
                                    &existingOutputHandle) !=
             DwgWriteIdentityLookup::Missing) {
-          m_writeFailed = true;
+          ALCO_FAIL();
           RS_DEBUG->print(RS_Debug::D_WARNING,
                           "RS_FilterDXFRW: duplicate DWG %s source handle 0x%X",
                           recordName, sourceHandle);
@@ -28770,21 +28887,21 @@ void RS_FilterDXFRW::writeEntities() {
         const auto identityCheckpoint = checkpointDwgWriteIdentity();
         if (!selectDwgWriteIdentity(SourceKind::Entity, sourceHandle,
                                     outputHandle)) {
-          m_writeFailed = true;
+          ALCO_FAIL();
           return false;
         }
         const std::uint64_t transaction =
             m_dwgW->beginDwgWriteTransaction(false, false, false);
         if (transaction == 0) {
           restoreDwgWriteIdentity(identityCheckpoint);
-          m_writeFailed = true;
+          ALCO_FAIL();
           return false;
         }
         const auto rollback = [&]() {
           m_dwgW->clearDwgObjectFrameProvenance();
           (void)m_dwgW->rollbackDwgWriteTransaction(transaction);
           restoreDwgWriteIdentity(identityCheckpoint);
-          m_writeFailed = true;
+          ALCO_FAIL();
         };
         if (!bindDwgDataStorageFrame(sourceHandle,
                                      DwgDataStorageCarrier::Kind::Typed)) {
@@ -29085,7 +29202,7 @@ void RS_FilterDXFRW::writeEntities() {
           DwgWriteSourceKind::TableRecord, styleSource, &styleOutput);
       if ((styleState != DwgWriteIdentityLookup::Selected &&
            styleState != DwgWriteIdentityLookup::Committed) || styleOutput == 0) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       shape.m_shapeFileHandle = styleOutput;
@@ -29123,7 +29240,7 @@ void RS_FilterDXFRW::writeEntities() {
               "RS_FilterDXFRW: dropping dangling DWG CAMERA view target "
               "0x%X",
               record.viewHandle);
-          m_writeFailed = true;
+          ALCO_FAIL();
           continue;
         }
         camera.extData = record.extData;
@@ -29190,7 +29307,7 @@ void RS_FilterDXFRW::writeEntities() {
 
       if (m_dwgW != nullptr) {
         if (m_dwgW->getVersion() < DRW::AC1027) {
-          m_writeFailed = true;
+          ALCO_FAIL();
           continue;
         }
         auto remap = [this](std::uint32_t handle) {
@@ -29245,7 +29362,7 @@ void RS_FilterDXFRW::writeEntities() {
       DRW_SectionObject section = sectionObjectFromMetadata(record);
       if (m_dwgW != nullptr) {
         if (m_dwgW->getVersion() < DRW::AC1021) {
-          m_writeFailed = true;
+          ALCO_FAIL();
           continue;
         }
         std::vector<PendingOptionalDrop> optionalDrops;
@@ -30203,7 +30320,7 @@ void RS_FilterDXFRW::reconstructPolylineSidecars(
       // Two groups both claim to be this entity's one mesh sidecar, with no
       // way to tell which is authoritative -- refuse rather than silently
       // re-emitting the entity as an ordinary polyline and picking one.
-      m_writeFailed = true;
+      ALCO_FAIL();
       return;
     }
     bool duplicatePolyfaceMarker = false;
@@ -30214,7 +30331,7 @@ void RS_FilterDXFRW::reconstructPolylineSidecars(
       continue;
     }
     if (duplicatePolyfaceMarker) {
-      m_writeFailed = true;
+      ALCO_FAIL();
       return;
     }
   }
@@ -30237,7 +30354,7 @@ void RS_FilterDXFRW::reconstructPolylineSidecars(
           restoreDwgWriteIdentity(identityCheckpoint);
           for (const auto *entry : entries)
             rollbackDwgEntityWrite(entry->entity);
-          m_writeFailed = true;
+          ALCO_FAIL();
         };
         const bool failedBefore = m_writeFailed;
         if (!m_dwgW->writePolyline(&polyline) || failedBefore ||
@@ -30443,7 +30560,7 @@ void RS_FilterDXFRW::reconstructMLines(RS_EntityContainer *container,
         restoreDwgWriteIdentity(identityCheckpoint);
         for (const MLineEntry *member : descriptor->members)
           rollbackDwgEntityWrite(member->entity);
-        m_writeFailed = true;
+        ALCO_FAIL();
       };
       if (transaction == 0 || !m_dwgW->writeMLine(&ml) || m_writeFailed) {
         rollback();
@@ -30797,7 +30914,7 @@ void RS_FilterDXFRW::reconstructTypedConversions(
     auto meta = extractTypedConversionSidecar(e);
     if (!meta) {
       if (hasDwgTypedConversionSidecar(e))
-        m_writeFailed = true;
+        ALCO_FAIL();
       continue;
     }
 
@@ -30838,14 +30955,14 @@ void RS_FilterDXFRW::reconstructTypedConversions(
       const std::uint64_t transaction =
           m_dwgW->beginDwgWriteTransaction(false, false, false);
       if (transaction == 0) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         return false;
       }
       const auto rollback = [&]() {
         (void)m_dwgW->rollbackDwgWriteTransaction(transaction);
         restoreDwgWriteIdentity(identityCheckpoint);
         rollbackDwgEntityWrite(e);
-        m_writeFailed = true;
+        ALCO_FAIL();
       };
 
       const bool failedBefore = m_writeFailed;
@@ -31185,14 +31302,14 @@ void RS_FilterDXFRW::writeEntity(RS_Entity *e) {
           m_dwgW->getSuccessfulEntityWriteCount() <= successfulWritesBefore) {
         restoreDwgWriteIdentity(identityCheckpoint);
         rollbackDwgEntityWrite(e);
-        m_writeFailed = true;
+        ALCO_FAIL();
       }
       return;
     }
     if (production == DwgEntityProductionResult::Failed) {
       restoreDwgWriteIdentity(identityCheckpoint);
       rollbackDwgEntityWrite(e);
-      m_writeFailed = true;
+      ALCO_FAIL();
       return;
     }
     const bool wroteEntity =
@@ -31204,14 +31321,14 @@ void RS_FilterDXFRW::writeEntity(RS_Entity *e) {
         (void)m_dwgW->rollbackLastDwgObjectWrite(false);
         restoreDwgWriteIdentity(identityCheckpoint);
         rollbackDwgEntityWrite(e);
-        m_writeFailed = true;
+        ALCO_FAIL();
         return;
       }
       if (!commitDwgEntityWrite(e)) {
         (void)m_dwgW->rollbackLastDwgObjectWrite(false);
         restoreDwgWriteIdentity(identityCheckpoint);
         rollbackDwgEntityWrite(e);
-        m_writeFailed = true;
+        ALCO_FAIL();
         return;
       }
       if (e->sourceHandle() == 0 &&
@@ -31219,7 +31336,7 @@ void RS_FilterDXFRW::writeEntity(RS_Entity *e) {
         (void)m_dwgW->rollbackLastDwgObjectWrite(false);
         restoreDwgWriteIdentity(identityCheckpoint);
         rollbackDwgEntityWrite(e);
-        m_writeFailed = true;
+        ALCO_FAIL();
         return;
       }
     } else if (wroteEntity) {
@@ -31229,7 +31346,7 @@ void RS_FilterDXFRW::writeEntity(RS_Entity *e) {
       (void)m_dwgW->rollbackLastDwgObjectWrite(false);
       restoreDwgWriteIdentity(identityCheckpoint);
       rollbackDwgEntityWrite(e);
-      m_writeFailed = true;
+      ALCO_FAIL();
     } else {
       rollbackDwgEntityWrite(e);
     }
@@ -31254,17 +31371,17 @@ void RS_FilterDXFRW::reconstructUnderlays(RS_EntityContainer *container,
 
     DwgUnderlaySidecar sidecar;
     if (!parseDwgUnderlaySidecar(e, sidecar)) {
-      m_writeFailed = true;
+      ALCO_FAIL();
       continue;
     }
     DRW_Underlay u = std::move(sidecar.value);
     if (u.definitionHandle == 0) {
-      m_writeFailed = true;
+      ALCO_FAIL();
       continue;
     }
     if (m_dwgW != nullptr && m_dwgW->getVersion() <= DRW::AC1021 &&
         (!u.inverseClipBoundary.empty() || (u.flags & 0x10) != 0)) {
-      m_writeFailed = true;
+      ALCO_FAIL();
       continue;
     }
     getEntityAttributes(&u, e);
@@ -31275,7 +31392,7 @@ void RS_FilterDXFRW::reconstructUnderlays(RS_EntityContainer *container,
       // silently replacing a zero scale with one.
       if (std::abs(u.scale.x) <= RS_TOLERANCE ||
           std::abs(u.scale.y) <= RS_TOLERANCE) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       const auto *pl = static_cast<const RS_Polyline *>(e);
@@ -31284,7 +31401,7 @@ void RS_FilterDXFRW::reconstructUnderlays(RS_EntityContainer *container,
       u.clipBoundary.clear();
       for (RS_Entity *sub : *pl) {
         if (sub == nullptr || sub->rtti() != RS2::EntityLine) {
-          m_writeFailed = true;
+          ALCO_FAIL();
           u.clipBoundary.clear();
           break;
         }
@@ -31296,7 +31413,7 @@ void RS_FilterDXFRW::reconstructUnderlays(RS_EntityContainer *container,
         const double rx = (dx * cs + dy * sn) / u.scale.x;
         const double ry = (-dx * sn + dy * cs) / u.scale.y;
         if (!std::isfinite(rx) || !std::isfinite(ry)) {
-          m_writeFailed = true;
+          ALCO_FAIL();
           u.clipBoundary.clear();
           break;
         }
@@ -31310,9 +31427,12 @@ void RS_FilterDXFRW::reconstructUnderlays(RS_EntityContainer *container,
 
     if (m_dwgW) {
       if (e->sourceHandle() == 0) {
+        // ALCOCAD: nel salvataggio tollerante i sottofondi (underlay) si omettono.
+        if (m_alcoTolerantDwg)
+          continue;
         // A generated sidecar has no preallocated entity handle and therefore
         // cannot enter the class-501-style admission ledger yet.
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       std::uint32_t definitionOutputHandle = 0;
@@ -31324,7 +31444,7 @@ void RS_FilterDXFRW::reconstructUnderlays(RS_EntityContainer *container,
            definitionStatus != DwgWriteReferenceStatus::Selected &&
            definitionStatus != DwgWriteReferenceStatus::Committed) ||
           definitionOutputHandle == 0) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       const std::uint32_t definitionSourceHandle = u.definitionHandle;
@@ -31333,14 +31453,14 @@ void RS_FilterDXFRW::reconstructUnderlays(RS_EntityContainer *container,
       const std::uint64_t transaction =
           m_dwgW->beginDwgWriteTransaction(false, false, false);
       if (transaction == 0) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         continue;
       }
       const auto rollback = [&]() {
         (void)m_dwgW->rollbackDwgWriteTransaction(transaction);
         restoreDwgWriteIdentity(identityCheckpoint);
         rollbackDwgEntityWrite(e);
-        m_writeFailed = true;
+        ALCO_FAIL();
       };
       const bool failedBefore = m_writeFailed;
       const bool wrote = m_dwgW->writeUnderlay(&u);
@@ -31393,7 +31513,7 @@ void RS_FilterDXFRW::writePoint(const RS_Point *p) {
   point.basePoint.y = p->getStartpoint().y;
   if (m_dwgW) {
     if (!m_dwgW->writePoint(&point))
-      m_writeFailed = true;
+      ALCO_FAIL();
     return;
   }
   noteDxfWrite(m_dxfW->writePoint(&point));
@@ -31411,7 +31531,7 @@ void RS_FilterDXFRW::writeLine(const RS_Line *l) {
   line.secPoint.y = l->getEndpoint().y;
   if (m_dwgW) {
     if (!m_dwgW->writeLine(&line))
-      m_writeFailed = true;
+      ALCO_FAIL();
     return;
   }
   noteDxfWrite(m_dxfW->writeLine(&line));
@@ -31428,7 +31548,7 @@ void RS_FilterDXFRW::writeCircle(const RS_Circle *c) {
   circle.radious = c->getRadius();
   if (m_dwgW) {
     if (!m_dwgW->writeCircle(&circle))
-      m_writeFailed = true;
+      ALCO_FAIL();
     return;
   }
   noteDxfWrite(m_dxfW->writeCircle(&circle));
@@ -31478,7 +31598,7 @@ void RS_FilterDXFRW::writeArc(const RS_Arc *a) {
   }
   if (m_dwgW) {
     if (!m_dwgW->writeArc(&arc))
-      m_writeFailed = true;
+      ALCO_FAIL();
     return;
   }
   noteDxfWrite(m_dxfW->writeArc(&arc));
@@ -31565,7 +31685,7 @@ void RS_FilterDXFRW::writeLWPolyline(RS_Polyline *l) {
   }
   if (m_dwgW) {
     if (!m_dwgW->writeLWPolyline(&pol))
-      m_writeFailed = true;
+      ALCO_FAIL();
     return;
   }
   noteDxfWrite(m_dxfW->writeLWPolyline(&pol));
@@ -31658,7 +31778,7 @@ void RS_FilterDXFRW::writePolyline(const RS_Polyline *p) {
   }
   if (m_dwgW) {
     if (!m_dwgW->writePolyline(&pol))
-      m_writeFailed = true;
+      ALCO_FAIL();
     return;
   }
   noteDxfWrite(m_dxfW->writePolyline(&pol));
@@ -31756,7 +31876,7 @@ void RS_FilterDXFRW::writeSpline(RS_Spline *s) {
   getEntityAttributes(&sp, s);
   if (m_dwgW) {
     if (!m_dwgW->writeSpline(&sp))
-      m_writeFailed = true;
+      ALCO_FAIL();
     return;
   }
   noteDxfWrite(m_dxfW->writeSpline(&sp));
@@ -31779,7 +31899,7 @@ void RS_FilterDXFRW::writeSplinePoints(LC_SplinePoints *s) {
       getEntityAttributes(&line, s);
       if (m_dwgW) {
         if (!m_dwgW->writeLine(&line))
-          m_writeFailed = true;
+          ALCO_FAIL();
         return;
       }
       noteDxfWrite(m_dxfW->writeLine(&line));
@@ -31866,7 +31986,7 @@ void RS_FilterDXFRW::writeSplinePoints(LC_SplinePoints *s) {
       sp.nfit = 0;
     }
     if (!m_dwgW->writeSpline(&sp))
-      m_writeFailed = true;
+      ALCO_FAIL();
     return;
   }
   noteDxfWrite(m_dxfW->writeSpline(&sp));
@@ -31894,7 +32014,7 @@ void RS_FilterDXFRW::writeEllipse(const RS_Ellipse *s) {
   }
   if (m_dwgW) {
     if (!m_dwgW->writeEllipse(&el))
-      m_writeFailed = true;
+      ALCO_FAIL();
     return;
   }
   noteDxfWrite(m_dxfW->writeEllipse(&el));
@@ -31913,7 +32033,7 @@ void RS_FilterDXFRW::writeHyperbola(LC_Hyperbola *h) {
   if (LC_HyperbolaSpline::hyperbolaToSpline(h->getData(), spl)) {
     if (m_dwgW) {
       if (!m_dwgW->writeSpline(&spl))
-        m_writeFailed = true;
+        ALCO_FAIL();
       return;
     }
     if (m_dxfW)
@@ -31933,7 +32053,7 @@ void RS_FilterDXFRW::writeParabola(LC_Parabola *p) {
   if (LC_ParabolaSpline::parabolaToSpline(p->getData(), spl)) {
     if (m_dwgW) {
       if (!m_dwgW->writeSpline(&spl))
-        m_writeFailed = true;
+        ALCO_FAIL();
       return;
     }
     if (m_dxfW)
@@ -31973,7 +32093,7 @@ void RS_FilterDXFRW::writeInsert(const RS_Insert *i) {
   std::uint32_t blockSourceHandle = 0;
   if (m_dwgW != nullptr) {
     if (!isDwgInsertAdmitted(i)) {
-      m_writeFailed = true;
+      ALCO_FAIL();
       RS_DEBUG->print(RS_Debug::D_WARNING,
                       "RS_FilterDXFRW: DWG INSERT was not admitted by the "
                       "frozen block graph %s",
@@ -31986,7 +32106,7 @@ void RS_FilterDXFRW::writeInsert(const RS_Insert *i) {
         blockStatus != DwgWriteReferenceStatus::Resolved &&
         blockStatus != DwgWriteReferenceStatus::Selected &&
         blockStatus != DwgWriteReferenceStatus::Committed) {
-      m_writeFailed = true;
+      ALCO_FAIL();
       RS_DEBUG->print(RS_Debug::D_WARNING,
                       "RS_FilterDXFRW: rejecting DWG INSERT with unresolved "
                       "block name %s (status=%d)",
@@ -32040,7 +32160,7 @@ void RS_FilterDXFRW::writeInsert(const RS_Insert *i) {
         if (in.handle == 0 ||
             std::find(childHandles.cbegin(), childHandles.cend(), 0u) !=
                 childHandles.cend()) {
-          m_writeFailed = true;
+          ALCO_FAIL();
           return;
         }
         reserved = m_dwgWriteInsertChildHandlesByEntity
@@ -32359,7 +32479,7 @@ void RS_FilterDXFRW::writeInsert(const RS_Insert *i) {
     }
 #endif
     if (!m_dwgW->writeInsert(&in)) {
-      m_writeFailed = true;
+      ALCO_FAIL();
       return;
     }
 #ifdef DWGSUPPORT
@@ -32372,7 +32492,7 @@ void RS_FilterDXFRW::writeInsert(const RS_Insert *i) {
       if (selected != m_dwgWriteEntityHandleByEntity.end() &&
           !commitDwgWriteIdentity(DwgWriteSourceKind::Entity,
                                   selected->second)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
       }
     }
     const DwgWriteReferenceReceipt receipt{DwgWriteSourceKind::Entity,
@@ -32386,7 +32506,7 @@ void RS_FilterDXFRW::writeInsert(const RS_Insert *i) {
                                            true,
                                            2};
     if (!recordDwgWriteReferenceReceipt(receipt))
-      m_writeFailed = true;
+      ALCO_FAIL();
 #endif
     return;
   }
@@ -32509,7 +32629,7 @@ void RS_FilterDXFRW::writeMText(const RS_MText *t) {
       }
     }
     if (!std::isfinite(text->widthscale) || text->widthscale < 0.0) {
-      m_writeFailed = true;
+      ALCO_FAIL();
       LC_ERR << "Cannot export MTEXT with invalid output width";
       return;
     }
@@ -32518,7 +32638,7 @@ void RS_FilterDXFRW::writeMText(const RS_MText *t) {
       text->styleH.ref = dwgWriteHandleByName(m_dwgWriteTextStyleHandleByName,
                                               text->style);
       if (!m_dwgW->writeMText(static_cast<DRW_MText *>(text)))
-        m_writeFailed = true;
+        ALCO_FAIL();
       return;
     }
     noteDxfWrite(m_dxfW->writeMText(static_cast<DRW_MText *>(text)));
@@ -32586,7 +32706,7 @@ void RS_FilterDXFRW::writeText(RS_Text *t) {
       text.styleH.ref = dwgWriteHandleByName(m_dwgWriteTextStyleHandleByName,
                                              text.style);
       if (!m_dwgW->writeText(&text))
-        m_writeFailed = true;
+        ALCO_FAIL();
       return;
     }
     noteDxfWrite(m_dxfW->writeText(&text));
@@ -32790,7 +32910,7 @@ void RS_FilterDXFRW::writeDimension(RS_Dimension *d) {
                           !committed;
       if (hasPredictedClass &&
           !m_dwgW->setDwgObjectFrameProvenance(classNumber, 0, 0)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         delete dim;
         return;
       }
@@ -32798,7 +32918,7 @@ void RS_FilterDXFRW::writeDimension(RS_Dimension *d) {
     if (!m_dwgW->writeDimension(dim)) {
       if (hasPredictedClass)
         m_dwgW->clearDwgObjectFrameProvenance();
-      m_writeFailed = true;
+      ALCO_FAIL();
     }
     delete dim;
     return;
@@ -32832,7 +32952,7 @@ void RS_FilterDXFRW::writeTolerance(LC_Tolerance *t) {
 
   if (m_dwgW) {
     if (!m_dwgW->writeTolerance(&tol))
-      m_writeFailed = true;
+      ALCO_FAIL();
     return;
   }
   if (m_dxfW) {
@@ -32885,7 +33005,7 @@ void RS_FilterDXFRW::writeLeader(const RS_Leader *l) {
 
   if (m_dwgW) {
     if (!m_dwgW->writeLeader(&leader))
-      m_writeFailed = true;
+      ALCO_FAIL();
     return;
   }
   noteDxfWrite(m_dxfW->writeLeader(&leader));
@@ -33160,7 +33280,7 @@ void RS_FilterDXFRW::writeHatch(RS_Hatch *h) {
   ha.loopsnum = static_cast<int>(ha.looplist.size());
   if (m_dwgW) {
     if (!m_dwgW->writeHatch(&ha))
-      m_writeFailed = true;
+      ALCO_FAIL();
     return;
   }
   noteDxfWrite(m_dxfW->writeHatch(&ha));
@@ -33193,7 +33313,7 @@ void RS_FilterDXFRW::writeSolid(RS_Solid *s) {
   }
   if (m_dwgW) {
     if (!m_dwgW->writeSolid(&solid))
-      m_writeFailed = true;
+      ALCO_FAIL();
     return;
   }
   noteDxfWrite(m_dxfW->writeSolid(&solid));
@@ -33277,7 +33397,7 @@ void RS_FilterDXFRW::writeImage(const RS_Image *i) {
          hasDxfTableAppDataUnsupportedByDwg(definitionTemplate)) ||
         (reactorRecord != nullptr &&
          hasDxfTableAppDataUnsupportedByDwg(reactorTemplate))) {
-      m_writeFailed = true;
+      ALCO_FAIL();
       RS_DEBUG->print(RS_Debug::D_ERROR,
                       "RS_FilterDXFRW::writeImage: DWG cannot preserve IMAGE "
                       "custom application groups");
@@ -33287,7 +33407,7 @@ void RS_FilterDXFRW::writeImage(const RS_Image *i) {
             &image, &fileName,
             definitionRecord != nullptr ? &definitionTemplate : nullptr,
             reactorRecord != nullptr ? &reactorTemplate : nullptr)) {
-      m_writeFailed = true;
+      ALCO_FAIL();
       RS_DEBUG->print(RS_Debug::D_ERROR,
                       "RS_FilterDXFRW::writeImage: DWG writer rejected IMAGE");
     }
@@ -33304,7 +33424,7 @@ void RS_FilterDXFRW::writeImage(const RS_Image *i) {
     // IMAGE out at R12 and older (counted in leftOut()); only any other
     // nullptr is an actual write failure.
     if (m_dxfW->getVersion() > DRW::AC1009)
-      m_writeFailed = true;
+      ALCO_FAIL();
   }
   if (imgDef) {
     if (definitionRecord != nullptr) {
@@ -33332,7 +33452,7 @@ void RS_FilterDXFRW::writeWipeout(LC_Wipeout *w) {
   }
 #ifdef DWGSUPPORT
   if (m_dwgW != nullptr && !isDwgWipeoutAdmitted(w)) {
-    m_writeFailed = true;
+    ALCO_FAIL();
     RS_DEBUG->print(RS_Debug::D_ERROR, "RS_FilterDXFRW::writeWipeout: DWG "
                                        "cannot preserve external references");
     return;
@@ -33381,7 +33501,7 @@ void RS_FilterDXFRW::writeWipeout(LC_Wipeout *w) {
 
   constexpr std::size_t kMaxDwgWipeoutClipVertices = 100000u;
   if (img.clipPath.size() > kMaxDwgWipeoutClipVertices) {
-    m_writeFailed = true;
+    ALCO_FAIL();
     RS_DEBUG->print(
         RS_Debug::D_ERROR,
         "RS_FilterDXFRW::writeWipeout: clip path exceeds DWG limit");
@@ -33396,7 +33516,7 @@ void RS_FilterDXFRW::writeWipeout(LC_Wipeout *w) {
       if (m_dxfW != nullptr)
     written = m_dxfW->writeWipeout(&img);
   if (!written) {
-    m_writeFailed = true;
+    ALCO_FAIL();
     RS_DEBUG->print(RS_Debug::D_ERROR,
                     "RS_FilterDXFRW::writeWipeout: writer rejected entity");
   }
@@ -33502,7 +33622,7 @@ RS_FilterDXFRW::writeMLeader(LC_MLeader *m) {
     const DwgMLeaderWriteRoute route =
         selectDwgMLeaderWriteRoute(d, m_dwgW->getVersion());
     if (route == DwgMLeaderWriteRoute::Invalid) {
-      m_writeFailed = true;
+      ALCO_FAIL();
       return DwgEntityProductionResult::Failed;
     }
     // Generated entities do not yet have a pre-seal class-instance ordinal;
@@ -33617,7 +33737,7 @@ RS_FilterDXFRW::writeMLeader(LC_MLeader *m) {
               e.styleTextStyleHandle.ref) ||
           !resolveBlockReference(d.dwgBlockHandle, "MLEADER.BLOCK", 0,
                                  e.styleBlockHandle.ref)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
         return DwgEntityProductionResult::Failed;
       }
       if (e.context.hasTextContents) {
@@ -33626,13 +33746,13 @@ RS_FilterDXFRW::writeMLeader(LC_MLeader *m) {
                 metadata.textStyleNameForHandle(d.dwgTextStyleHandle),
                 m_dwgWriteTextStyleHandleByName, "MLEADER.CONTEXT.TEXT_STYLE",
                 0, e.context.textStyleHandle.ref)) {
-          m_writeFailed = true;
+          ALCO_FAIL();
           return DwgEntityProductionResult::Failed;
         }
       } else if (e.context.hasContentsBlock) {
         if (!resolveBlockReference(d.dwgBlockHandle, "MLEADER.CONTEXT.BLOCK", 0,
                                    e.context.blockTableRecordHandle.ref)) {
-          m_writeFailed = true;
+          ALCO_FAIL();
           return DwgEntityProductionResult::Failed;
         }
       }
@@ -33647,7 +33767,7 @@ RS_FilterDXFRW::writeMLeader(LC_MLeader *m) {
                   lineOrdinal, line.lineTypeHandle.ref) ||
               !resolveBlockReference(d.dwgArrowHeadHandle, "MLEADER.LINE.ARROW",
                                      lineOrdinal, line.arrowHandle.ref)) {
-            m_writeFailed = true;
+            ALCO_FAIL();
             return DwgEntityProductionResult::Failed;
           }
           ++lineOrdinal;
@@ -33661,7 +33781,7 @@ RS_FilterDXFRW::writeMLeader(LC_MLeader *m) {
         if (nativeTransaction != 0)
           (void)m_dwgW->rollbackDwgWriteTransaction(nativeTransaction);
         restoreDwgWriteIdentity(identityCheckpoint);
-        m_writeFailed = true;
+        ALCO_FAIL();
       };
       if (nativeTransaction == 0 || !m_dwgW->writeMLeader(&e)) {
         rollback();
@@ -33700,13 +33820,13 @@ RS_FilterDXFRW::writeMLeader(LC_MLeader *m) {
     const std::uint64_t transaction =
         m_dwgW->beginDwgWriteTransaction(false, false, false);
     if (transaction == 0) {
-      m_writeFailed = true;
+      ALCO_FAIL();
       return DwgEntityProductionResult::Failed;
     }
     const auto rollback = [&]() {
       (void)m_dwgW->rollbackDwgWriteTransaction(transaction);
       restoreDwgWriteIdentity(identityCheckpoint);
-      m_writeFailed = true;
+      ALCO_FAIL();
     };
 
     bool wroteGeometry = false;
@@ -34018,7 +34138,7 @@ void RS_FilterDXFRW::getEntityAttributes(DRW_Entity *ent,
       if (emittedHandle == 0 ||
           !selectDwgWriteIdentity(DwgWriteSourceKind::Entity, sourceHandle,
                                   emittedHandle)) {
-        m_writeFailed = true;
+        ALCO_FAIL();
       } else {
         entityIt =
             m_dwgWriteEntityHandleByEntity.emplace(entity, emittedHandle).first;
@@ -34073,7 +34193,7 @@ void RS_FilterDXFRW::getEntityAttributes(DRW_Entity *ent,
               referenceKind, referenceOrdinal, targetKind, source, status,
               m_dwgW->getVersion(), "DWG ENTITIES",
               "ambiguous common reference"))
-        m_writeFailed = true;
+        ALCO_FAIL();
       return std::uint32_t{0};
     }
     if (status == DwgWriteReferenceStatus::Missing ||
@@ -34086,7 +34206,7 @@ void RS_FilterDXFRW::getEntityAttributes(DRW_Entity *ent,
               referenceKind, referenceOrdinal, targetKind, source, status,
               m_dwgW->getVersion(), "DWG ENTITIES",
               "unresolved common reference"))
-        m_writeFailed = true;
+        ALCO_FAIL();
       return std::uint32_t{0};
     }
     return outputHandle;

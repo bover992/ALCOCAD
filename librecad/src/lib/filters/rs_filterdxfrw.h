@@ -2255,6 +2255,9 @@ public:
   // Export:
   bool fileExport(RS_Graphic &g, const QString &file,
                   RS2::FormatType type) override;
+  bool fileExportOnce(RS_Graphic &g, const QString &file,
+                  RS2::FormatType type);
+  bool m_alcoTolerantDwg = false;
 #ifdef DWGSUPPORT
   dwgRW::WriteSkipCounters lastDwgWriteSkipCounters() const {
     return m_lastDwgWriteSkipCounters;

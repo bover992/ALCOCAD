@@ -3429,6 +3429,41 @@ public:
     ReplayState replayState = ReplayState::ReplayAllowed;
   };
 
+  // ALCOCAD: per il salvataggio DWG tollerante tiene solo le tabelle "sicure"
+  // (stili di testo, tipi di linea, layer, stili di quota, layout, UCS, viste)
+  // e scarta gli oggetti AutoCAD che il writer non sa ricostruire.
+  void keepOnlyPortableTables() {
+    auto textStyleNames = std::move(m_textStyleNames);
+    auto textStyleTableEntries = std::move(m_textStyleTableEntries);
+    auto textStyles = std::move(m_textStyles);
+    auto lineTypeNames = std::move(m_lineTypeNames);
+    auto lineTypeTableEntries = std::move(m_lineTypeTableEntries);
+    auto lineTypes = std::move(m_lineTypes);
+    auto layerTableEntries = std::move(m_layerTableEntries);
+    auto dimStyleTableEntries = std::move(m_dimStyleTableEntries);
+    auto appIdTableEntries = std::move(m_appIdTableEntries);
+    auto layouts = std::move(m_layouts);
+    auto ucsRecords = std::move(m_ucsRecords);
+    auto views = std::move(m_views);
+    auto headerFlags = m_headerFlags;
+    clear();
+    m_textStyleNames = std::move(textStyleNames);
+    m_textStyleTableEntries = std::move(textStyleTableEntries);
+    m_textStyles = std::move(textStyles);
+    m_lineTypeNames = std::move(lineTypeNames);
+    m_lineTypeTableEntries = std::move(lineTypeTableEntries);
+    m_lineTypes = std::move(lineTypes);
+    m_layerTableEntries = std::move(layerTableEntries);
+    m_dimStyleTableEntries = std::move(dimStyleTableEntries);
+    m_appIdTableEntries = std::move(appIdTableEntries);
+    m_layouts = std::move(layouts);
+    for (auto &layout : m_layouts)
+      layout.hasDsData = false;
+    m_ucsRecords = std::move(ucsRecords);
+    m_views = std::move(views);
+    m_headerFlags = headerFlags;
+  }
+
   void clear() {
     m_sourceDwgVersion = DRW::UNKNOWNV;
     m_headerFlags = DRW_Header::ExtendedNames;
