@@ -11860,18 +11860,10 @@ bool RS_FilterDXFRW::fileExport(RS_Graphic &g, const QString &file,
     RS_DEBUG->print(RS_Debug::D_WARNING,
                     "ALCOCAD: DWG saved in tolerant mode (%d orphan inserts)",
                     static_cast<int>(hidden.size()));
-    bool hasLayouts = false;
-    for (const auto &paper : g.paperSpaces())
-      if (paper && paper->entities() != nullptr && paper->entities()->count() > 0)
-        hasLayouts = true;
     if (RS_DIALOGFACTORY != nullptr)
       RS_DIALOGFACTORY->commandMessage(
-          hasLayouts
-              ? QObject::tr("DWG salvato senza alcuni oggetti speciali di AutoCAD. "
-                            "Attenzione: i layout non sono ancora salvati nel DWG; "
-                            "per conservarli salva anche una copia in DXF.")
-              : QObject::tr("DWG salvato senza alcuni oggetti speciali di AutoCAD "
-                            "(stili tabella, oggetti di AutoCAD Architecture)."));
+          QObject::tr("DWG salvato senza alcuni oggetti speciali di AutoCAD "
+                      "(stili tabella, oggetti di AutoCAD Architecture)."));
   }
   return ok;
 #else
@@ -18779,6 +18771,13 @@ void RS_FilterDXFRW::writeDwgClasses() {
       return;
     }
   }
+  m_alcoLayoutDictHandle = 0;
+  if (m_alcoTolerantDwg && !m_graphic->dwgAdvancedMetadata().layouts().empty()) {
+    // ALCOCAD: nel DWG tollerante il dizionario ACAD_LAYOUT viene ricreato.
+    constexpr std::uint32_t kLayoutDict = 0x00F00001;
+    if (m_dwgW->registerDwgNamedObjectDictionaryEntry("ACAD_LAYOUT", kLayoutDict))
+      m_alcoLayoutDictHandle = kLayoutDict;
+  }
   const auto &metadata = m_graphic->dwgAdvancedMetadata();
   const bool canWriteModernObjects = m_dwgW->getVersion() >= DRW::AC1021;
   const bool canWriteAssociativeObjects = canWriteModernObjects;
@@ -25013,6 +25012,7 @@ void RS_FilterDXFRW::writeObjects() {
           ++blockedWriterRejected;
         }
       }
+      std::vector<DRW_Dictionary::Entry> alcoLayoutEntries;
       for (const auto &record : metadata.layouts()) {
         if (nativeLayoutHandles.count(record.handle) == 0)
           continue;
@@ -25058,15 +25058,38 @@ void RS_FilterDXFRW::writeObjects() {
         }
         layout.viewportCount =
             static_cast<std::int32_t>(layout.viewportHandles.size());
+        if (m_alcoLayoutDictHandle != 0)
+          layout.parentHandle = m_alcoLayoutDictHandle;
         if (writeDwgObject(RS_FilterDXFRW_DwgWriteIdentityRegistry::
                                DwgWriteSourceKind::Object,
                            record.handle, [&layout, this] {
                              return m_dwgW->writeLayout(&layout);
                            })) {
           ++nativeLayoutObjects;
+          if (m_alcoLayoutDictHandle != 0) {
+            std::uint32_t out = 0;
+            if (lookupDwgWriteIdentity(RS_FilterDXFRW_DwgWriteIdentityRegistry::
+                                           DwgWriteSourceKind::Object,
+                                       record.handle, &out) ==
+                    DwgWriteIdentityLookup::Committed &&
+                out != 0)
+              alcoLayoutEntries.push_back({layout.name, out});
+          }
         } else {
           hasBlockedReplay = true;
           ++blockedWriterRejected;
+        }
+      }
+      if (m_alcoLayoutDictHandle != 0) {
+        DRW_Dictionary dict;
+        dict.handle = m_alcoLayoutDictHandle;
+        dict.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
+        dict.cloning = 1;
+        dict.m_entries = alcoLayoutEntries;
+        if (!m_dwgW->writeDictionary(&dict)) {
+          RS_DEBUG->print(RS_Debug::D_WARNING,
+                          "ALCOCAD: cannot write ACAD_LAYOUT dictionary");
+          ALCO_FAIL();
         }
       }
     }

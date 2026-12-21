@@ -2258,6 +2258,7 @@ public:
   bool fileExportOnce(RS_Graphic &g, const QString &file,
                   RS2::FormatType type);
   bool m_alcoTolerantDwg = false;
+  std::uint32_t m_alcoLayoutDictHandle = 0;
 #ifdef DWGSUPPORT
   dwgRW::WriteSkipCounters lastDwgWriteSkipCounters() const {
     return m_lastDwgWriteSkipCounters;
