@@ -1128,6 +1128,15 @@ bool QC_ApplicationWindow::doSave(QC_MDIWindow* w, const bool forceSaveAs) {
         else {
             msg = tr("Cannot save the file ") + w->getFileName() + tr(" , please check the filename and permissions.");
             showStatusMessage(msg, 2000);
+            // ALCOCAD: i DWG che contengono oggetti di AutoCAD non ancora supportati
+            // in scrittura si salvano in DXF, che conserva anche i layout.
+            if (w->getFileName().endsWith(QStringLiteral(".dwg"), Qt::CaseInsensitive)) {
+                QMessageBox::information(this, tr("Salvataggio DWG"),
+                    tr("Questo disegno contiene oggetti di AutoCAD che ALCOCAD non sa ancora "
+                       "riscrivere in formato DWG, quindi il DWG non è stato salvato e il file "
+                       "originale è intatto.\n\nSalvalo in formato DXF: conserva modello e layout "
+                       "e si apre in AutoCAD."));
+            }
             return doSave(w, true);
         }
     }

@@ -13511,12 +13511,57 @@ void RS_FilterDXFRW::writeBlocks() {
       blockHandles.emplace_back(blk, handle);
     }
 
+    // ALCOCAD: spazi carta dei layout oltre al primo (*Paper_Space0, ...):
+    // diventano blocchi del disegno a cui puntano i rispettivi LAYOUT.
+    std::vector<std::pair<LC_PaperSpace *, std::uint32_t>> paperHandles;
+    for (const auto &paperPtr : m_graphic->paperSpaces()) {
+      LC_PaperSpace *paper = paperPtr.get();
+      if (paper->blockName().compare(QStringLiteral("*Paper_Space"),
+                                     Qt::CaseInsensitive) == 0 ||
+          paper->blockRecordHandle() == 0 ||
+          paper->blockRecordHandle() == DRW::DwgPaperSpaceBlockRecordHandle ||
+          paper->blockRecordHandle() == DRW::DxfPaperSpaceBlockRecordHandle)
+        continue;
+      const std::uint32_t handle = m_dwgW->defineBlock(
+          paper->blockName().toUtf8().constData(), DRW_Coord{0.0, 0.0, 0.0}, 0);
+      if (handle == 0) {
+        RS_DEBUG->print(RS_Debug::D_WARNING,
+                        "ALCOCAD: paper space %s not written",
+                        qPrintable(paper->blockName()));
+        continue;
+      }
+      const std::uint32_t sourceHandle = paper->blockRecordHandle();
+      noteDwgWriteSourceKind(
+          sourceHandle,
+          RS_FilterDXFRW_DwgWriteIdentityRegistry::DwgWriteSourceKind::Block);
+      if (!selectDwgWriteIdentity(
+              RS_FilterDXFRW_DwgWriteIdentityRegistry::DwgWriteSourceKind::Block,
+              sourceHandle, handle)) {
+        m_writeFailed = true;
+        continue;
+      }
+      m_dwgWriteBlockHandleRemap.emplace(sourceHandle, handle);
+      paperHandles.emplace_back(paper, handle);
+    }
+
     if (m_writeFailed) {
       rollbackBlockPhase();
       return;
     }
 
     prepareDwgEntityHandleMap();
+
+    for (const auto &paperHandle : paperHandles) {
+      if (!m_dwgW->beginBlockContent(paperHandle.second)) {
+        rollbackBlockPhase();
+        return;
+      }
+      writeDxfPaperSpaceContent(paperHandle.first);
+      if (m_writeFailed || !m_dwgW->endBlockContent()) {
+        rollbackBlockPhase();
+        return;
+      }
+    }
 
     for (const auto &blockHandle : blockHandles) {
       RS_Block *blk = blockHandle.first;
@@ -13619,9 +13664,11 @@ void RS_FilterDXFRW::writeBlocks() {
 }
 
 void RS_FilterDXFRW::writeDxfPaperSpaceContent(LC_PaperSpace *paper) {
-  if (paper == nullptr || m_dxfW == nullptr || m_version <= 1009)
+  if (paper == nullptr || (m_dxfW == nullptr && m_dwgW == nullptr) ||
+      (m_dxfW != nullptr && m_version <= 1009))
     return;
   m_writingPaperSpace = true;
+  int nextViewportId = 2;
   for (const LC_PaperViewport &vp : paper->viewports()) {
     DRW_Viewport viewport = vp.source ? *vp.source : DRW_Viewport();
     viewport.handle = DRW::NoHandle;
@@ -13636,6 +13683,19 @@ void RS_FilterDXFRW::writeDxfPaperSpaceContent(LC_PaperSpace *paper) {
     viewport.centerPY = vp.viewCenter.y;
     viewport.viewHeight = vp.viewHeight;
     viewport.layer = vp.layer.isEmpty() ? std::string("0") : vp.layer.toUtf8().toStdString();
+    // ID 1 è la finestra del foglio; le altre hanno numeri da 2 in su.
+    if (viewport.vpID <= 0)
+      viewport.vpID = nextViewportId;
+    nextViewportId = std::max(nextViewportId, viewport.vpID) + 1;
+    if (viewport.vpstatus == 0 && viewport.vpID != 1)
+      viewport.vpstatus = 1;
+#ifdef DWGSUPPORT
+    if (m_dwgW != nullptr) {
+      if (!m_dwgW->writeViewport(&viewport))
+        m_writeFailed = true;
+      continue;
+    }
+#endif
     noteDxfWrite(m_dxfW->writeViewport(&viewport));
   }
   for (RS_Entity *e :
@@ -28869,8 +28929,9 @@ void RS_FilterDXFRW::writeEntities() {
       continue;
     writeEntity(e);
   }
-  // ALCOCAD: DXF - il primo layout (*Paper_Space) sta in ENTITIES con codice 67=1.
-  if (m_dwgW == nullptr && m_dxfW != nullptr && m_graphic != nullptr) {
+  // ALCOCAD: il primo layout (*Paper_Space) va con le entità, nello spazio carta
+  // (DXF: codice 67=1; DWG: blocco *Paper_Space).
+  if (m_graphic != nullptr && !m_writeFailed) {
     if (LC_PaperSpace *paper =
             m_graphic->findPaperSpaceByName(QStringLiteral("*Paper_Space")))
       writeDxfPaperSpaceContent(paper);

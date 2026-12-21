@@ -212,6 +212,21 @@ bool QG_ActionHandler::command(const QString& cmd) const {
 
     // fixme - visual snap - command to clean/remove last?
 
+    // ALCOCAD: opzioni di ZOOM come in AutoCAD (Z, poi E = estensioni, P = precedente, T = tutto).
+    if (const RS_ActionInterface* current = getCurrentAction();
+        current != nullptr && current->rtti() == RS2::ActionZoomWindow) {
+        if (c == "e" || c == "_e" || c == "estensioni" || c == "t" || c == "tutto" || c == "_a") {
+            m_view->killAllActions();
+            setCurrentAction(RS2::ActionZoomAuto);
+            return true;
+        }
+        if (c == "p" || c == "_p" || c == "precedente") {
+            m_view->killAllActions();
+            setCurrentAction(RS2::ActionZoomPrevious);
+            return true;
+        }
+    }
+
     // pass command on to running action:
     RS_CommandEvent commandEvent(cmd);
 

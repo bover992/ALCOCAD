@@ -60,6 +60,8 @@ RS2::FormatType parseDxfVersion(const QString& ver) {
 
 bool convertFile(const QString& inputFile, const QString& outputFile, RS2::FormatType outFmt) {
     RS_Graphic graphic;
+    if (qEnvironmentVariableIsSet("ALCOCAD_DEBUG"))
+        RS_DEBUG->setLevel(RS_Debug::D_WARNING);
     if (!LC_Console::importGraphic(graphic, inputFile))
         return false;
 
@@ -363,6 +365,18 @@ int consoleDwg2dxf(int argc, char** argv) {
                          "dwg2dxf", "dwg", "dxf",
                          RS2::FormatDXFRW,
                          true);
+#endif
+}
+
+int consoleDwg2dwg(int argc, char** argv) {
+#ifdef DWGSUPPORT
+    return runConversion(argc, argv,
+                         "dwg2dwg", "dwg", "dwg",
+                         RS2::FormatDWG,
+                         false);
+#else
+    (void)argc; (void)argv;
+    return EXIT_FAILURE;
 #endif
 }
 

@@ -359,6 +359,7 @@ int main(int argc, char** argv) {
     //
     QStringList consoleCommands = LC_Console::converterCommandNames();
     consoleCommands.append(QStringLiteral("dwg-admission-report"));
+    consoleCommands.append(QStringLiteral("dwg2dwg"));
     const LC_Console::CommandContext consoleCommand =
         LC_Console::detectCommand(argc, argv, consoleCommands);
     if (!consoleCommand.commandName.isEmpty()) {
@@ -382,6 +383,8 @@ int main(int argc, char** argv) {
             return consoleDxf2dwg(argc, argv);
         if (command == "dwg2dxf")
             return consoleDwg2dxf(argc, argv);
+        if (command == "dwg2dwg")
+            return consoleDwg2dwg(argc, argv);
         if (command == "dwg-admission-report")
             return consoleDwgAdmissionReport(argc, argv);
     }
