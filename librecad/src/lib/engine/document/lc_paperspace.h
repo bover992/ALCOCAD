@@ -16,6 +16,7 @@
 
 #include <QString>
 
+#include "drw_entities.h"
 #include "rs_entitycontainer.h"
 #include "rs_vector.h"
 
@@ -32,6 +33,8 @@ struct LC_PaperViewport {
     double twistAngle = 0.0;    // rotazione della vista (radianti)
     QString layer;              // layer del contorno della finestra
     std::vector<std::uint32_t> frozenLayerHandles;
+    /** Dati originali letti dal file, riscritti invariati al salvataggio. */
+    std::shared_ptr<DRW_Viewport> source;
 
     bool isPaperSheet() const { return id == 1; }
     bool isOn() const { return status != 0 || id == 0; }

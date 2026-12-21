@@ -3361,6 +3361,8 @@ private:
   RS_EntityContainer *m_defaultPaperContainer = nullptr;
   QHash<RS_EntityContainer *, LC_PaperSpace *> m_paperSpaceByContainer;
   void addToTargetContainer(RS_Entity *entity);
+  bool m_writingPaperSpace = false;
+  void writeDxfPaperSpaceContent(LC_PaperSpace *paper);
   void applyParsedDimStyleExtData(const LC_DimStyle *dimStyle,
                                   const QString &appName,
                                   const std::vector<DRW_Variant> &vector);

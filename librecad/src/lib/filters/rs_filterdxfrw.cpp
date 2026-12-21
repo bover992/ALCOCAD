@@ -5318,6 +5318,7 @@ void RS_FilterDXFRW::addViewport(const DRW_Viewport &data) {
   vp.viewHeight = data.viewHeight;
   vp.twistAngle = data.twistAngle;
   vp.layer = QString::fromUtf8(data.layer.c_str());
+  vp.source = std::make_shared<DRW_Viewport>(data);
   paper->viewports().push_back(vp);
 }
 
@@ -13610,7 +13611,39 @@ void RS_FilterDXFRW::writeBlocks() {
     DRW_Block block;
     block.name = name;
     noteDxfWrite(m_dxfW->writeBlock(&block));
+    // ALCOCAD: contenuto del layout (spazio carta e finestre).
+    if (LC_PaperSpace *paper =
+            m_graphic->findPaperSpaceByName(QString::fromUtf8(name.c_str())))
+      writeDxfPaperSpaceContent(paper);
   }
+}
+
+void RS_FilterDXFRW::writeDxfPaperSpaceContent(LC_PaperSpace *paper) {
+  if (paper == nullptr || m_dxfW == nullptr || m_version <= 1009)
+    return;
+  m_writingPaperSpace = true;
+  for (const LC_PaperViewport &vp : paper->viewports()) {
+    DRW_Viewport viewport = vp.source ? *vp.source : DRW_Viewport();
+    viewport.handle = DRW::NoHandle;
+    viewport.parentHandle = DRW::NoHandle;
+    viewport.space = DRW::PaperSpace;
+    viewport.basePoint = DRW_Coord(vp.center.x, vp.center.y, 0.0);
+    viewport.pswidth = vp.width;
+    viewport.psheight = vp.height;
+    viewport.vpstatus = vp.status;
+    viewport.vpID = vp.id;
+    viewport.centerPX = vp.viewCenter.x;
+    viewport.centerPY = vp.viewCenter.y;
+    viewport.viewHeight = vp.viewHeight;
+    viewport.layer = vp.layer.isEmpty() ? std::string("0") : vp.layer.toUtf8().toStdString();
+    noteDxfWrite(m_dxfW->writeViewport(&viewport));
+  }
+  for (RS_Entity *e :
+       lc::LC_ContainerTraverser{*paper->entities(), RS2::ResolveNone}.entities()) {
+    if (!e->getFlag(RS2::FlagDeleted))
+      writeEntity(e);
+  }
+  m_writingPaperSpace = false;
 }
 
 #ifdef DWGSUPPORT
@@ -28836,6 +28869,12 @@ void RS_FilterDXFRW::writeEntities() {
       continue;
     writeEntity(e);
   }
+  // ALCOCAD: DXF - il primo layout (*Paper_Space) sta in ENTITIES con codice 67=1.
+  if (m_dwgW == nullptr && m_dxfW != nullptr && m_graphic != nullptr) {
+    if (LC_PaperSpace *paper =
+            m_graphic->findPaperSpaceByName(QStringLiteral("*Paper_Space")))
+      writeDxfPaperSpaceContent(paper);
+  }
 
   // LIGHT entities have no RS_Entity representation. Re-emit their typed
   // metadata before LIGHTLIST OBJECTS so imported list references remain
@@ -33883,6 +33922,8 @@ void RS_FilterDXFRW::setEntityAttributes(RS_Entity *entity,
  */
 void RS_FilterDXFRW::getEntityAttributes(DRW_Entity *ent,
                                          const RS_Entity *entity) {
+  if (m_writingPaperSpace && ent != nullptr)
+    ent->space = DRW::PaperSpace;
   // DRW_Entity RS_FilterDXFRW::getEntityAttributes(RS_Entity* /*entity*/) {
 
   // F3: DXF export seeds ent->handle with the entity's SOURCE handle as a
