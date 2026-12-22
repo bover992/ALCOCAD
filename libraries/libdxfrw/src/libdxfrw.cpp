@@ -3996,9 +3996,49 @@ bool dxfRW::writeHatch(DRW_Hatch *ent){
                 }
             } else {
                 //boundary path
+                // ALCOCAD: una spline di contorno con soli punti di passaggio
+                // (senza nodi e punti di controllo) manda in crash AutoCAD:
+                // si scrive come spezzata di segmenti. I tipi di bordo non
+                // gestiti non vengono contati.
+                const auto alcoFitOnly = [](const DRW_Spline* sp) {
+                    return sp->controllist.empty() || sp->knotslist.empty();
+                };
+                int edgeCountOut = 0;
+                for (const auto& edge : loop->objlist) {
+                    switch (edge->eType) {
+                    case DRW::LINE: case DRW::ARC: case DRW::ELLIPSE:
+                        ++edgeCountOut; break;
+                    case DRW::SPLINE: {
+                        const auto* sp = static_cast<const DRW_Spline*>(edge.get());
+                        if (!alcoFitOnly(sp)) { ++edgeCountOut; break; }
+                        int pts = 0;
+                        for (const auto& fp : sp->fitlist) if (fp) ++pts;
+                        if (pts >= 2) edgeCountOut += pts - 1;
+                        break;
+                    }
+                    default: break;
+                    }
+                }
                 const int edgeCount = static_cast<int>(loop->objlist.size());
-                writer->writeInt32(93, edgeCount);
+                writer->writeInt32(93, edgeCountOut);
                 for (int j = 0; j < edgeCount; ++j) {
+                    if (loop->objlist.at(j)->eType == DRW::SPLINE
+                        && alcoFitOnly(static_cast<const DRW_Spline*>(loop->objlist.at(j).get()))) {
+                        const auto* sp = static_cast<const DRW_Spline*>(loop->objlist.at(j).get());
+                        const DRW_Coord* prev = nullptr;
+                        for (const auto& fp : sp->fitlist) {
+                            if (!fp) continue;
+                            if (prev != nullptr) {
+                                writer->writeInt16(72, 1);
+                                writer->writeDouble(10, prev->x);
+                                writer->writeDouble(20, prev->y);
+                                writer->writeDouble(11, fp->x);
+                                writer->writeDouble(21, fp->y);
+                            }
+                            prev = fp.get();
+                        }
+                        continue;
+                    }
                     switch ((loop->objlist.at(j))->eType) {
                         case DRW::LINE: {
                         writer->writeInt16(72, 1);
