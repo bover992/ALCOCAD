@@ -15549,8 +15549,19 @@ bool dxfRW::writeMLeaderStyle(DRW_MLeaderStyle *ent) {
     writer->writeString(5, toHexStr(ent->handle));
     writeObjectOwner(static_cast<std::uint32_t>(ent->parentHandle));
     writer->writeString(100, "AcDbMLeaderStyle");
-    writer->writeUtf8String(2, ent->name);
-    writer->writeInt16(70, ent->flags);
+    // ALCOCAD: AutoCAD non accetta nome (2) e flag (70) in MLEADERSTYLE: il
+    // nome sta nel dizionario ACAD_MLEADERSTYLE ("fine prematura
+    // dell'oggetto"). I colori vanno come valore AcCmColor completo.
+    const auto acadColor = [](int c) -> int {
+        const std::uint32_t v = static_cast<std::uint32_t>(c);
+        if (v > 257u)
+            return c; // gia' AcCmColor
+        if (v == 256u || v == 257u)
+            return static_cast<int>(0xC0000000u);
+        if (v == 0u)
+            return static_cast<int>(0xC1000000u);
+        return static_cast<int>(0xC3000000u | v);
+    };
     writer->writeInt32(179, ent->styleVersion);
     writer->writeInt32(170, ent->contentType);
     writer->writeInt32(171, ent->drawMLeaderOrder);
@@ -15559,7 +15570,7 @@ bool dxfRW::writeMLeaderStyle(DRW_MLeaderStyle *ent) {
     writer->writeDouble(40, ent->firstSegmentAngle);
     writer->writeDouble(41, ent->secondSegmentAngle);
     writer->writeInt32(173, ent->leaderType);
-    writer->writeInt32(91, ent->leaderColor);
+    writer->writeInt32(91, acadColor(ent->leaderColor));
     const std::uint32_t leaderLineType =
         resolveReference(ent->leaderLineTypeHandle.ref);
     if (leaderLineType != 0)
@@ -15584,7 +15595,7 @@ bool dxfRW::writeMLeaderStyle(DRW_MLeaderStyle *ent) {
     writer->writeInt32(178, ent->rightAttachment);
     writer->writeInt32(175, ent->textAngleType);
     writer->writeInt32(176, ent->textAlignmentType);
-    writer->writeInt32(93, ent->textColor);
+    writer->writeInt32(93, acadColor(ent->textColor));
     writer->writeDouble(45, ent->textHeight);
     writer->writeBool(292, ent->textFrameEnabled);
     writer->writeBool(297, ent->alwaysAlignTextLeft);
@@ -15592,7 +15603,7 @@ bool dxfRW::writeMLeaderStyle(DRW_MLeaderStyle *ent) {
     const std::uint32_t block = resolveReference(ent->blockHandle.ref);
     if (block != 0)
         writer->writeString(343, toHexStr(block));
-    writer->writeInt32(94, ent->blockColor);
+    writer->writeInt32(94, acadColor(ent->blockColor));
     writer->writeDouble(47, ent->blockScale.x);
     writer->writeDouble(49, ent->blockScale.y);
     writer->writeDouble(140, ent->blockScale.z);
@@ -15607,7 +15618,6 @@ bool dxfRW::writeMLeaderStyle(DRW_MLeaderStyle *ent) {
     writer->writeInt32(271, ent->attachmentDirection);
     writer->writeInt32(273, ent->topAttachment);
     writer->writeInt32(272, ent->bottomAttachment);
-    writer->writeBool(298, ent->textExtended);
     if (!ent->extData.empty() && !writeExtData(ent->extData))
         return false;
     return !writer->hasWriteError();

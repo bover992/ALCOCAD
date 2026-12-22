@@ -188,7 +188,21 @@ int sanitizeForAutoCAD(const QString& path) {
             live.insert(recs[static_cast<size_t>(i)].handle);
         }
     }
+    // Proprietario delle entita' dentro ciascun BLOCK (il suo BLOCK_RECORD) e
+    // dello spazio modello, per riparare i 330 che puntano a handle inesistenti.
+    QByteArray modelRecord;
+    for (const Rec& r : recs) {
+        if (r.type == "BLOCK_RECORD") {
+            for (int k = r.begin; k < r.end; ++k) {
+                if (tags[k].c == 2) {
+                    if (upperTrim(tags[k].value) == "*MODEL_SPACE") modelRecord = r.handle;
+                    break;
+                }
+            }
+        }
+    }
     int removedCount = 0;
+    QByteArray currentBlockOwner;
     QByteArray out;
     out.reserve(data.size());
     const auto put = [&out](const Tag& t) {
@@ -203,18 +217,45 @@ int sanitizeForAutoCAD(const QString& path) {
             ++removedCount;
             continue;
         }
+        if (r.type == "BLOCK") {
+            currentBlockOwner = r.owner;
+        } else if (r.type == "ENDBLK") {
+            currentBlockOwner.clear();
+        }
+        const bool isEntitySection = r.section == "ENTITIES" || r.section == "BLOCKS";
+        const QByteArray fallbackOwner = r.section == "BLOCKS" ? currentBlockOwner : modelRecord;
         const bool isDict = r.type.startsWith("DICTIONARY") || r.type == "ACDBDICTIONARYWDFLT";
         std::vector<Tag> rec(tags.begin() + r.begin, tags.begin() + r.end);
         std::vector<Tag> kept;
         kept.reserve(rec.size());
+        bool inGroup102 = false;
         for (size_t k = 0; k < rec.size(); ++k) {
             const Tag& t = rec[k];
+            if (t.c == 102) {
+                inGroup102 = t.value.trimmed().startsWith('{');
+            }
+            if (inGroup102 && t.c == 330 && !live.contains(upperTrim(t.value))) {
+                continue; // reattore che non esiste piu'
+            }
             if (isDict && t.c == 3 && k + 1 < rec.size() && (rec[k + 1].c == 350 || rec[k + 1].c == 360) &&
                 !live.contains(upperTrim(rec[k + 1].value))) {
                 ++k;
                 continue;
             }
             if (t.c == 360 && !live.contains(upperTrim(t.value))) {
+                continue;
+            }
+            // Riferimenti deboli a oggetti che non esistono (viewport attivo di
+            // un layout, stile di visualizzazione...): AutoCAD non li tollera.
+            if (r.section != "HEADER" && t.c >= 331 && t.c <= 349 && t.c != 340 &&
+                !live.contains(upperTrim(t.value)) && upperTrim(t.value) != "0") {
+                continue;
+            }
+            if (t.c == 330 && isEntitySection && r.type != "BLOCK" && r.type != "ENDBLK" &&
+                !fallbackOwner.isEmpty() && !live.contains(upperTrim(t.value))) {
+                Tag fixed = t;
+                fixed.value = fallbackOwner;
+                kept.push_back(fixed);
                 continue;
             }
             kept.push_back(t);
