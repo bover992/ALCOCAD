@@ -29,7 +29,7 @@ inline const AliasGroup g_acadAliases[] = {
     // Disegno
     {RS2::ActionDrawLine,               {"linea", "l", "_line", "line"}},
     {RS2::ActionDrawPolyline,           {"plinea", "pl", "_pline", "pline"}},
-    {RS2::ActionDrawCircleCenterRadius, {"cerchio", "c", "_circle", "circle"}},
+    {RS2::ActionDrawCircleCenterPoint, {"cerchio", "c", "_circle", "circle"}},
     {RS2::ActionDrawArc3P,              {"arco", "ar", "_arc", "arc"}},
     {RS2::ActionDrawRectangle2Points,   {"rettangolo", "rettang", "rt", "_rectang", "rectang", "rec"}},
     {RS2::ActionDrawLinePolygonCenCor,  {"poligono", "pol", "_polygon", "polygon"}},

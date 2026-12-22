@@ -36,6 +36,7 @@
 #include <vector>
 
 #include "lc_acadaliases.h"
+#include <QSet>
 #include "lc_commandItems.h"
 #include "rs_debug.h"
 #include "rs_dialogfactory.h"
@@ -399,7 +400,19 @@ void RS_Commands::updateAlias(){
         writeAliasFile(aliasName, m_shortCommands, m_mainCommands);
     }
 
+    // ALCOCAD: il file alias viene generato in automatico al primo avvio e
+    // congelerebbe gli alias di una versione precedente: gli alias AutoCAD
+    // di ALCOCAD (e quelli del file .pgp) non vengono sovrascritti da lui.
+    QSet<QString> acadNames;
+    for (const auto& group : lc_acad::g_acadAliases) {
+        for (const char* name : group.names) {
+            acadNames.insert(QString::fromUtf8(name));
+        }
+    }
     for(const auto& [alias, cmd]: aliasList){
+        if (acadNames.contains(alias.toLower())) {
+            continue;
+        }
         // Do not override commands, but reusing aliases is allowed
         if(m_mainCommands.count(alias) == 1) {
             LC_ERR<<__func__<<"(): "<<QObject::tr("cannot change meaning of commands. Refused to reuse command %1 to mean %2").arg(alias, cmd);

@@ -229,7 +229,7 @@ void LC_AcadRibbon::build() {
                                                 "DrawLineParallel", "DrawLineBisector", "DrawLineTangent1",
                                                 "DrawLineTangent2"});
         bigButton(p, "DrawPolyline", tr("Polilinea"));
-        bigButton(p, "DrawCircleCR", tr("Cerchio"), {"DrawCircleCR", "DrawCircle2PR", "DrawCircle2P", "DrawCircle3P",
+        bigButton(p, "DrawCircle", tr("Cerchio"), {"DrawCircle", "DrawCircleCR", "DrawCircle2PR", "DrawCircle2P", "DrawCircle3P",
                                                      "DrawCircleTan2", "DrawCircleTan3"});
         bigButton(p, "DrawArc3P", tr("Arco"), {"DrawArc3P", "DrawArc", "DrawArcTangential", "DrawArc2PRadius",
                                                "DrawArc2PAngle", "DrawArc2PHeight", "DrawArc2PLength"});
