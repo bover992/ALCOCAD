@@ -160,6 +160,17 @@ bool LC_DocumentsStorage::saveDocument(RS_Document* document, RS_GraphicView * g
                                      recoveryCopyName(fileName), graphic->getFormatType());
         } else if (fileName.isEmpty()) {
             result = doSaveGraphicAs(graphic, graphicView, cancelled);
+        } else if (fileName.endsWith(QStringLiteral(".dwg"), Qt::CaseInsensitive)
+                   && !qEnvironmentVariableIsSet("ALCOCAD_SAVE_DWG")) {
+            // ALCOCAD: il DWG scritto da ALCOCAD non e' ancora sicuro per
+            // AutoCAD. Il DWG originale non si sovrascrive mai: si propone una
+            // copia DXF accanto, che AutoCAD apre.
+            RS_DIALOGFACTORY->commandMessage(
+                tr("Il DWG originale non viene sovrascritto: salvo una copia in DXF, che AutoCAD apre."));
+            QString dxfName = fileName;
+            dxfName.chop(4);
+            dxfName += QStringLiteral(".dxf");
+            result = doSaveGraphicAs(graphic, graphicView, cancelled, dxfName, RS2::FormatDXFRW2018);
         } else if (!canSaveInPlace(graphic)) {
             // writing another format under the file's name would destroy it
             RS_DIALOGFACTORY->commandMessage(

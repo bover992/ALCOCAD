@@ -275,7 +275,7 @@ QString QG_FileDialog::getSaveFile(RS2::FormatType* type, const QString& current
     setFileMode(QFileDialog::AnyFile);
     setDirectory(defDir);
     setNameFilters(filters);
-    selectNameFilter(fDxfrw2007);
+    selectNameFilter(fDxfrw2018); // ALCOCAD: DXF 2018, verificato con AutoCAD
     selectFile(defaultFileName);
     setDefaultSuffix(extension.mid(1));
     // Keep the filename offered for overwrite confirmation in sync with the
