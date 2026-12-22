@@ -183,3 +183,19 @@ QStatusBar::item { border: none; }
 
 /* Area dei disegni */
 QMdiArea { background-color: #222933; }
+
+/* Riga di comando come AutoCAD */
+QFrame#AcadCommandBar {
+    background-color: #acaeb0;
+    border: 1px solid #5a6474;
+    min-height: 24px;
+}
+QFrame#AcadCommandBar QLabel { background: transparent; color: #0b3f73; }
+QFrame#AcadCommandBar QLineEdit {
+    background: transparent;
+    border: none;
+    color: #111111;
+    selection-background-color: #2a6fb0;
+}
+QFrame#AcadCommandBar QToolButton { background: transparent; border: none; }
+QG_CommandHistory, QTextEdit#teHistory { background-color: #222933; border: none; color: #d0d4da; }

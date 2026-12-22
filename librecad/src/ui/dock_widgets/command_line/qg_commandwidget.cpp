@@ -29,6 +29,8 @@
 #include <QDockWidget>
 #include <QFileDialog>
 #include <QKeyEvent>
+#include <QFrame>
+#include <QHBoxLayout>
 
 #include "lc_coordinates_parser.h"
 #include "qc_applicationwindow.h"
@@ -44,6 +46,32 @@ QG_CommandWidget::QG_CommandWidget(QG_ActionHandler* actionHandler, QWidget* par
       , m_actionHandler(actionHandler) {
     setObjectName(name);
     setupUi(this);
+
+    // ALCOCAD: barra di comando come AutoCAD, con richiesta del comando e
+    // testo digitato sulla stessa riga e "Digitare un comando" a riposo.
+    gridLayout->removeWidget(lCommand);
+    gridLayout->removeWidget(leCommand);
+    gridLayout->removeWidget(options_button);
+    auto* bar = new QFrame(this);
+    bar->setObjectName(QStringLiteral("AcadCommandBar"));
+    auto* row = new QHBoxLayout(bar);
+    row->setContentsMargins(2, 0, 2, 0);
+    row->setSpacing(4);
+    lCommand->setWordWrap(false);
+    lCommand->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
+    lCommand->setText(QString());
+    lCommand->hide();
+    leCommand->setPlaceholderText(tr("Digitare un comando"));
+    {
+        QPalette pal = leCommand->palette();
+        pal.setColor(QPalette::PlaceholderText, QColor(0x4a, 0x4e, 0x55));
+        pal.setColor(QPalette::Text, QColor(0x11, 0x11, 0x11));
+        leCommand->setPalette(pal);
+    }
+    row->addWidget(options_button);
+    row->addWidget(lCommand);
+    row->addWidget(leCommand, 1);
+    gridLayout->addWidget(bar, 2, 0, 1, 2);
     connect(leCommand, &QG_CommandEdit::command, this, &QG_CommandWidget::handleCommand);
     connect(leCommand, &QG_CommandEdit::escape, this, &QG_CommandWidget::escape);
     connect(leCommand, &QG_CommandEdit::focusOut, this, &QG_CommandWidget::setNormalMode);
@@ -169,9 +197,12 @@ void QG_CommandWidget::focusWidget() {
 
 void QG_CommandWidget::setCommand(const QString& cmd) const {
     if (cmd.isEmpty()) {
-        lCommand->setText(tr("Enter Command:"));
+        lCommand->setText(QString());
+        lCommand->hide();
+        return;
     }
-    else {
+    lCommand->show();
+    {
         if (!cmd.endsWith(":")) {
             lCommand->setText(cmd + ":");
         }
@@ -276,13 +307,13 @@ void QG_CommandWidget::setActionHandler(QG_ActionHandler* ah) {
 
 void QG_CommandWidget::setCommandMode() const {
     QPalette palette;
-    palette.setColor(lCommand->foregroundRole(), QColor(0x7f, 0xc8, 0xff));
+    palette.setColor(lCommand->foregroundRole(), QColor(0x0b, 0x3f, 0x73));
     lCommand->setPalette(palette);
 }
 
 void QG_CommandWidget::setNormalMode() const {
     QPalette palette;
-    palette.setColor(lCommand->foregroundRole(), QColor(0xd8, 0xdc, 0xe0));
+    palette.setColor(lCommand->foregroundRole(), QColor(0x2b, 0x2b, 0x2b));
     lCommand->setPalette(palette);
 }
 
