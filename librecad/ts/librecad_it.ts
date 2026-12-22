@@ -2334,7 +2334,7 @@ o [%2]</translation>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="252"/>
         <source>(De-)Select Layer</source>
-        <translation>(De-)Seleziona livello</translation>
+        <translation>(De-)Seleziona layer</translation>
     </message>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="235"/>
@@ -2963,7 +2963,7 @@ o [%2]</translation>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="410"/>
         <source>Update Current Pen by Active Layer&apos; Pen</source>
-        <translation>Aggiorna la penna corrente con la penna del livello attivo</translation>
+        <translation>Aggiorna la penna corrente con la penna del layer attivo</translation>
     </message>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="416"/>
@@ -3099,12 +3099,12 @@ o [%2]</translation>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="66"/>
         <source>Layer</source>
-        <translation>Livello</translation>
+        <translation>Layer</translation>
     </message>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="66"/>
         <source>Layers operations</source>
-        <translation>Operazioni sui livelli</translation>
+        <translation>Operazioni sui layer</translation>
     </message>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="67"/>
@@ -3296,12 +3296,12 @@ o [%2]</translation>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="87"/>
         <source>Entity Layer</source>
-        <translation>Livello dell&apos;entità</translation>
+        <translation>Layer dell&apos;entità</translation>
     </message>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="87"/>
         <source>Entity&apos;s Layer</source>
-        <translation>Livello dell&apos;entità</translation>
+        <translation>Layer dell&apos;entità</translation>
     </message>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="88"/>
@@ -3316,32 +3316,32 @@ o [%2]</translation>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="109"/>
         <source>Activate Entity&apos;s Layer</source>
-        <translation>Attiva il livello dell&apos;entità</translation>
+        <translation>Attiva il layer dell&apos;entità</translation>
     </message>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="110"/>
         <source>Hide Entity&apos;s Layer</source>
-        <translation>Nascondi il livello dell&apos;entità</translation>
+        <translation>Nascondi il layer dell&apos;entità</translation>
     </message>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="111"/>
         <source>Hide Other Layers than Entity&apos;s</source>
-        <translation>Nascondi tutti i livelli tranne quello dell&apos;entità</translation>
+        <translation>Nascondi tutti i layer tranne quello dell&apos;entità</translation>
     </message>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="112"/>
         <source>Lock Entity&apos;s Layer</source>
-        <translation>Blocca il livello dell&apos;entità</translation>
+        <translation>Blocca il layer dell&apos;entità</translation>
     </message>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="113"/>
         <source>Toggle Entity&apos;s Layer Construction</source>
-        <translation>Commuta costruzione del livello dell&apos;entità</translation>
+        <translation>Commuta costruzione del layer dell&apos;entità</translation>
     </message>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="114"/>
         <source>Toggle Entity&apos;s Layer Printing</source>
-        <translation>Commuta stampa del livello dell&apos;entità</translation>
+        <translation>Commuta stampa del layer dell&apos;entità</translation>
     </message>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="222"/>
@@ -3666,37 +3666,37 @@ o [%2]</translation>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="621"/>
         <source>&amp;Add Layer</source>
-        <translation>&amp;Aggiungi livello</translation>
+        <translation>&amp;Aggiungi layer</translation>
     </message>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="622"/>
         <source>&amp;Remove Layer</source>
-        <translation>&amp;Rimuovi livello</translation>
+        <translation>&amp;Rimuovi layer</translation>
     </message>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="623"/>
         <source>&amp;Edit Layer</source>
-        <translation>Mo&amp;difica livello</translation>
+        <translation>Mo&amp;difica layer</translation>
     </message>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="624"/>
         <source>Toggle Layer Loc&amp;k</source>
-        <translation>Commuta blocco &amp;livello</translation>
+        <translation>Commuta blocco &amp;layer</translation>
     </message>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="625"/>
         <source>&amp;Toggle Layer Visibility</source>
-        <translation>&amp;Commuta visibilità livello</translation>
+        <translation>&amp;Commuta visibilità layer</translation>
     </message>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="626"/>
         <source>Toggle Layer &amp;Print</source>
-        <translation>C&amp;ommuta stampa livello</translation>
+        <translation>C&amp;ommuta stampa layer</translation>
     </message>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="627"/>
         <source>Toggle &amp;Construction Layer</source>
-        <translation>Comm&amp;uta livello di costruzione</translation>
+        <translation>Comm&amp;uta layer di costruzione</translation>
     </message>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="637"/>
@@ -4171,12 +4171,12 @@ o [%2]</translation>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="617"/>
         <source>&amp;Show all layers</source>
-        <translation>&amp;Mostra tutti i livelli</translation>
+        <translation>&amp;Mostra tutti i layer</translation>
     </message>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="618"/>
         <source>&amp;Hide all layers except current</source>
-        <translation>&amp;Nascondi tutti i livelli tranne quello corrente</translation>
+        <translation>&amp;Nascondi tutti i layer tranne quello corrente</translation>
     </message>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="619"/>
@@ -4191,12 +4191,12 @@ o [%2]</translation>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="628"/>
         <source>&amp;Export Selected Layer(s)</source>
-        <translation>&amp;Esporta livelli selezionati</translation>
+        <translation>&amp;Esporta layer selezionati</translation>
     </message>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="629"/>
         <source>Export &amp;Visible Layer(s)</source>
-        <translation>Esporta livelli &amp;visibili</translation>
+        <translation>Esporta layer &amp;visibili</translation>
     </message>
     <message>
         <location filename="../src/ui/main/init/lc_actionfactory.cpp" line="635"/>
@@ -4788,7 +4788,7 @@ Punto: (%8 , %9)</translation>
     <message>
         <location filename="../src/actions/dock_widgets/layer/lc_actionlayerscmd.cpp" line="53"/>
         <source>Enter layer name to %1</source>
-        <translation>Inserisci il nome del livello da %1</translation>
+        <translation>Inserisci il nome del layer da %1</translation>
     </message>
     <message>
         <location filename="../src/actions/dock_widgets/layer/lc_actionlayerscmd.cpp" line="53"/>
@@ -5614,7 +5614,7 @@ Punto: (%8 , %9)</translation>
     <message>
         <location filename="../src/actions/drawing/modify/lc_action_modify_offset.cpp" line="111"/>
         <source>the current layer is missing, frozen or locked</source>
-        <translation>il livello corrente è assente, congelato o bloccato</translation>
+        <translation>il layer corrente è assente, congelato o bloccato</translation>
     </message>
     <message>
         <location filename="../src/actions/drawing/modify/lc_action_modify_offset.cpp" line="113"/>
@@ -6712,7 +6712,7 @@ Punto: (%8 , %9)</translation>
     <message>
         <location filename="../src/actions/drawing/selection/lc_action_select_layer.cpp" line="75"/>
         <source>Specify entity with desired layer</source>
-        <translation type="unfinished">Specificare un&apos;entità del livello desiderato</translation>
+        <translation type="unfinished">Specificare un&apos;entità del layer desiderato</translation>
     </message>
 </context>
 <context>
@@ -7277,7 +7277,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/action_options/modify/lc_align_ref_options_filler.cpp" line="61"/>
         <source>Current layer</source>
-        <translation>Livello corrente</translation>
+        <translation>Layer corrente</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/modify/lc_align_ref_options_filler.cpp" line="62"/>
@@ -7315,12 +7315,12 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/action_options/modify/lc_align_ref_options_widget.ui" line="66"/>
         <source>If checked, mirrored entities will be placed on current layer, otherwise they will be placed into original layers.</source>
-        <translation type="unfinished">Se selezionato, le entità specchiate saranno collocate sul livello corrente, altrimenti saranno collocate sui livelli originali.</translation>
+        <translation type="unfinished">Se selezionato, le entità specchiate saranno collocate sul layer corrente, altrimenti saranno collocate sui layer originali.</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/modify/lc_align_ref_options_widget.ui" line="69"/>
         <source>User Current Layer</source>
-        <translation type="unfinished">Usa livello corrente</translation>
+        <translation type="unfinished">Usa layer corrente</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/modify/lc_align_ref_options_widget.ui" line="76"/>
@@ -8562,7 +8562,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/action_options/circle/lc_circle_by_arc_options_filler.cpp" line="67"/>
         <source>Layer to apply</source>
-        <translation type="unfinished">Livello da applicare</translation>
+        <translation type="unfinished">Layer da applicare</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/circle/lc_circle_by_arc_options_filler.cpp" line="67"/>
@@ -8595,7 +8595,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/action_options/circle/lc_circle_by_arc_options_widget.ui" line="62"/>
         <source>Layer to which created circle should be placed</source>
-        <translation type="unfinished">Livello su cui collocare il cerchio creato</translation>
+        <translation type="unfinished">Layer su cui collocare il cerchio creato</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/circle/lc_circle_by_arc_options_widget.ui" line="66"/>
@@ -8635,7 +8635,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/action_options/circle/lc_circle_by_arc_options_widget.ui" line="124"/>
         <source>Layer:</source>
-        <translation>Livello:</translation>
+        <translation>Layer:</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/circle/lc_circle_by_arc_options_widget.ui" line="131"/>
@@ -10496,7 +10496,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dialogs/entity/lc_dlg_dimension.ui" line="209"/>
         <source>Layer</source>
-        <translation>Livello</translation>
+        <translation>Layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/entity/lc_dlg_dimension.ui" line="236"/>
@@ -10800,7 +10800,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dialogs/entity/lc_dlg_entityproperties.ui" line="64"/>
         <source>Layer</source>
-        <translation>Livello</translation>
+        <translation>Layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/entity/lc_dlg_entityproperties.ui" line="76"/>
@@ -10810,7 +10810,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dialogs/entity/lc_dlg_entityproperties.ui" line="98"/>
         <source>Layer of entity</source>
-        <translation>Livello dell&apos;entità</translation>
+        <translation>Layer dell&apos;entità</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/entity/lc_dlg_entityproperties.cpp" line="148"/>
@@ -11923,12 +11923,12 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/lc_dlg_propertysheet_widget_options.ui" line="115"/>
         <source>Active layer selection, properties and commands</source>
-        <translation>Selezione, proprietà e comandi del livello attivo</translation>
+        <translation>Selezione, proprietà e comandi del layer attivo</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/lc_dlg_propertysheet_widget_options.ui" line="118"/>
         <source>Active Layer</source>
-        <translation type="unfinished">Livello attivo</translation>
+        <translation type="unfinished">Layer attivo</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/lc_dlg_propertysheet_widget_options.ui" line="125"/>
@@ -12046,7 +12046,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dialogs/actions/quick_selection/lc_dlgquickselection.ui" line="88"/>
         <source>Layer of entity to match</source>
-        <translation>Livello dell’entità da confrontare</translation>
+        <translation>Layer dell’entità da confrontare</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/actions/quick_selection/lc_dlgquickselection.ui" line="117"/>
@@ -12250,7 +12250,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dialogs/entity/lc_dlg_tolerance.ui" line="26"/>
         <source>Layer of dimension</source>
-        <translation>Livello della quota</translation>
+        <translation>Layer della quota</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/entity/lc_dlg_tolerance.ui" line="45"/>
@@ -12260,7 +12260,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dialogs/entity/lc_dlg_tolerance.ui" line="58"/>
         <source>Layer:</source>
-        <translation>Livello:</translation>
+        <translation>Layer:</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/entity/lc_dlg_tolerance.ui" line="91"/>
@@ -13079,12 +13079,12 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/action_options/modify/lc_duplicate_options_filler.cpp" line="82"/>
         <source>Layer mode</source>
-        <translation>Modalità del livello</translation>
+        <translation>Modalità del layer</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/modify/lc_duplicate_options_filler.cpp" line="82"/>
         <source>Layer to which duplicate should be placed</source>
-        <translation type="unfinished">Livello su cui collocare il duplicato</translation>
+        <translation type="unfinished">Layer su cui collocare il duplicato</translation>
     </message>
 </context>
 <context>
@@ -13097,7 +13097,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/action_options/modify/lc_duplicate_options_widget.ui" line="45"/>
         <source>Layer to which duplicate should be placed</source>
-        <translation type="unfinished">Livello su cui collocare il duplicato</translation>
+        <translation type="unfinished">Layer su cui collocare il duplicato</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/modify/lc_duplicate_options_widget.ui" line="49"/>
@@ -13167,7 +13167,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/action_options/modify/lc_duplicate_options_widget.ui" line="164"/>
         <source>Layer:</source>
-        <translation>Livello:</translation>
+        <translation>Layer:</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/modify/lc_duplicate_options_widget.ui" line="171"/>
@@ -13806,12 +13806,12 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/lc_entity_type_propertiesprovider.cpp" line="168"/>
         <source>Layer</source>
-        <translation type="unfinished">Livello</translation>
+        <translation type="unfinished">Layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/lc_entity_type_propertiesprovider.cpp" line="168"/>
         <source>Layer of entity</source>
-        <translation type="unfinished">Livello dell&apos;entità</translation>
+        <translation type="unfinished">Layer dell&apos;entità</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/lc_entity_type_propertiesprovider.cpp" line="204"/>
@@ -13821,7 +13821,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/lc_entity_type_propertiesprovider.cpp" line="205"/>
         <source>Select all entities in layer</source>
-        <translation>Seleziona tutte le entità del livello</translation>
+        <translation>Seleziona tutte le entità del layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/lc_entity_type_propertiesprovider.cpp" line="205"/>
@@ -13831,12 +13831,12 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/lc_entity_type_propertiesprovider.cpp" line="206"/>
         <source>Unselect all entities in layer</source>
-        <translation>Deseleziona tutte le entità del livello</translation>
+        <translation>Deseleziona tutte le entità del layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/lc_entity_type_propertiesprovider.cpp" line="207"/>
         <source>Selection of layer&apos;s entities</source>
-        <translation>Selezione delle entità del livello</translation>
+        <translation>Selezione delle entità del layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/lc_entity_type_propertiesprovider.cpp" line="210"/>
@@ -13880,12 +13880,12 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
         <location filename="../src/ui/dialogs/file/export/layers/lc_exportlayersdialogservice.cpp" line="135"/>
         <location filename="../src/ui/dialogs/file/export/layers/lc_exportlayersdialogservice.cpp" line="179"/>
         <source>Export Layers</source>
-        <translation>Esporta livelli</translation>
+        <translation>Esporta layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/file/export/layers/lc_exportlayersdialogservice.cpp" line="152"/>
         <source>Exported Layers</source>
-        <translation>Livelli esportati</translation>
+        <translation>Layer esportati</translation>
     </message>
 </context>
 <context>
@@ -14680,27 +14680,27 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layerdialog_ex.ui" line="20"/>
         <source>Layer Settings</source>
-        <translation>Impostazioni livello</translation>
+        <translation>Impostazioni layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layerdialog_ex.ui" line="48"/>
         <source>Name of new layer. In order to create hierarchical layers, include name of virtual layer and layer name separator.</source>
-        <translation>Nome del nuovo livello. Per creare livelli gerarchici, includere il nome del livello virtuale e il separatore dei nomi di livello.</translation>
+        <translation>Nome del nuovo layer. Per creare layer gerarchici, includere il nome del layer virtuale e il separatore dei nomi di layer.</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layerdialog_ex.ui" line="64"/>
         <source>Parent Layers Path:</source>
-        <translation>Percorso dei livelli padre:</translation>
+        <translation>Percorso dei layer padre:</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layerdialog_ex.ui" line="81"/>
         <source>Layer Type</source>
-        <translation>Tipo di livello</translation>
+        <translation>Tipo di layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layerdialog_ex.ui" line="93"/>
         <source>Layer for various infromational elements, notes, drafts etc.</source>
-        <translation>Livello per vari elementi informativi, note, bozze ecc.</translation>
+        <translation>Layer per vari elementi informativi, note, bozze ecc.</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layerdialog_ex.ui" line="96"/>
@@ -14710,7 +14710,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layerdialog_ex.ui" line="106"/>
         <source>Normal layer with drawing eleements</source>
-        <translation>Livello normale con elementi di disegno</translation>
+        <translation>Layer normale con elementi di disegno</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layerdialog_ex.ui" line="109"/>
@@ -14720,7 +14720,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layerdialog_ex.ui" line="119"/>
         <source>Layer that holds dimensions</source>
-        <translation>Livello che contiene le quote</translation>
+        <translation>Layer che contiene le quote</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layerdialog_ex.ui" line="122"/>
@@ -14730,7 +14730,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layerdialog_ex.ui" line="132"/>
         <source>Layer with alternate position of entities located on normal layers</source>
-        <translation>Livello con posizione alternativa di entità situate su livelli normali</translation>
+        <translation>Layer con posizione alternativa di entità situate su layer normali</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layerdialog_ex.ui" line="135"/>
@@ -14741,44 +14741,44 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layerdialog_ex.ui" line="148"/>
         <source>A Construction Layer has entities of infinite straight lines intended to be used for geometric construction.
        The contents of a Construction Layer should not appear in printout.</source>
-        <translation>Un livello di costruzione contiene entità costituite da linee rette infinite, destinate alla costruzione geometrica.
-       Il contenuto di un livello di costruzione non dovrebbe apparire in stampa.</translation>
+        <translation>Un layer di costruzione contiene entità costituite da linee rette infinite, destinate alla costruzione geometrica.
+       Il contenuto di un layer di costruzione non dovrebbe apparire in stampa.</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layerdialog_ex.ui" line="152"/>
         <source>Construction Layer</source>
-        <translation>Livello di costruzione</translation>
+        <translation>Layer di costruzione</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layerdialog_ex.ui" line="181"/>
         <source>Path for parent layer</source>
-        <translation>Percorso del livello padre</translation>
+        <translation>Percorso del layer padre</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layerdialog_ex.ui" line="197"/>
         <source>Layer Name:</source>
-        <translation>Nome livello:</translation>
+        <translation>Nome layer:</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layerdialog_ex.cpp" line="68"/>
         <source>Rename Virtual Layer</source>
-        <translation>Rinomina livello virtuale</translation>
+        <translation>Rinomina layer virtuale</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layerdialog_ex.cpp" line="72"/>
         <source>Add Secondary Layer</source>
-        <translation>Aggiungi livello secondario</translation>
+        <translation>Aggiungi layer secondario</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layerdialog_ex.cpp" line="78"/>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layerdialog_ex.cpp" line="85"/>
         <source>Add Layer</source>
-        <translation>Aggiungi livello</translation>
+        <translation>Aggiungi layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layerdialog_ex.cpp" line="91"/>
         <source>Edit Layer</source>
-        <translation>Modifica livello</translation>
+        <translation>Modifica layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layerdialog_ex.cpp" line="183"/>
@@ -14789,7 +14789,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layerdialog_ex.cpp" line="200"/>
         <source>Rename Layer</source>
-        <translation>Rinomina livello</translation>
+        <translation>Rinomina layer</translation>
     </message>
 </context>
 <context>
@@ -14802,7 +14802,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dialogs/file/export/layers/lc_layerexportoptions.ui" line="57"/>
         <source>Layers Export Options</source>
-        <translation>Opzioni di esportazione dei livelli</translation>
+        <translation>Opzioni di esportazione dei layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/file/export/layers/lc_layerexportoptions.ui" line="63"/>
@@ -14817,22 +14817,22 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dialogs/file/export/layers/lc_layerexportoptions.ui" line="73"/>
         <source>If checked, each original exported layer will be stored in separate drawing. Otherwise, all layers will be in exported to one combined drawing.</source>
-        <translation>Se selezionato, ogni livello originale esportato verrà salvato in un disegno separato. In caso contrario, tutti i livelli saranno esportati in un unico disegno combinato.</translation>
+        <translation>Se selezionato, ogni layer originale esportato verrà salvato in un disegno separato. In caso contrario, tutti i layer saranno esportati in un unico disegno combinato.</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/file/export/layers/lc_layerexportoptions.ui" line="76"/>
         <source>Export each layer to own drawing file</source>
-        <translation>Esporta ogni livello in un proprio file di disegno</translation>
+        <translation>Esporta ogni layer in un proprio file di disegno</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/file/export/layers/lc_layerexportoptions.ui" line="83"/>
         <source>If checked, entities will be stored in original layer. Otherwise, they are placed to layer &quot;0&quot;.</source>
-        <translation>Se selezionato, le entità saranno salvate nel livello originale. In caso contrario, saranno collocate nel livello &quot;0&quot;.</translation>
+        <translation>Se selezionato, le entità saranno salvate nel layer originale. In caso contrario, saranno collocate nel layer &quot;0&quot;.</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/file/export/layers/lc_layerexportoptions.ui" line="89"/>
         <source>Retain original layer for entities</source>
-        <translation>Mantieni il livello originale delle entità</translation>
+        <translation>Mantieni il layer originale delle entità</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/file/export/layers/lc_layerexportoptions.ui" line="96"/>
@@ -14850,12 +14850,12 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="20"/>
         <source>Layers Tree Options</source>
-        <translation>Opzioni albero dei livelli</translation>
+        <translation>Opzioni albero dei layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="46"/>
         <source>Settings for naming convention that is used to create layers hierarchy based on flat list of layers</source>
-        <translation>Impostazioni della convenzione di denominazione utilizzata per creare la gerarchia dei livelli a partire dall&apos;elenco piatto dei livelli</translation>
+        <translation>Impostazioni della convenzione di denominazione utilizzata per creare la gerarchia dei layer a partire dall&apos;elenco piatto dei layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="49"/>
@@ -14870,7 +14870,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="116"/>
         <source>Separator used for split inner name of layer to hierarchical names</source>
-        <translation>Separatore utilizzato per suddividere il nome interno del livello in nomi gerarchici</translation>
+        <translation>Separatore utilizzato per suddividere il nome interno del layer in nomi gerarchici</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="188"/>
@@ -14881,7 +14881,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="201"/>
         <source>Suffix of layer&apos;s name that defines that layer is dimensional</source>
-        <translation>Suffisso del nome del livello che lo identifica come livello quote</translation>
+        <translation>Suffisso del nome del layer che lo identifica come layer quote</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="211"/>
@@ -14892,7 +14892,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="224"/>
         <source>Suffix of layer&apos;s name that defines that layer is informational.</source>
-        <translation>Suffisso del nome del livello che lo identifica come livello informativo.</translation>
+        <translation>Suffisso del nome del layer che lo identifica come layer informativo.</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="234"/>
@@ -14902,7 +14902,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="247"/>
         <source>Suffix of layer&apos;s name that defines that layer is for alternative position.</source>
-        <translation>Suffisso del nome del livello che lo identifica come livello di posizione alternativa.</translation>
+        <translation>Suffisso del nome del layer che lo identifica come layer di posizione alternativa.</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="61"/>
@@ -14912,7 +14912,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="74"/>
         <source>Prefix of layer&apos;s name that is used if layer with such name exists (say, when duplicate is created)</source>
-        <translation>Prefisso del nome del livello utilizzato se esiste già un livello con tale nome (ad esempio, quando viene creato un duplicato)</translation>
+        <translation>Prefisso del nome del layer utilizzato se esiste già un layer con tale nome (ad esempio, quando viene creato un duplicato)</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="84"/>
@@ -14922,7 +14922,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="97"/>
         <source>Suffix of layer&apos;s name that is used if layer with such name exists (say, when duplicate is created)</source>
-        <translation>Suffisso del nome del livello utilizzato se esiste già un livello con tale nome (ad esempio, quando viene creato un duplicato)</translation>
+        <translation>Suffisso del nome del layer utilizzato se esiste già un layer con tale nome (ad esempio, quando viene creato un duplicato)</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="155"/>
@@ -14962,7 +14962,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="329"/>
         <source>If checked, tooltip will include complete name of layer (with all upper layer levels)</source>
-        <translation>Se selezionato, il tooltip includerà il nome completo del livello (con tutti i livelli gerarchici superiori)</translation>
+        <translation>Se selezionato, il tooltip includerà il nome completo del layer (con tutti i layer gerarchici superiori)</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="332"/>
@@ -14997,32 +14997,32 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="319"/>
         <source>If checked, icons for layer types will be shown</source>
-        <translation>Se selezionato, verranno mostrate le icone dei tipi di livello</translation>
+        <translation>Se selezionato, verranno mostrate le icone dei tipi di layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="322"/>
         <source>Show layer type icons</source>
-        <translation>Mostra le icone dei tipi di livello</translation>
+        <translation>Mostra le icone dei tipi di layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="309"/>
         <source>Indentation for child layers</source>
-        <translation>Indentazione dei livelli figli</translation>
+        <translation>Indentazione dei layer figli</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="312"/>
         <source>Show indented layer names. Ident size:</source>
-        <translation>Mostra i nomi dei livelli indentati. Dimensione indentazione:</translation>
+        <translation>Mostra i nomi dei layer indentati. Dimensione indentazione:</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="277"/>
         <source>Size of the indent in characters to indent name of child layer from parent ones</source>
-        <translation>Dimensione dell&apos;indentazione, in caratteri, del nome di un livello figlio rispetto ai livelli padre</translation>
+        <translation>Dimensione dell&apos;indentazione, in caratteri, del nome di un layer figlio rispetto ai layer padre</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="352"/>
         <source>If checked, drag&amp;drop operations in layers list are enabled and layers hierarchy may be restructutured</source>
-        <translation>Se selezionato, le operazioni di drag&amp;drop nell&apos;elenco dei livelli sono abilitate e la gerarchia dei livelli può essere ristrutturata</translation>
+        <translation>Se selezionato, le operazioni di drag&amp;drop nell&apos;elenco dei layer sono abilitate e la gerarchia dei layer può essere ristrutturata</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="355"/>
@@ -15032,12 +15032,12 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="293"/>
         <source>If primary layer is renames, secondary layers are renamed too.</source>
-        <translation>Se il livello primario viene rinominato, vengono rinominati anche i livelli secondari.</translation>
+        <translation>Se il layer primario viene rinominato, vengono rinominati anche i layer secondari.</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="296"/>
         <source>Rename secondary layers on primary rename</source>
-        <translation>Rinomina i livelli secondari quando si rinomina il primario</translation>
+        <translation>Rinomina i layer secondari quando si rinomina il primario</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="376"/>
@@ -15047,12 +15047,12 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="470"/>
         <source>Background color for selected items in layers tree.</source>
-        <translation>Colore di sfondo degli elementi selezionati nell&apos;albero dei livelli.</translation>
+        <translation>Colore di sfondo degli elementi selezionati nell&apos;albero dei layer.</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="420"/>
         <source>Background color for virtual layers items in layers list</source>
-        <translation>Colore di sfondo degli elementi dei livelli virtuali nell&apos;elenco dei livelli</translation>
+        <translation>Colore di sfondo degli elementi dei layer virtuali nell&apos;elenco dei layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="449"/>
@@ -15085,7 +15085,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="581"/>
         <source>Virtual layer background color</source>
-        <translation>Colore di sfondo del livello virtuale</translation>
+        <translation>Colore di sfondo del layer virtuale</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="503"/>
@@ -15095,12 +15095,12 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="523"/>
         <source>Background color for active layer item in layers tree</source>
-        <translation>Colore di sfondo dell&apos;elemento del livello attivo nell&apos;albero dei livelli</translation>
+        <translation>Colore di sfondo dell&apos;elemento del layer attivo nell&apos;albero dei layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="526"/>
         <source>Active layer background color</source>
-        <translation>Colore di sfondo del livello attivo</translation>
+        <translation>Colore di sfondo del layer attivo</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="588"/>
@@ -15115,7 +15115,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="599"/>
         <source>Pens that will be set for newly created layers of different types.</source>
-        <translation>Penne che saranno impostate per i livelli di nuova creazione dei diversi tipi.</translation>
+        <translation>Penne che saranno impostate per i layer di nuova creazione dei diversi tipi.</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.ui" line="602"/>
@@ -15125,22 +15125,22 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.cpp" line="68"/>
         <source>Normal Layer</source>
-        <translation>Livello normale</translation>
+        <translation>Layer normale</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.cpp" line="69"/>
         <source>Dimensional Layer</source>
-        <translation>Livello quote</translation>
+        <translation>Layer quote</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.cpp" line="70"/>
         <source>Informational Layer</source>
-        <translation>Livello informativo</translation>
+        <translation>Layer informativo</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.cpp" line="71"/>
         <source>Alternative Position Layer</source>
-        <translation>Livello di posizione alternativa</translation>
+        <translation>Layer di posizione alternativa</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.cpp" line="103"/>
@@ -15150,7 +15150,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.cpp" line="110"/>
         <source>virtual layer background</source>
-        <translation>sfondo del livello virtuale</translation>
+        <translation>sfondo del layer virtuale</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.cpp" line="118"/>
@@ -15160,7 +15160,7 @@ Sei sicuro di voler scartare i cambiamenti?</translation>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.cpp" line="126"/>
         <source>active layer background</source>
-        <translation>sfondo del livello attivo</translation>
+        <translation>sfondo del layer attivo</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.cpp" line="205"/>
@@ -15190,7 +15190,7 @@ Si prega di specificare un valore diverso.</translation>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="152"/>
         <source>Looking for matching layer names</source>
-        <translation>Cerca nomi di livello uguali</translation>
+        <translation>Cerca nomi di layer uguali</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="157"/>
@@ -15205,22 +15205,22 @@ Si prega di specificare un valore diverso.</translation>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="186"/>
         <source>Show all layers</source>
-        <translation>Mostra tutti i livelli</translation>
+        <translation>Mostra tutti i layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="193"/>
         <source>Hide all layers except current</source>
-        <translation>Nascondi tutti i livelli tranne quello corrente</translation>
+        <translation>Nascondi tutti i layer tranne quello corrente</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="200"/>
         <source>Show Secondary Layers</source>
-        <translation>Mostra i livelli secondari</translation>
+        <translation>Mostra i layer secondari</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="210"/>
         <source>Show Active Layer Only</source>
-        <translation>Mostra solo il livello attivo</translation>
+        <translation>Mostra solo il layer attivo</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="218"/>
@@ -15235,37 +15235,37 @@ Si prega di specificare un valore diverso.</translation>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="234"/>
         <source>Collapse Secondary</source>
-        <translation>Comprimi i livelli secondari</translation>
+        <translation>Comprimi i layer secondari</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="242"/>
         <source>Unlock all layers</source>
-        <translation>Sblocca tutti i livelli</translation>
+        <translation>Sblocca tutti i layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="249"/>
         <source>Lock all layers</source>
-        <translation>Blocca tutti i livelli</translation>
+        <translation>Blocca tutti i layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="256"/>
         <source>Add a layer</source>
-        <translation>Aggiungi livello</translation>
+        <translation>Aggiungi layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="263"/>
         <source>Add dimensions Layer</source>
-        <translation>Aggiungi livello quote</translation>
+        <translation>Aggiungi layer quote</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="272"/>
         <source>Remove layer</source>
-        <translation>Rimuovi livello</translation>
+        <translation>Rimuovi layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="279"/>
         <source>Modify layer attributes / rename</source>
-        <translation>Modifica attributi livello / rinomina</translation>
+        <translation>Modifica attributi layer / rinomina</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="286"/>
@@ -15275,7 +15275,7 @@ Si prega di specificare un valore diverso.</translation>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="656"/>
         <source>&amp;Add Child Layer</source>
-        <translation>Aggiungi livello &amp;figlio</translation>
+        <translation>Aggiungi layer &amp;figlio</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="657"/>
@@ -15285,7 +15285,7 @@ Si prega di specificare un valore diverso.</translation>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="658"/>
         <source>&amp;Remove Layers (Sub-Tree)</source>
-        <translation>&amp;Rimuovi livelli (sottoalbero)</translation>
+        <translation>&amp;Rimuovi layer (sottoalbero)</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="660"/>
@@ -15305,60 +15305,60 @@ Si prega di specificare un valore diverso.</translation>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="668"/>
         <source>&amp;Edit Layer &amp;Attributes</source>
-        <translation>Modi&amp;fica attributi livello</translation>
+        <translation>Modi&amp;fica attributi layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="670"/>
         <source>&amp;Remove Layer</source>
-        <translation>&amp;Rimuovi livello</translation>
+        <translation>&amp;Rimuovi layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="679"/>
         <source>&amp;Add Dimensions Sub-Layer</source>
-        <translation>Aggiungi sottolivello &amp;quote</translation>
+        <translation>Aggiungi sottolayer Aggiungi sottolayer &amp;quoteamp;quota</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="683"/>
         <source>&amp;Add Info Sub-Layer</source>
-        <translation>A&amp;ggiungi sottolivello informativo</translation>
+        <translation>A&amp;ggiungi sottolayer informativo</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="687"/>
         <source>&amp;Add Alternative View Sub-Layer</source>
-        <translation>Aggiungi sottolivello di posi&amp;zione alternativa</translation>
+        <translation>Aggiungi sottolayer di posi&amp;zione alternativa</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="693"/>
         <source>&amp;Remove Sub-layers</source>
-        <translation>Rimuovi sottolivelli</translation>
+        <translation>Rimuovi sottolayer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="701"/>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="711"/>
         <source>Convert to Dimensional Layer</source>
-        <translation>Converti in livello quote</translation>
+        <translation>Converti in layer quote</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="702"/>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="714"/>
         <source>Convert to Info Layer</source>
-        <translation>Converti in livello informativo</translation>
+        <translation>Converti in layer informativo</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="703"/>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="717"/>
         <source>Convert to Alternative Position Layer</source>
-        <translation>Converti in livello di posizione alternativa</translation>
+        <translation>Converti in layer di posizione alternativa</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="709"/>
         <source>Convert to Normal Layer</source>
-        <translation>Converti in livello normale</translation>
+        <translation>Converti in layer normale</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="723"/>
         <source>&amp;Select Layer&apos;s Entities</source>
-        <translation>&amp;Seleziona entità del livello</translation>
+        <translation>&amp;Seleziona entità del layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="774"/>
@@ -15368,89 +15368,89 @@ Si prega di specificare un valore diverso.</translation>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="726"/>
         <source>&amp;Create Layer Copy</source>
-        <translation>&amp;Crea copia del livello</translation>
+        <translation>&amp;Crea copia del layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="727"/>
         <source>&amp;Duplicate Layer With Content</source>
-        <translation>D&amp;uplica livello con contenuto</translation>
+        <translation>D&amp;uplica layer con contenuto</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="731"/>
         <source>Move Selection to Layer</source>
-        <translation>Sposta selezione sul livello</translation>
+        <translation>Sposta selezione sul layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="732"/>
         <source>Duplicate Selection to Layer</source>
-        <translation>Duplica selezione sul livello</translation>
+        <translation>Duplica selezione sul layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="739"/>
         <source>&amp;Add Layer</source>
-        <translation>&amp;Aggiungi livello</translation>
+        <translation>&amp;Aggiungi layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="741"/>
         <source>&amp;Freeze Others Layers</source>
-        <translation>Congela gli altri &amp;livelli</translation>
+        <translation>Congela gli altri &amp;layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="742"/>
         <source>&amp;Defreeze All Layers</source>
-        <translation>Scongela &amp;tutti i livelli</translation>
+        <translation>Scongela &amp;tutti i layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="743"/>
         <source>&amp;Hide all layers except current</source>
-        <translation>&amp;Nascondi tutti i livelli tranne quello corrente</translation>
+        <translation>&amp;Nascondi tutti i layer tranne quello corrente</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="744"/>
         <source>&amp;Unlock All Layers</source>
-        <translation>S&amp;blocca tutti i livelli</translation>
+        <translation>S&amp;blocca tutti i layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="745"/>
         <source>&amp;Lock All Layers</source>
-        <translation>Bl&amp;occa tutti i livelli</translation>
+        <translation>Bl&amp;occa tutti i layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="746"/>
         <source>Enable &amp;Printing All Layers</source>
-        <translation>Ab&amp;ilita la stampa di tutti i livelli</translation>
+        <translation>Ab&amp;ilita la stampa di tutti i layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="747"/>
         <source>&amp;Disable Printing All Layers</source>
-        <translation>&amp;Disabilita la stampa di tutti i livelli</translation>
+        <translation>&amp;Disabilita la stampa di tutti i layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="750"/>
         <source>&amp;Export Single Layer</source>
-        <translation>&amp;Esporta livello singolo</translation>
+        <translation>&amp;Esporta layer singolo</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="754"/>
         <source>&amp;Export Layer Sub-Tree</source>
-        <translation>Es&amp;porta sottoalbero del livello</translation>
+        <translation>Es&amp;porta sottoalbero del layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="758"/>
         <source>Export &amp;Visible Layer(s)</source>
-        <translation>Esporta livelli &amp;visibili</translation>
+        <translation>Esporta layer &amp;visibili</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="760"/>
         <source>&amp;Find And Remove Empty Layers</source>
-        <translation>Trova e ri&amp;muovi livelli vuoti</translation>
+        <translation>Trova e ri&amp;muovi layer vuoti</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="1802"/>
         <source>Make %1 individually invisible model/paper-space entities on layer &quot;%2&quot; visible?
 
 This can recover drawings saved by LibreCAD 2.2.1, but it will also reveal entities that were intentionally hidden.</source>
-        <translation>Rendere visibili %1 entità nascoste individualmente nello spazio modello/carta sul livello «%2»?
+        <translation>Rendere visibili %1 entità nascoste individualmente nello spazio modello/carta sul layer «%2»?
 
 Questo può recuperare i disegni salvati da LibreCAD 2.2.1, ma renderà visibili anche entità nascoste intenzionalmente.</translation>
     </message>
@@ -17669,12 +17669,12 @@ Questo può recuperare i disegni salvati da LibreCAD 2.2.1, ma renderà visibili
     <message>
         <location filename="../src/lib/selection/metaentity/entities/lc_matchdescriptor_base.h" line="39"/>
         <source>Layer</source>
-        <translation type="unfinished">Livello</translation>
+        <translation type="unfinished">Layer</translation>
     </message>
     <message>
         <location filename="../src/lib/selection/metaentity/entities/lc_matchdescriptor_base.h" line="39"/>
         <source>Layer of the entity</source>
-        <translation>Livello dell’entità</translation>
+        <translation>Layer dell’entità</translation>
     </message>
     <message>
         <location filename="../src/lib/selection/metaentity/entities/lc_matchdescriptor_base.h" line="45"/>
@@ -21074,7 +21074,7 @@ Questo può recuperare i disegni salvati da LibreCAD 2.2.1, ma renderà visibili
         <location filename="../src/ui/main/init/lc_menufactory_graphicview.cpp" line="228"/>
         <location filename="../src/ui/main/init/lc_menufactory_graphicview.cpp" line="1092"/>
         <source>Layers</source>
-        <translation type="unfinished">Livelli</translation>
+        <translation type="unfinished">Layer</translation>
     </message>
     <message>
         <location filename="../src/ui/main/init/lc_menufactory_graphicview.cpp" line="233"/>
@@ -21639,12 +21639,12 @@ Questo può recuperare i disegni salvati da LibreCAD 2.2.1, ma renderà visibili
     <message>
         <location filename="../src/ui/action_options/modify/lc_mirror_options_filler.cpp" line="57"/>
         <source>Current layer</source>
-        <translation>Livello corrente</translation>
+        <translation>Layer corrente</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/modify/lc_mirror_options_filler.cpp" line="58"/>
         <source>If checked, mirrored entities will be placed on current layer, otherwise they will be placed into original layers</source>
-        <translation>Se selezionata, le entità specchiate vengono collocate sul livello corrente; altrimenti sui livelli originali.</translation>
+        <translation>Se selezionata, le entità specchiate vengono collocate sul layer corrente; altrimenti sui layer originali.</translation>
     </message>
 </context>
 <context>
@@ -21780,12 +21780,12 @@ Questo può recuperare i disegni salvati da LibreCAD 2.2.1, ma renderà visibili
     <message>
         <location filename="../src/ui/action_options/modify/lc_mirror_options_widget.ui" line="82"/>
         <source>If checked, mirrored entities will be placed on current layer, otherwise they will be placed into original layers.</source>
-        <translation type="unfinished">Se selezionato, le entità specchiate saranno collocate sul livello corrente, altrimenti saranno collocate sui livelli originali.</translation>
+        <translation type="unfinished">Se selezionato, le entità specchiate saranno collocate sul layer corrente, altrimenti saranno collocate sui layer originali.</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/modify/lc_mirror_options_widget.ui" line="85"/>
         <source>User Current Layer</source>
-        <translation type="unfinished">Usa livello corrente</translation>
+        <translation type="unfinished">Usa layer corrente</translation>
     </message>
 </context>
 <context>
@@ -21833,12 +21833,12 @@ Questo può recuperare i disegni salvati da LibreCAD 2.2.1, ma renderà visibili
     <message>
         <location filename="../src/ui/action_options/modify/lc_move_options_filler.cpp" line="64"/>
         <source>Current layer</source>
-        <translation>Livello corrente</translation>
+        <translation>Layer corrente</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/modify/lc_move_options_filler.cpp" line="65"/>
         <source>If checked, created entities will be placed into current layer, otherwise they will be in original layers</source>
-        <translation>Se selezionata, le entità create vengono collocate sul livello corrente; altrimenti restano nei livelli originali.</translation>
+        <translation>Se selezionata, le entità create vengono collocate sul layer corrente; altrimenti restano nei layer originali.</translation>
     </message>
 </context>
 <context>
@@ -21851,12 +21851,12 @@ Questo può recuperare i disegni salvati da LibreCAD 2.2.1, ma renderà visibili
     <message>
         <location filename="../src/ui/action_options/modify/lc_move_options_widget.ui" line="45"/>
         <source>If checked, created entities will be placed to current layer. Otherwise, they will be placed into original layers. </source>
-        <translation type="unfinished">Se selezionato, le entità create saranno collocate sul livello corrente. In caso contrario, saranno collocate sui livelli originali. </translation>
+        <translation type="unfinished">Se selezionato, le entità create saranno collocate sul layer corrente. In caso contrario, saranno collocate sui layer originali. </translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/modify/lc_move_options_widget.ui" line="48"/>
         <source>Use Current Layer</source>
-        <translation type="unfinished">Usa livello corrente</translation>
+        <translation type="unfinished">Usa layer corrente</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/modify/lc_move_options_widget.ui" line="55"/>
@@ -21969,7 +21969,7 @@ Questo può recuperare i disegni salvati da LibreCAD 2.2.1, ma renderà visibili
     <message>
         <location filename="../src/ui/action_options/modify/lc_move_rotate_options_filler.cpp" line="94"/>
         <source>Current layer</source>
-        <translation>Livello corrente</translation>
+        <translation>Layer corrente</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/modify/lc_move_rotate_options_filler.cpp" line="95"/>
@@ -22037,12 +22037,12 @@ Questo può recuperare i disegni salvati da LibreCAD 2.2.1, ma renderà visibili
     <message>
         <location filename="../src/ui/action_options/modify/lc_move_rotate_options_widget.ui" line="144"/>
         <source>If checked, created entities will be placed into current layer, otherwise the will be in original layers. </source>
-        <translation type="unfinished">Se selezionato, le entità create saranno collocate sul livello corrente, altrimenti saranno collocate sui livelli originali. </translation>
+        <translation type="unfinished">Se selezionato, le entità create saranno collocate sul layer corrente, altrimenti saranno collocate sui layer originali. </translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/modify/lc_move_rotate_options_widget.ui" line="147"/>
         <source>Use Current Layer</source>
-        <translation type="unfinished">Usa livello corrente</translation>
+        <translation type="unfinished">Usa layer corrente</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/modify/lc_move_rotate_options_widget.ui" line="166"/>
@@ -22412,7 +22412,7 @@ Attenzione: questa azione non può essere annullata!</translation>
     <message>
         <location filename="../src/ui/action_options/modify/lc_offset_options_filler.cpp" line="82"/>
         <source>Current layer</source>
-        <translation>Livello corrente</translation>
+        <translation>Layer corrente</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/modify/lc_offset_options_filler.cpp" line="83"/>
@@ -22445,12 +22445,12 @@ Attenzione: questa azione non può essere annullata!</translation>
     <message>
         <location filename="../src/ui/action_options/modify/lc_offset_options_widget.ui" line="93"/>
         <source>If checked, created entities will be placed into current layer, otherwise they will be in original layers.</source>
-        <translation type="unfinished">Se selezionato, le entità create saranno collocate sul livello corrente, altrimenti saranno collocate sui livelli originali.</translation>
+        <translation type="unfinished">Se selezionato, le entità create saranno collocate sul layer corrente, altrimenti saranno collocate sui layer originali.</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/modify/lc_offset_options_widget.ui" line="96"/>
         <source>Use Current Layer</source>
-        <translation type="unfinished">Usa livello corrente</translation>
+        <translation type="unfinished">Usa layer corrente</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/modify/lc_offset_options_widget.ui" line="109"/>
@@ -22821,13 +22821,13 @@ Attenzione: questa azione non può essere annullata!</translation>
         <location filename="../src/ui/dock_widgets/pen_palette/lc_peninforegistry.cpp" line="263"/>
         <location filename="../src/ui/dock_widgets/pen_palette/lc_peninforegistry.cpp" line="298"/>
         <source>By Layer</source>
-        <translation>Da livello</translation>
+        <translation>DaLayer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/pen_palette/lc_peninforegistry.cpp" line="264"/>
         <location filename="../src/ui/dock_widgets/pen_palette/lc_peninforegistry.cpp" line="299"/>
         <source>By Block</source>
-        <translation>Da blocco</translation>
+        <translation>DaBlocco</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/pen_palette/lc_peninforegistry.cpp" line="266"/>
@@ -23469,27 +23469,27 @@ Attenzione: questa azione non può essere annullata!</translation>
     <message>
         <location filename="../src/ui/dock_widgets/pen_palette/lc_penpalettewidget.ui" line="188"/>
         <source>Update Current Pen by Active Layer&apos; Pen</source>
-        <translation>Aggiorna la penna corrente con la penna del livello attivo</translation>
+        <translation>Aggiorna la penna corrente con la penna del layer attivo</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/pen_palette/lc_penpalettewidget.ui" line="205"/>
         <source>Fill Pen Editor from Active Layer&apos;s Pen</source>
-        <translation>Compila l&apos;editor della penna con la penna del livello attivo</translation>
+        <translation>Compila l&apos;editor della penna con la penna del layer attivo</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/pen_palette/lc_penpalettewidget.ui" line="208"/>
         <source>Pick from Active Layer</source>
-        <translation>Scegli dal livello attivo</translation>
+        <translation>Scegli dal layer attivo</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/pen_palette/lc_penpalettewidget.ui" line="222"/>
         <source>Apply Editor Pen to Active Layer Pen</source>
-        <translation>Applica la penna dell&apos;editor alla penna del livello attivo</translation>
+        <translation>Applica la penna dell&apos;editor alla penna del layer attivo</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/pen_palette/lc_penpalettewidget.ui" line="225"/>
         <source>Apply To Layer</source>
-        <translation>Applica al livello</translation>
+        <translation>Applica al layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/pen_palette/lc_penpalettewidget.ui" line="239"/>
@@ -23574,7 +23574,7 @@ Attenzione: questa azione non può essere annullata!</translation>
     <message>
         <location filename="../src/ui/dock_widgets/pen_palette/lc_penpalettewidget.cpp" line="305"/>
         <source>&amp;Apply Pen To Active Layer</source>
-        <translation>&amp;Applica penna al livello attivo</translation>
+        <translation>&amp;Applica penna al layer attivo</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/pen_palette/lc_penpalettewidget.cpp" line="306"/>
@@ -24692,12 +24692,12 @@ Si noti che se si salva la penna tramite l&apos;editor senza riavvio, le penne a
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_active_pen.cpp" line="152"/>
         <source>From layer</source>
-        <translation>Dal livello</translation>
+        <translation>Dal layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_active_pen.cpp" line="152"/>
         <source>Pen of active layer becomes active pen</source>
-        <translation>Usa la penna del livello attivo come penna attiva</translation>
+        <translation>Usa la penna del layer attivo come penna attiva</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_active_pen.cpp" line="153"/>
@@ -27594,12 +27594,12 @@ Si noti che se si salva la penna tramite l&apos;editor senza riavvio, le penne a
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="60"/>
         <source>Active Layer</source>
-        <translation type="unfinished">Livello attivo</translation>
+        <translation type="unfinished">Layer attivo</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="60"/>
         <source>Active layer properties</source>
-        <translation>Proprietà del livello attivo</translation>
+        <translation>Proprietà del layer attivo</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="78"/>
@@ -27609,7 +27609,7 @@ Si noti che se si salva la penna tramite l&apos;editor senza riavvio, le penne a
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="78"/>
         <source>Currently active layer of the document</source>
-        <translation>Livello attualmente attivo nel documento</translation>
+        <translation>Layer attualmente attivo nel documento</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="101"/>
@@ -27619,7 +27619,7 @@ Si noti che se si salva la penna tramite l&apos;editor senza riavvio, le penne a
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="101"/>
         <source>Color of active layer</source>
-        <translation>Colore del livello attivo</translation>
+        <translation>Colore del layer attivo</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="122"/>
@@ -27629,7 +27629,7 @@ Si noti che se si salva la penna tramite l&apos;editor senza riavvio, le penne a
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="122"/>
         <source>Line width for active layer&apos;s pen</source>
-        <translation>Spessore della penna del livello attivo</translation>
+        <translation>Spessore della penna del layer attivo</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="144"/>
@@ -27639,7 +27639,7 @@ Si noti che se si salva la penna tramite l&apos;editor senza riavvio, le penne a
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="144"/>
         <source>Type of line for active layer&apos;s pen</source>
-        <translation>Tipo di linea della penna del livello attivo</translation>
+        <translation>Tipo di linea della penna del layer attivo</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="167"/>
@@ -27670,17 +27670,17 @@ Si noti che se si salva la penna tramite l&apos;editor senza riavvio, le penne a
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="186"/>
         <source>Type of the currently active layer of the document</source>
-        <translation>Tipo del livello attualmente attivo nel documento</translation>
+        <translation>Tipo del layer attualmente attivo nel documento</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="200"/>
         <source>Visible layer</source>
-        <translation>Livello visibile</translation>
+        <translation>Layer visibile</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="200"/>
         <source>Defines whether active layer is visible or not</source>
-        <translation>Specifica se il livello attivo è visibile</translation>
+        <translation>Specifica se il layer attivo è visibile</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="214"/>
@@ -27690,102 +27690,102 @@ Si noti che se si salva la penna tramite l&apos;editor senza riavvio, le penne a
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="214"/>
         <source>Defines whether active layer is locked or not</source>
-        <translation>Specifica se il livello attivo è bloccato</translation>
+        <translation>Specifica se il layer attivo è bloccato</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="228"/>
         <source>Printable layer</source>
-        <translation>Livello stampabile</translation>
+        <translation>Layer stampabile</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="228"/>
         <source>Defines whether active layer is printable or not</source>
-        <translation>Specifica se il livello attivo è stampabile</translation>
+        <translation>Specifica se il layer attivo è stampabile</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="243"/>
         <source>Construction layer</source>
-        <translation>Livello di costruzione</translation>
+        <translation>Layer di costruzione</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="243"/>
         <source>Defines whether active layer is construction or not</source>
-        <translation>Specifica se il livello attivo è un livello di costruzione</translation>
+        <translation>Specifica se il layer attivo è un layer di costruzione</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="265"/>
         <source>Add layer...</source>
-        <translation>Aggiungi livello...</translation>
+        <translation>Aggiungi layer...</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="265"/>
         <source>Invokes creation of the layer</source>
-        <translation>Avvia la creazione di un livello</translation>
+        <translation>Avvia la creazione di un layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="266"/>
         <source>Remove layer...</source>
-        <translation>Rimuovi livello...</translation>
+        <translation>Rimuovi layer...</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="267"/>
         <source>Invokes removal of the layer from the drawing</source>
-        <translation>Avvia la rimozione del livello dal disegno</translation>
+        <translation>Avvia la rimozione del layer dal disegno</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="268"/>
         <source>Layers list commands</source>
-        <translation>Comandi dell’elenco dei livelli</translation>
+        <translation>Comandi dell’elenco dei layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="303"/>
         <source>Unlock all layers</source>
-        <translation type="unfinished">Sblocca tutti i livelli</translation>
+        <translation type="unfinished">Sblocca tutti i layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="303"/>
         <source>All layers will be unlocked</source>
-        <translation>Tutti i livelli saranno sbloccati</translation>
+        <translation>Tutti i layer saranno sbloccati</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="304"/>
         <source>Lock other layers</source>
-        <translation>Blocca gli altri livelli</translation>
+        <translation>Blocca gli altri layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="304"/>
         <source>All layers except active one will be locked</source>
-        <translation>Tutti i livelli tranne quello attivo saranno bloccati</translation>
+        <translation>Tutti i layer tranne quello attivo saranno bloccati</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="305"/>
         <source>Layers locking commands</source>
-        <translation>Comandi di blocco dei livelli</translation>
+        <translation>Comandi di blocco dei layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="341"/>
         <source>Show all layers</source>
-        <translation type="unfinished">Mostra tutti i livelli</translation>
+        <translation type="unfinished">Mostra tutti i layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="341"/>
         <source>All layers become visible</source>
-        <translation>Tutti i livelli diventano visibili</translation>
+        <translation>Tutti i layer diventano visibili</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="342"/>
         <source>Hide other layers</source>
-        <translation>Nascondi gli altri livelli</translation>
+        <translation>Nascondi gli altri layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="342"/>
         <source>All layers except active one will be hidden</source>
-        <translation>Tutti i livelli tranne quello attivo saranno nascosti</translation>
+        <translation>Tutti i layer tranne quello attivo saranno nascosti</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/property_sheet/metaentity/entities/document/lc_propertiesprovider_graphic_layer.cpp" line="343"/>
         <source>Layers visibility commands</source>
-        <translation>Comandi di visibilità dei livelli</translation>
+        <translation>Comandi di visibilità dei layer</translation>
     </message>
 </context>
 <context>
@@ -30877,7 +30877,7 @@ Si noti che se si salva la penna tramite l&apos;editor senza riavvio, le penne a
     <message>
         <location filename="../src/ui/dock_widgets/entity_info/lc_quickinfoentitydata.cpp" line="533"/>
         <source>Layer</source>
-        <translation>Livello</translation>
+        <translation>Layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/entity_info/lc_quickinfoentitydata.cpp" line="538"/>
@@ -31235,7 +31235,7 @@ Si noti che se si salva la penna tramite l&apos;editor senza riavvio, le penne a
         <source>
 Layer: </source>
         <translation>
-Livello: </translation>
+Layer: </translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/entity_info/lc_quickinfoentitydata.cpp" line="573"/>
@@ -33390,12 +33390,12 @@ p, li { white-space: pre-wrap; }
     <message>
         <location filename="../src/ui/action_options/modify/lc_rotate_2_options_filler.cpp" line="94"/>
         <source>Current layer</source>
-        <translation>Livello corrente</translation>
+        <translation>Layer corrente</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/modify/lc_rotate_2_options_filler.cpp" line="95"/>
         <source>If checked, created entities will be placed into current layer, otherwise they will be in original layers</source>
-        <translation>Se selezionata, le entità create vengono collocate sul livello corrente; altrimenti restano nei livelli originali.</translation>
+        <translation>Se selezionata, le entità create vengono collocate sul layer corrente; altrimenti restano nei layer originali.</translation>
     </message>
 </context>
 <context>
@@ -33468,12 +33468,12 @@ p, li { white-space: pre-wrap; }
     <message>
         <location filename="../src/ui/action_options/modify/lc_rotate_2_options_widget.ui" line="208"/>
         <source>Specifies whetether copies will be inserted to current or original layer</source>
-        <translation type="unfinished">Specifica se le copie saranno inserite nel livello corrente o in quello originale</translation>
+        <translation type="unfinished">Specifica se le copie saranno inserite nel layer corrente o in quello originale</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/modify/lc_rotate_2_options_widget.ui" line="211"/>
         <source>Use Current Layer</source>
-        <translation type="unfinished">Usa livello corrente</translation>
+        <translation type="unfinished">Usa layer corrente</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/modify/lc_rotate_2_options_widget.ui" line="218"/>
@@ -33626,12 +33626,12 @@ p, li { white-space: pre-wrap; }
     <message>
         <location filename="../src/ui/action_options/modify/lc_rotate_options_filler.cpp" line="140"/>
         <source>Current layer</source>
-        <translation>Livello corrente</translation>
+        <translation>Layer corrente</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/modify/lc_rotate_options_filler.cpp" line="141"/>
         <source>If checked, created entities will be placed into current layer, otherwise they will be in original layers</source>
-        <translation>Se selezionata, le entità create vengono collocate sul livello corrente; altrimenti restano nei livelli originali.</translation>
+        <translation>Se selezionata, le entità create vengono collocate sul layer corrente; altrimenti restano nei layer originali.</translation>
     </message>
 </context>
 <context>
@@ -33714,12 +33714,12 @@ p, li { white-space: pre-wrap; }
     <message>
         <location filename="../src/ui/action_options/modify/lc_rotate_options_widget.ui" line="209"/>
         <source>If checked, new enties will be placed on current layer, otherwise they will be in original layers.</source>
-        <translation type="unfinished">Se selezionato, le nuove entità saranno collocate sul livello corrente, altrimenti saranno collocate sui livelli originali.</translation>
+        <translation type="unfinished">Se selezionato, le nuove entità saranno collocate sul layer corrente, altrimenti saranno collocate sui layer originali.</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/modify/lc_rotate_options_widget.ui" line="212"/>
         <source>Use Current Layer</source>
-        <translation type="unfinished">Usa livello corrente</translation>
+        <translation type="unfinished">Usa layer corrente</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/modify/lc_rotate_options_widget.ui" line="219"/>
@@ -33914,7 +33914,7 @@ p, li { white-space: pre-wrap; }
     <message>
         <location filename="../src/ui/action_options/modify/lc_scale_options_filler.cpp" line="97"/>
         <source>Current layer</source>
-        <translation>Livello corrente</translation>
+        <translation>Layer corrente</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/modify/lc_scale_options_filler.cpp" line="98"/>
@@ -33957,12 +33957,12 @@ p, li { white-space: pre-wrap; }
     <message>
         <location filename="../src/ui/action_options/modify/lc_scale_options_widget.ui" line="83"/>
         <source>If checked, created entities will be placed to current layer. Otherwise, they will be placed to original layers. </source>
-        <translation type="unfinished">Se selezionato, le entità create saranno collocate sul livello corrente. In caso contrario, saranno collocate sui livelli originali. </translation>
+        <translation type="unfinished">Se selezionato, le entità create saranno collocate sul layer corrente. In caso contrario, saranno collocate sui layer originali. </translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/modify/lc_scale_options_widget.ui" line="86"/>
         <source>Use Current Layer</source>
-        <translation type="unfinished">Usa livello corrente</translation>
+        <translation type="unfinished">Usa layer corrente</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/modify/lc_scale_options_widget.ui" line="107"/>
@@ -34685,12 +34685,12 @@ p, li { white-space: pre-wrap; }
     <message>
         <location filename="../src/ui/action_options/spline/lc_spline_explode_options_filler.cpp" line="76"/>
         <source>Current layer</source>
-        <translation>Livello corrente</translation>
+        <translation>Layer corrente</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/spline/lc_spline_explode_options_filler.cpp" line="77"/>
         <source>If checked, created entities will be placed on current layer, otherwise they will be placed into original layers.</source>
-        <translation type="unfinished">Se selezionato, le entità create saranno collocate sul livello corrente, altrimenti saranno collocate sui livelli originali.</translation>
+        <translation type="unfinished">Se selezionato, le entità create saranno collocate sul layer corrente, altrimenti saranno collocate sui layer originali.</translation>
     </message>
 </context>
 <context>
@@ -34728,12 +34728,12 @@ p, li { white-space: pre-wrap; }
     <message>
         <location filename="../src/ui/action_options/spline/lc_spline_explode_options_widget.ui" line="73"/>
         <source>If checked, created entities will be placed on current layer, otherwise they will be placed into original layers.</source>
-        <translation type="unfinished">Se selezionato, le entità create saranno collocate sul livello corrente, altrimenti saranno collocate sui livelli originali.</translation>
+        <translation type="unfinished">Se selezionato, le entità create saranno collocate sul layer corrente, altrimenti saranno collocate sui layer originali.</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/spline/lc_spline_explode_options_widget.ui" line="76"/>
         <source>Use Current Layer</source>
-        <translation type="unfinished">Usa livello corrente</translation>
+        <translation type="unfinished">Usa layer corrente</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/spline/lc_spline_explode_options_widget.ui" line="83"/>
@@ -34811,12 +34811,12 @@ p, li { white-space: pre-wrap; }
     <message>
         <location filename="../src/ui/action_options/spline/lc_spline_from_polyline_options_filler.cpp" line="70"/>
         <source>Current layer</source>
-        <translation>Livello corrente</translation>
+        <translation>Layer corrente</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/spline/lc_spline_from_polyline_options_filler.cpp" line="71"/>
         <source>If checked, created entities will be placed on current layer, otherwise they will be placed into original layers.</source>
-        <translation type="unfinished">Se selezionato, le entità create saranno collocate sul livello corrente, altrimenti saranno collocate sui livelli originali.</translation>
+        <translation type="unfinished">Se selezionato, le entità create saranno collocate sul layer corrente, altrimenti saranno collocate sui layer originali.</translation>
     </message>
 </context>
 <context>
@@ -34829,12 +34829,12 @@ p, li { white-space: pre-wrap; }
     <message>
         <location filename="../src/ui/action_options/spline/lc_spline_from_polyline_options_widget.ui" line="32"/>
         <source>If checked, created entities will be placed on current layer, otherwise they will be placed into original layers.</source>
-        <translation type="unfinished">Se selezionato, le entità create saranno collocate sul livello corrente, altrimenti saranno collocate sui livelli originali.</translation>
+        <translation type="unfinished">Se selezionato, le entità create saranno collocate sul layer corrente, altrimenti saranno collocate sui layer originali.</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/spline/lc_spline_from_polyline_options_widget.ui" line="35"/>
         <source>User Current Layer</source>
-        <translation type="unfinished">Usa livello corrente</translation>
+        <translation type="unfinished">Usa layer corrente</translation>
     </message>
     <message>
         <location filename="../src/ui/action_options/spline/lc_spline_from_polyline_options_widget.ui" line="42"/>
@@ -35637,7 +35637,7 @@ p, li { white-space: pre-wrap; }
     <message>
         <location filename="../src/ui/main/init/lc_toolbarfactory.cpp" line="216"/>
         <source>Entity&apos;s Layer</source>
-        <translation>Livello dell&apos;entità</translation>
+        <translation>Layer dell&apos;entità</translation>
     </message>
     <message>
         <location filename="../src/ui/main/init/lc_toolbarfactory.cpp" line="250"/>
@@ -36291,7 +36291,7 @@ Attenzione: questa azione non può essere annullata!</translation>
         <location filename="../src/ui/main/init/lc_widgetfactory.cpp" line="188"/>
         <location filename="../src/ui/main/init/lc_widgetfactory.cpp" line="188"/>
         <source>Layers</source>
-        <translation>Livelli</translation>
+        <translation>Layer</translation>
     </message>
     <message>
         <location filename="../src/ui/main/init/lc_widgetfactory.cpp" line="201"/>
@@ -36312,7 +36312,7 @@ Attenzione: questa azione non può essere annullata!</translation>
         <location filename="../src/ui/main/init/lc_widgetfactory.cpp" line="236"/>
         <location filename="../src/ui/main/init/lc_widgetfactory.cpp" line="236"/>
         <source>Layers Tree</source>
-        <translation>Albero dei livelli</translation>
+        <translation>Albero dei layer</translation>
     </message>
     <message>
         <location filename="../src/ui/main/init/lc_widgetfactory.cpp" line="261"/>
@@ -36393,7 +36393,7 @@ Attenzione: questa azione non può essere annullata!</translation>
     <message>
         <location filename="../src/ui/main/init/lc_widgetfactory.cpp" line="540"/>
         <source>Active Layer</source>
-        <translation>Livello attivo</translation>
+        <translation>Layer attivo</translation>
     </message>
     <message>
         <location filename="../src/ui/main/init/lc_widgetfactory.cpp" line="542"/>
@@ -37025,12 +37025,12 @@ The original opens in a separate document. Mixed encodings and raw metadata are 
     <message>
         <location filename="../src/ui/components/status_bar/qg_activelayername.ui" line="105"/>
         <source>Name of Current Active Layer</source>
-        <translation>Nome del livello attivo corrente</translation>
+        <translation>Nome del layer attivo corrente</translation>
     </message>
     <message>
         <location filename="../src/ui/components/status_bar/qg_activelayername.ui" line="80"/>
         <source>Current Layer</source>
-        <translation>Livello corrente</translation>
+        <translation>Layer corrente</translation>
     </message>
     <message>
         <location filename="../src/ui/components/status_bar/qg_activelayername.cpp" line="90"/>
@@ -37095,12 +37095,12 @@ The original opens in a separate document. Mixed encodings and raw metadata are 
         <location filename="../src/ui/components/comboboxes/qg_colorbox.cpp" line="100"/>
         <location filename="../src/ui/components/comboboxes/qg_colorbox.cpp" line="276"/>
         <source>By Layer</source>
-        <translation>Da livello</translation>
+        <translation>DaLayer</translation>
     </message>
     <message>
         <location filename="../src/ui/components/comboboxes/qg_colorbox.cpp" line="101"/>
         <source>By Block</source>
-        <translation>Da blocco</translation>
+        <translation>DaBlocco</translation>
     </message>
     <message>
         <location filename="../src/ui/components/comboboxes/qg_colorbox.cpp" line="108"/>
@@ -37457,12 +37457,12 @@ The original opens in a separate document. Mixed encodings and raw metadata are 
     <message>
         <location filename="../src/ui/dialogs/entity/qg_dlg_attributes.ui" line="44"/>
         <source>Layer:</source>
-        <translation>Livello:</translation>
+        <translation>Layer:</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/entity/qg_dlg_attributes.ui" line="54"/>
         <source>Layer to apply</source>
-        <translation>Livello da applicare</translation>
+        <translation>Layer da applicare</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/entity/qg_dlg_attributes.ui" line="69"/>
@@ -37603,7 +37603,7 @@ Ciò modifica ricorsivamente tutte le istanze del blocco stesso.</translation>
     <message>
         <location filename="../src/ui/dialogs/entity/qg_dlg_mtext.ui" line="51"/>
         <source>Layer:</source>
-        <translation>Livello:</translation>
+        <translation>Layer:</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/entity/qg_dlg_mtext.ui" line="241"/>
@@ -37673,7 +37673,7 @@ Ciò modifica ricorsivamente tutte le istanze del blocco stesso.</translation>
     <message>
         <location filename="../src/ui/dialogs/entity/qg_dlg_mtext.ui" line="70"/>
         <source>Layer of MText</source>
-        <translation>Livello del testo multilinea</translation>
+        <translation>Layer del testo multilinea</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/entity/qg_dlg_mtext.ui" line="144"/>
@@ -40099,7 +40099,7 @@ Ciò modifica ricorsivamente tutte le istanze del blocco stesso.</translation>
     <message>
         <location filename="../src/ui/dialogs/settings/options_general/qg_dlgoptionsgeneral.ui" line="5074"/>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;When enabled, activating a layer would modify all selected entities to that new layer. To change layer of multiple entities: first select needed entities; activate a layer in the layer widget. This makes all selected entities modified to belong to the new layer.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Se abilitato, attivare un livello sposta tutte le entità selezionate sul nuovo livello. Per cambiare livello a molte entità prima selezionale e poi attiva il livello sul pannello.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Se abilitato, attivare un layer sposta tutte le entità selezionate sul nuovo layer. Per cambiare layer a molte entità prima selezionale e poi attiva il layer sul pannello.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/settings/options_general/qg_dlgoptionsgeneral.ui" line="5934"/>
@@ -41220,7 +41220,7 @@ Ciò modifica ricorsivamente tutte le istanze del blocco stesso.</translation>
     <message>
         <location filename="../src/ui/dialogs/settings/options_general/qg_dlgoptionsgeneral.ui" line="5077"/>
         <source>Modify layer of selected entities, at layer activation</source>
-        <translation>Modifica il livello delle entità selezionate all&apos;attivazione di un livello</translation>
+        <translation>Modifica il layer delle entità selezionate all&apos;attivazione di un layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/settings/options_general/qg_dlgoptionsgeneral.ui" line="5490"/>
@@ -41563,7 +41563,7 @@ Ciò modifica ricorsivamente tutte le istanze del blocco stesso.</translation>
     <message>
         <location filename="../src/ui/dialogs/settings/options_general/qg_dlgoptionsgeneral.ui" line="5417"/>
         <source>If selected, menu will include top-level items for drawing tools. Otherwise, they will under the same menu item. </source>
-        <translation>Se selezionato, il menu includerà elementi di alto livello per strumenti di disegno. Altrimenti, saranno sotto la stessa voce del menu.</translation>
+        <translation>Se selezionato, il menu includerà elementi di alto layer per strumenti di disegno. Altrimenti, saranno sotto la stessa voce del menu.</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/settings/options_general/qg_dlgoptionsgeneral.ui" line="5420"/>
@@ -42418,17 +42418,17 @@ Ciò modifica ricorsivamente tutte le istanze del blocco stesso.</translation>
     <message>
         <location filename="../src/ui/dialogs/file/export/makercam/qg_dlgoptionsmakercam.ui" line="44"/>
         <source>Layers</source>
-        <translation>Livelli</translation>
+        <translation>Layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/file/export/makercam/qg_dlgoptionsmakercam.ui" line="85"/>
         <source>Export invisible layers</source>
-        <translation>Esporta livelli invisibili</translation>
+        <translation>Esporta layer invisibili</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/file/export/makercam/qg_dlgoptionsmakercam.ui" line="92"/>
         <source>Export visible construction layers</source>
-        <translation>Esporta livelli di costruzione visibili</translation>
+        <translation>Esporta layer di costruzione visibili</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/file/export/makercam/qg_dlgoptionsmakercam.ui" line="104"/>
@@ -42762,7 +42762,7 @@ così il valore di passaggio predefinito richiesto per la cottura</translation>
     <message>
         <location filename="../src/ui/dialogs/entity/qg_dlg_text.ui" line="197"/>
         <source>Layer of text</source>
-        <translation>Livello del testo</translation>
+        <translation>Layer del testo</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/entity/qg_dlg_text.ui" line="261"/>
@@ -43357,7 +43357,7 @@ così il valore di passaggio predefinito richiesto per la cottura</translation>
     <message>
         <location filename="../src/ui/dialogs/entity/qg_dlg_text.ui" line="178"/>
         <source>Layer:</source>
-        <translation>Livello:</translation>
+        <translation>Layer:</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/entity/qg_dlg_text.ui" line="240"/>
@@ -43737,12 +43737,12 @@ così il valore di passaggio predefinito richiesto per la cottura</translation>
     <message>
         <location filename="../src/ui/dialogs/actions/qg_layerdialog.ui" line="20"/>
         <source>Layer Settings</source>
-        <translation>Impostazioni livello</translation>
+        <translation>Impostazioni layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/actions/qg_layerdialog.ui" line="46"/>
         <source>Layer Name:</source>
-        <translation>Nome livello:</translation>
+        <translation>Nome layer:</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/actions/qg_layerdialog.cpp" line="63"/>
@@ -43753,13 +43753,13 @@ così il valore di passaggio predefinito richiesto per la cottura</translation>
         <location filename="../src/ui/dialogs/actions/qg_layerdialog.ui" line="29"/>
         <source>A Construction Layer has entities of infinite straight lines intended to be used for geometric construction.
 The contents of a Construction Layer should not appear in printout.</source>
-        <translation>Un livello di costruzione contiene entità costituite da linee rette infinite, destinate alla costruzione geometrica.
-Il contenuto di un livello di costruzione non dovrebbe apparire in stampa.</translation>
+        <translation>Un layer di costruzione contiene entità costituite da linee rette infinite, destinate alla costruzione geometrica.
+Il contenuto di un layer di costruzione non dovrebbe apparire in stampa.</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/actions/qg_layerdialog.ui" line="33"/>
         <source>Construction Layer</source>
-        <translation>Livello di costruzione</translation>
+        <translation>Layer di costruzione</translation>
     </message>
 </context>
 <context>
@@ -43767,7 +43767,7 @@ Il contenuto di un livello di costruzione non dovrebbe apparire in stampa.</tran
     <message>
         <location filename="../src/ui/dock_widgets/layer_widget/qg_layerwidget.cpp" line="298"/>
         <source>Looking for matching layer names</source>
-        <translation>Cerca nomi di livello uguali</translation>
+        <translation>Cerca nomi di layer uguali</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layer_widget/qg_layerwidget.cpp" line="296"/>
@@ -43804,12 +43804,12 @@ Il contenuto di un livello di costruzione non dovrebbe apparire in stampa.</tran
         <location filename="../src/ui/components/comboboxes/qg_linetypebox.cpp" line="83"/>
         <location filename="../src/ui/components/comboboxes/qg_linetypebox.cpp" line="189"/>
         <source>By Layer</source>
-        <translation>Da livello</translation>
+        <translation>DaLayer</translation>
     </message>
     <message>
         <location filename="../src/ui/components/comboboxes/qg_linetypebox.cpp" line="84"/>
         <source>By Block</source>
-        <translation>Da blocco</translation>
+        <translation>DaBlocco</translation>
     </message>
     <message>
         <location filename="../src/ui/components/comboboxes/qg_linetypebox.cpp" line="87"/>
@@ -44154,7 +44154,7 @@ p, li { white-space: pre-wrap; }
     <message>
         <location filename="../src/ui/components/comboboxes/qg_widthbox.cpp" line="239"/>
         <source>By Layer</source>
-        <translation>Da livello</translation>
+        <translation>DaLayer</translation>
     </message>
 </context>
 <context>
@@ -44173,17 +44173,17 @@ p, li { white-space: pre-wrap; }
         <location filename="../src/ui/dialogs/qg_dialogfactory.cpp" line="240"/>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="1739"/>
         <source>Remove Layer</source>
-        <translation>Rimuovi livello</translation>
+        <translation>Rimuovi layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/qg_dialogfactory.cpp" line="183"/>
         <source>Layer &quot;%1&quot; can never be removed.</source>
-        <translation>Il livello &quot;%1&quot; non può mai essere rimosso.</translation>
+        <translation>Il layer &quot;%1&quot; non può mai essere rimosso.</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/qg_dialogfactory.cpp" line="304"/>
         <source>Layer Dialog</source>
-        <translation>Finestra livello</translation>
+        <translation>Finestra layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/qg_dialogfactory.cpp" line="406"/>
@@ -44201,40 +44201,40 @@ p, li { white-space: pre-wrap; }
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layerdialog_ex.cpp" line="264"/>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layerdialog_ex.cpp" line="308"/>
         <source>Layer Properties</source>
-        <translation>Proprietà livello</translation>
+        <translation>Proprietà layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/actions/qg_layerdialog.cpp" line="84"/>
         <source>Layer with a name &quot;%1&quot; already exists. Please specify a different name.</source>
-        <translation>Livello &quot;%1&quot; già esistente, specificare un nome differente.</translation>
+        <translation>Layer &quot;%1&quot; già esistente, specificare un nome differente.</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/qg_dialogfactory.cpp" line="173"/>
         <source>Layer &quot;%1&quot; and all entities on it will be removed.
 This action can NOT be undone.</source>
-        <translation>Il livello &quot;%1&quot; e tutte le entità in esso contenute saranno rimossi.
+        <translation>Il layer &quot;%1&quot; e tutte le entità in esso contenute saranno rimossi.
 Questo NON può essere annullato.</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/qg_dialogfactory.cpp" line="240"/>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="1739"/>
         <source>Layer &quot;0&quot; can never be removed.</source>
-        <translation>Il livello &quot;0&quot; non può mai essere rimosso.</translation>
+        <translation>Il layer &quot;0&quot; non può mai essere rimosso.</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/ui/dialogs/qg_dialogfactory.cpp" line="248"/>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="1787"/>
         <source>Remove %n layer(s)</source>
         <translation>
-            <numerusform>Rimuovi %n livello</numerusform>
-            <numerusform>Rimuovi %n livelli</numerusform>
+            <numerusform>Rimuovi %n layer</numerusform>
+            <numerusform>Rimuovi %n layer</numerusform>
         </translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/qg_dialogfactory.cpp" line="251"/>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="1788"/>
         <source>Listed layers and all entities on them will be removed.</source>
-        <translation>I livelli elencati e tutte le entità in essi contenute saranno rimossi.</translation>
+        <translation>I layer elencati e tutte le entità in essi contenute saranno rimossi.</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/qg_dialogfactory.cpp" line="253"/>
@@ -44245,13 +44245,13 @@ Questo NON può essere annullato.</translation>
     <message>
         <location filename="../src/ui/dialogs/qg_dialogfactory.cpp" line="257"/>
         <source>Warning: layer &quot;0&quot; can never be removed.</source>
-        <translation>Attenzione: il livello &quot;0&quot; non può mai essere rimosso.</translation>
+        <translation>Attenzione: il layer &quot;0&quot; non può mai essere rimosso.</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/qg_dialogfactory.cpp" line="260"/>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="1790"/>
         <source>Layers for removal:</source>
-        <translation>Livelli da rimuovere:</translation>
+        <translation>Layer da rimuovere:</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/ui/dialogs/qg_dialogfactory.cpp" line="463"/>
@@ -44274,7 +44274,7 @@ Questo NON può essere annullato.</translation>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layerdialog_ex.cpp" line="230"/>
         <source>Layer empty name is not allowed.</source>
-        <translation>Il nome del livello non può essere vuoto.</translation>
+        <translation>Il nome del layer non può essere vuoto.</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layerdialog_ex.cpp" line="265"/>
@@ -44286,7 +44286,7 @@ Questo NON può essere annullato.</translation>
         <source>Attempt to create layer with duplicating name. Duplicated layer name is 
 [%1].
 Please specify a different name.</source>
-        <translation>Tentativo di creare un livello con un nome duplicato. Il nome di livello duplicato è 
+        <translation>Tentativo di creare un layer con un nome duplicato. Il nome di layer duplicato è 
 [%1].
 Si prega di specificare un nome diverso.</translation>
     </message>
@@ -44300,42 +44300,42 @@ Si prega di specificare un nome diverso.</translation>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreeoptionsdialog.cpp" line="143"/>
         <source>Layer list separator string is empty. It will not be possible to build layers tree.
 Please specify a different value.</source>
-        <translation>La stringa del separatore dell&apos;elenco dei livelli è vuota. Non sarà possibile costruire l&apos;albero dei livelli.
+        <translation>La stringa del separatore dell&apos;elenco dei layer è vuota. Non sarà possibile costruire l&apos;albero dei layer.
 Si prega di specificare un valore diverso.</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="962"/>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="972"/>
         <source>Remove empty layers</source>
-        <translation>Rimuovi livelli vuoti</translation>
+        <translation>Rimuovi layer vuoti</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="963"/>
         <source>Layer(s) without entities found, yet they are filtered and not visible.
 
 Clear filtering mask and repeat.</source>
-        <translation>Trovati livelli senza entità, ma sono filtrati e non visibili.
+        <translation>Trovati layer senza entità, ma sono filtrati e non visibili.
 
 Cancellare il filtro e ripetere.</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="973"/>
         <source>No layers without entities found, nothing to remove.</source>
-        <translation>Nessun livello senza entità trovato, niente da rimuovere.</translation>
+        <translation>Nessun layer senza entità trovato, niente da rimuovere.</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="1116"/>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="1161"/>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="1169"/>
         <source>Add Layer</source>
-        <translation>Aggiungi livello</translation>
+        <translation>Aggiungi layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="1117"/>
         <source>Such child layer already exist for 
 [%1].
 Please specify a different name.</source>
-        <translation>Un livello figlio di questo tipo esiste già per 
+        <translation>Un layer figlio di questo tipo esiste già per 
 [%1].
 Si prega di specificare un nome diverso.</translation>
     </message>
@@ -44344,7 +44344,7 @@ Si prega di specificare un nome diverso.</translation>
         <source>Such child layer already exist for 
 [%1].
 </source>
-        <translation>Un livello figlio di questo tipo esiste già per 
+        <translation>Un layer figlio di questo tipo esiste già per 
 [%1].
 </translation>
     </message>
@@ -44352,7 +44352,7 @@ Si prega di specificare un nome diverso.</translation>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="1170"/>
         <source>Dimensional layer may be added only for normal active layer.
 </source>
-        <translation>Un livello quote può essere aggiunto solo a un livello attivo normale.
+        <translation>Un layer quote può essere aggiunto solo a un layer attivo normale.
 </translation>
     </message>
     <message>
@@ -44372,17 +44372,17 @@ Si prega di specificare un nome diverso.</translation>
 If Yes - entities with &quot;By Layer&quot; pens will look on new layer exactly as on previous layers and &quot;By Layer&quot; value will be replaced by resolved pens.
 
 If No - &quot;By Layer&quot; values remains and so pen of target layer will define pen for such entities.</source>
-        <translation>Sostituire il valore &quot;Da livello&quot; con i valori dei livelli di origine?
+        <translation>Sostituire il valore &quot;DaLayer&quot; con i valori dei layer di origine?
 
-Se Sì — le entità con penne &quot;Da livello&quot; avranno sul nuovo livello esattamente lo stesso aspetto che avevano sui livelli precedenti e il valore &quot;Da livello&quot; sarà sostituito dalle penne risolte.
+Se Sì — le entità con penne &quot;DaLayer&quot; avranno sul nuovo layer esattamente lo stesso aspetto che avevano sui layer precedenti e il valore &quot;DaLayer&quot; sarà sostituito dalle penne risolte.
 
-Se No — i valori &quot;Da livello&quot; rimangono e quindi la penna del livello di destinazione definirà la penna di tali entità.</translation>
+Se No — i valori &quot;DaLayer&quot; rimangono e quindi la penna del layer di destinazione definirà la penna di tali entità.</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="1805"/>
         <location filename="../src/ui/dock_widgets/layers_tree/lc_layertreewidget.cpp" line="1863"/>
         <source>Layer DialogEx</source>
-        <translation>Dialogo livelli</translation>
+        <translation>Dialogo layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/pen_palette/lc_penpaletteoptionsdialog.cpp" line="202"/>
@@ -44435,20 +44435,20 @@ Si prega di specificare un valore diverso.</translation>
     <message>
         <location filename="../src/ui/dock_widgets/pen_palette/lc_penpalettewidget.cpp" line="1453"/>
         <source>There are no entities that matches pen on visible layers.</source>
-        <translation>Non ci sono entità che corrispondono alla penna sui livelli visibili.</translation>
+        <translation>Non ci sono entità che corrispondono alla penna sui layer visibili.</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/pen_palette/lc_penpalettewidget.cpp" line="1454"/>
         <source>Such entities exist on frozen layers.
 </source>
-        <translation>Tali entità esistono su livelli congelati.
+        <translation>Tali entità esistono su layer congelati.
 </translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/pen_palette/lc_penpalettewidget.cpp" line="1455"/>
         <source>Such entities exist on locked layers.
 </source>
-        <translation>Tali entità esistono su livelli bloccati.
+        <translation>Tali entità esistono su layer bloccati.
 </translation>
     </message>
     <message>
@@ -46162,7 +46162,7 @@ Vuoi sovrascrivere?</translation>
     <message>
         <location filename="../src/actions/dock_widgets/layer/lc_actionlayersexport.cpp" line="77"/>
         <source>No %1 layers found</source>
-        <translation>Nessun livello %1 trovato</translation>
+        <translation>Nessun layer %1 trovato</translation>
     </message>
     <message>
         <location filename="../src/cmd/lc_commandItems.h" line="95"/>
@@ -48536,7 +48536,7 @@ Vuoi sovrascrivere?</translation>
     <message>
         <location filename="../src/ui/dialogs/file/export/layers/lc_filedialogservice.cpp" line="195"/>
         <source>Combine all layers</source>
-        <translation>Combina tutti i livelli</translation>
+        <translation>Combina tutti i layer</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/file/export/layers/lc_exportlayersdialogservice.cpp" line="180"/>
@@ -48595,13 +48595,13 @@ Vuoi sovrascrivere?</translation>
         <location filename="../src/ui/components/comboboxes/qg_widthbox.cpp" line="50"/>
         <location filename="../src/ui/dock_widgets/pen_palette/lc_peninforegistry.cpp" line="206"/>
         <source>By Layer</source>
-        <translation>Da livello</translation>
+        <translation>DaLayer</translation>
     </message>
     <message>
         <location filename="../src/ui/components/comboboxes/qg_widthbox.cpp" line="56"/>
         <location filename="../src/ui/dock_widgets/pen_palette/lc_peninforegistry.cpp" line="209"/>
         <source>By Block</source>
-        <translation>Da blocco</translation>
+        <translation>DaBlocco</translation>
     </message>
     <message>
         <location filename="../src/ui/dock_widgets/pen_palette/lc_peninforegistry.cpp" line="212"/>
@@ -48781,7 +48781,7 @@ Vuoi sovrascrivere?</translation>
     <message>
         <location filename="../src/lib/engine/document/rs_graphic.cpp" line="418"/>
         <source>Layer &quot;0&quot; can never be removed.</source>
-        <translation type="unfinished">Il livello &quot;0&quot; non può mai essere rimosso.</translation>
+        <translation type="unfinished">Il layer &quot;0&quot; non può mai essere rimosso.</translation>
     </message>
     <message>
         <location filename="../src/lib/engine/document/rs_graphic.cpp" line="668"/>
@@ -50708,22 +50708,22 @@ Fine: (%8 , %9)</translation>
     <message>
         <location filename="../src/actions/dock_widgets/layer/lc_actionentitylayertoggle.cpp" line="80"/>
         <source>Select entity to activate layer</source>
-        <translation>Selezionare un'entità per attivarne il livello</translation>
+        <translation>Selezionare un'entità per attivarne il layer</translation>
     </message>
     <message>
         <location filename="../src/actions/dock_widgets/layer/lc_actionentitylayertoggle.cpp" line="84"/>
         <source>Select entity to toggle layer lock</source>
-        <translation>Selezionare un'entità per bloccare o sbloccare il suo livello</translation>
+        <translation>Selezionare un'entità per bloccare o sbloccare il suo layer</translation>
     </message>
     <message>
         <location filename="../src/actions/dock_widgets/layer/lc_actionentitylayertoggle.cpp" line="88"/>
         <source>Select entity to hide other layers</source>
-        <translation>Selezionare un'entità per nascondere gli altri livelli</translation>
+        <translation>Selezionare un'entità per nascondere gli altri layer</translation>
     </message>
     <message>
         <location filename="../src/actions/dock_widgets/layer/lc_actionentitylayertoggle.cpp" line="92"/>
         <source>Select entity to toggle layer visibility</source>
-        <translation>Selezionare un'entità per mostrare o nascondere il suo livello</translation>
+        <translation>Selezionare un'entità per mostrare o nascondere il suo layer</translation>
     </message>
 </context>
 </TS>
