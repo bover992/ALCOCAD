@@ -199,9 +199,11 @@ void QG_CommandWidget::setCommand(const QString& cmd) const {
     if (cmd.isEmpty()) {
         lCommand->setText(QString());
         lCommand->hide();
+        leCommand->setPlaceholderText(tr("Digitare un comando"));
         return;
     }
     lCommand->show();
+    leCommand->setPlaceholderText(QString());
     {
         if (!cmd.endsWith(":")) {
             lCommand->setText(cmd + ":");

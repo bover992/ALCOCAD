@@ -28,6 +28,7 @@
 #include <QKeyEvent>
 #include "rs_actionselectbase.h"
 #include "qg_actionhandler.h"
+#include "lc_acadaliases.h"
 
 #include "lc_action.h"
 #include "lc_actionhandlerfactory.h"
@@ -82,11 +83,17 @@ void QG_ActionHandler::promoteCommandIfNeeded(const RS2::ActionType id) const {
             const bool promoteCommands = LC_GET_ONE_BOOL("CommandsPromotion", "PromoteCommands", true);
             if (promoteCommands) {
                 // fixme - sand - more details are needed (like aliases)
-                const QString command = RS_COMMANDS->getCommandForAction(id);
+                // ALCOCAD: come AutoCAD, "Comando: LINEA" col nome italiano
+                QString acadName;
+                for (const auto& group : lc_acad::g_acadAliases) {
+                    if (group.action == id && group.names.size() > 0) {
+                        acadName = QString::fromUtf8(*group.names.begin()).toUpper();
+                        break;
+                    }
+                }
+                const QString command = acadName.isEmpty() ? RS_COMMANDS->getCommandForAction(id) : acadName;
                 if (!command.isEmpty()) {
-                    const auto actionName = action->text().remove("&");
-                    // fixme - probably the exact way of notification should be isolated from there (say, support notification banners too)
-                    QC_ApplicationWindow::getAppWindow()->commandMessage( QObject::tr("%2 - command for \"%1\"").arg(actionName).arg(command));
+                    QC_ApplicationWindow::getAppWindow()->commandMessage(QObject::tr("Comando: %1").arg(command));
                 }
             }
         }
