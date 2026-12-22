@@ -14019,10 +14019,11 @@ bool DRW_MLineStyle::parseCode(int code, const std::unique_ptr<dxfReader>& reade
             elements.back().color = reader->getInt32();
         break;
     case 51:
-        startAngle = reader->getDouble();
+        // ALCOCAD: nel DXF in gradi, in memoria (come nel DWG) in radianti.
+        startAngle = reader->getDouble() * 3.14159265358979323846 / 180.0;
         break;
     case 52:
-        endAngle = reader->getDouble();
+        endAngle = reader->getDouble() * 3.14159265358979323846 / 180.0;
         break;
     case 71:
         break;  //element count; elements are appended on each 49

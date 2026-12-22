@@ -9,6 +9,7 @@
 #include <QFile>
 #include <QSaveFile>
 #include <QSet>
+#include <QHash>
 #include <QStringList>
 #include <cmath>
 #include <vector>
@@ -128,7 +129,8 @@ int sanitizeForAutoCAD(const QString& path) {
     }
     for (int i = 0; i < n; ++i) {
         const Rec& r = recs[static_cast<size_t>(i)];
-        if (r.section == "OBJECTS" && (r.type == "SORTENTSTABLE" || r.type == "EVALUATION_GRAPH")) {
+        if (r.section == "OBJECTS" && (r.type == "SORTENTSTABLE" || r.type == "EVALUATION_GRAPH" ||
+                                       r.type == "RAPIDRTRENDERSETTINGS")) {
             removed[static_cast<size_t>(i)] = true;
         }
         if (r.type == "INSERT") {
@@ -186,6 +188,76 @@ int sanitizeForAutoCAD(const QString& path) {
     for (int i = 0; i < n; ++i) {
         if (!removed[static_cast<size_t>(i)] && !recs[static_cast<size_t>(i)].handle.isEmpty()) {
             live.insert(recs[static_cast<size_t>(i)].handle);
+        }
+    }
+    // Oggetti appesi direttamente al dizionario radice senza una voce che li
+    // nomini (materiali, variabili raster, impostazioni di stampa): AutoCAD
+    // li vuole nei loro dizionari standard.
+    int rootIdx = -1;
+    for (int i = 0; i < n; ++i) {
+        const Rec& r = recs[static_cast<size_t>(i)];
+        if (!removed[static_cast<size_t>(i)] && r.section == "OBJECTS" && r.type == "DICTIONARY") {
+            rootIdx = i;
+            break;
+        }
+    }
+    QHash<int, QByteArray> newOwner;
+    std::vector<std::pair<QByteArray, QByteArray>> addRootEntries;
+    QByteArray extraObjects;
+    quint64 maxHandle = 0;
+    for (const Rec& r : recs) {
+        bool ok = false;
+        const quint64 h = r.handle.toULongLong(&ok, 16);
+        if (ok && h > maxHandle) maxHandle = h;
+    }
+    const auto line = [](QByteArray& o, const char* code, const QByteArray& v) {
+        o.append(code); o.append('\n'); o.append(v); o.append('\n');
+    };
+    if (rootIdx >= 0) {
+        const Rec& root = recs[static_cast<size_t>(rootIdx)];
+        QSet<QByteArray> rootRefs;
+        for (int k = root.begin; k < root.end; ++k) {
+            if (tags[k].c == 350 || tags[k].c == 360) rootRefs.insert(upperTrim(tags[k].value));
+        }
+        std::vector<std::pair<QByteArray, QByteArray>> materials;
+        for (int i = 0; i < n; ++i) {
+            const Rec& r = recs[static_cast<size_t>(i)];
+            if (removed[static_cast<size_t>(i)] || r.section != "OBJECTS" || r.owner != root.handle ||
+                rootRefs.contains(r.handle) || i == rootIdx) {
+                continue;
+            }
+            if (r.type == "MATERIAL") {
+                QByteArray name;
+                for (int k = r.begin; k < r.end; ++k) {
+                    if (tags[k].c == 1) { name = tags[k].value.trimmed(); break; }
+                }
+                if (!name.isEmpty()) {
+                    materials.push_back({name, r.handle});
+                    newOwner.insert(i, QByteArray());
+                } else {
+                    removed[static_cast<size_t>(i)] = true;
+                }
+            } else if (r.type == "RASTERVARIABLES") {
+                addRootEntries.push_back({"ACAD_IMAGE_VARS", r.handle});
+            } else if (r.type == "PLOTSETTINGS") {
+                removed[static_cast<size_t>(i)] = true;
+                live.remove(r.handle);
+            }
+        }
+        if (!materials.empty()) {
+            const QByteArray dictH = QByteArray::number(++maxHandle, 16).toUpper();
+            for (auto it = newOwner.begin(); it != newOwner.end(); ++it) it.value() = dictH;
+            line(extraObjects, "  0", "DICTIONARY");
+            line(extraObjects, "  5", dictH);
+            line(extraObjects, "330", root.handle);
+            line(extraObjects, "100", "AcDbDictionary");
+            line(extraObjects, "281", "1");
+            for (const auto& m : materials) {
+                line(extraObjects, "  3", m.first);
+                line(extraObjects, "350", m.second);
+            }
+            addRootEntries.push_back({"ACAD_MATERIAL", dictH});
+            live.insert(dictH);
         }
     }
     // Proprietario delle entita' dentro ciascun BLOCK (il suo BLOCK_RECORD) e
@@ -270,6 +342,40 @@ int sanitizeForAutoCAD(const QString& path) {
             }
             cleaned.push_back(kept[k]);
         }
+        if (r.type == "MATERIAL") {
+            // Un MATERIAL con il solo nome non viene accettato: si completa
+            // con i valori predefiniti di AutoCAD.
+            bool hasBody = false;
+            for (const Tag& t : cleaned) {
+                if (t.c == 70) { hasBody = true; break; }
+            }
+            if (!hasBody) {
+                static const char* const defaults[][2] = {
+                    {" 70", "0"}, {" 40", "1.0"}, {" 71", "1"}, {" 41", "1.0"}, {" 91", "-1023410177"},
+                    {" 42", "1.0"}, {" 72", "1"}, {"  3", ""}, {" 73", "1"}, {" 74", "1"}, {" 75", "1"},
+                    {" 44", "0.5"}, {" 73", "0"}, {" 45", "1.0"}, {" 46", "1.0"}, {" 77", "1"}, {"  4", ""},
+                    {" 78", "1"}, {" 79", "1"}, {"170", "1"}, {" 48", "1.0"}, {"171", "1"}, {"  6", ""},
+                    {"172", "1"}, {"173", "1"}, {"174", "1"}, {"140", "1.0"}, {"141", "1.0"}, {"175", "1"},
+                    {"  7", ""}, {"176", "1"}, {"177", "1"}, {"178", "1"}, {"143", "1.0"}, {"179", "1"},
+                    {"  8", ""}, {"270", "1"}, {"271", "1"}, {"272", "1"}, {"145", "1.0"}, {"146", "1.0"},
+                    {"273", "1"}, {"  9", ""}, {"274", "1"}, {"275", "1"}, {"276", "1"}, {" 42", "1.0"},
+                    {" 72", "1"}, {"  3", ""}, {" 73", "1"}, {" 74", "1"}, {" 75", "1"}, {" 94", "63"}};
+                size_t insertAt = cleaned.size();
+                for (size_t k = 0; k < cleaned.size(); ++k) {
+                    if (cleaned[k].c == 2) { insertAt = k + 1; break; }
+                    if (cleaned[k].c >= 1000) { insertAt = k; break; }
+                }
+                std::vector<Tag> extra;
+                for (const auto& d : defaults) {
+                    Tag t;
+                    t.code = d[0];
+                    t.value = d[1];
+                    t.c = QByteArray(d[0]).trimmed().toInt();
+                    extra.push_back(t);
+                }
+                cleaned.insert(cleaned.begin() + static_cast<long>(insertAt), extra.begin(), extra.end());
+            }
+        }
         if (r.type == "SPLINE") {
             for (size_t k = 0; k + 2 < cleaned.size(); ++k) {
                 if (cleaned[k].c == 210 && cleaned[k + 1].c == 220 && cleaned[k + 2].c == 230) {
@@ -283,8 +389,43 @@ int sanitizeForAutoCAD(const QString& path) {
                 }
             }
         }
+        if (i == rootIdx && !addRootEntries.empty()) {
+            size_t at = cleaned.size();
+            for (size_t k = 0; k < cleaned.size(); ++k) {
+                if (cleaned[k].c >= 1000) { at = k; break; }
+            }
+            std::vector<Tag> extra;
+            for (const auto& e : addRootEntries) {
+                Tag a; a.code = "  3"; a.value = e.first; a.c = 3;
+                Tag b; b.code = "350"; b.value = e.second; b.c = 350;
+                extra.push_back(a); extra.push_back(b);
+            }
+            cleaned.insert(cleaned.begin() + static_cast<long>(at), extra.begin(), extra.end());
+        }
+        if (newOwner.contains(i)) {
+            bool grp = false;
+            for (Tag& t : cleaned) {
+                if (t.c == 102) { grp = t.value.trimmed().startsWith('{'); continue; }
+                if (t.c == 330 && !grp) { t.value = newOwner.value(i); break; }
+            }
+        }
+        if (r.section == "HEADER") {
+            for (size_t k = 0; k + 1 < cleaned.size(); ++k) {
+                if (cleaned[k].c == 9 && cleaned[k].value.trimmed() == "$HANDSEED") {
+                    bool ok = false;
+                    const quint64 seed = cleaned[k + 1].value.trimmed().toULongLong(&ok, 16);
+                    if (!ok || seed <= maxHandle) {
+                        cleaned[k + 1].value = QByteArray::number(maxHandle + 1, 16).toUpper();
+                    }
+                    break;
+                }
+            }
+        }
         for (const Tag& t : cleaned) {
             put(t);
+        }
+        if (i == rootIdx && !extraObjects.isEmpty()) {
+            out.append(extraObjects);
         }
     }
     QSaveFile f(path);

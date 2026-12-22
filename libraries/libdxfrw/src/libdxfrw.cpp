@@ -15639,8 +15639,9 @@ bool dxfRW::writeMLineStyle(DRW_MLineStyle *ent) {
     writer->writeInt16(70, ent->flags);
     writer->writeUtf8String(3, ent->description);
     writer->writeInt16(62, ent->fillColor);
-    writer->writeDouble(51, ent->startAngle);
-    writer->writeDouble(52, ent->endAngle);
+    // ALCOCAD: AutoCAD vuole gli angoli in gradi ("Bad mlstyle start angle").
+    writer->writeDouble(51, ent->startAngle * 180.0 / 3.14159265358979323846);
+    writer->writeDouble(52, ent->endAngle * 180.0 / 3.14159265358979323846);
     writer->writeInt16(71, static_cast<int>(ent->elements.size()));
     for (const DRW_MLineElement &el : ent->elements) {
         writer->writeDouble(49, el.offset);
