@@ -55,11 +55,11 @@ inline const AliasGroup g_acadAliases[] = {
     {RS2::ActionModifyDelete,      {"cancella", "ca", "_erase", "erase", "delete"}},
     {RS2::ActionBlocksExplode,     {"esplodi", "e", "_explode", "x"}},
     {RS2::ActionModifyCut,         {"spezza", "sz", "_break", "br"}},
-    {RS2::ActionPolylineSegment,   {"unisci", "u", "_join", "j"}},
+    {RS2::ActionPolylineSegment,   {"unisci", "j", "_join"}},
     {RS2::ActionModifyEntity,      {"proprieta", "pr", "pro", "prop", "ch", "_properties"}},
 
     // Annulla / ripristina, viste
-    {RS2::ActionEditUndo,   {"annulla", "_undo"}},
+    {RS2::ActionEditUndo,   {"annulla", "u", "_undo", "_u"}},
     {RS2::ActionEditRedo,   {"ripristina", "_redo"}},
     {RS2::ActionZoomWindow, {"zoom", "z", "_zoom"}},
     {RS2::ActionZoomPan,    {"pan", "p", "_pan"}},

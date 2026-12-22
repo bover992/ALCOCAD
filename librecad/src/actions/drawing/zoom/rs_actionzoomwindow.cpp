@@ -124,7 +124,32 @@ void RS_ActionZoomWindow::doTrigger() {
             m_viewport->zoomWindow(point1, point2, m_keepAspectRatio);
         }
     }
-    init(SetFirstCorner);
+    // ALCOCAD: come AutoCAD, ZOOM finisce dopo una finestra.
+    finish();
+}
+
+// ALCOCAD: opzioni di ZOOM come in AutoCAD: Estensione/Tutto, Precedente, Finestra.
+bool RS_ActionZoomWindow::doProcessCommand([[maybe_unused]] const int status, const QString& command) {
+    const QString c = command.trimmed().toLower().remove(QLatin1Char('_'));
+    if (c == QLatin1String("e") || c == QLatin1String("es") || c == QLatin1String("estensione") ||
+        c == QLatin1String("extents") || c == QLatin1String("t") || c == QLatin1String("tutto") ||
+        c == QLatin1String("a") || c == QLatin1String("all")) {
+        deletePreview();
+        m_viewport->zoomAuto(false, true);
+        finish();
+        return true;
+    }
+    if (c == QLatin1String("p") || c == QLatin1String("precedente") || c == QLatin1String("previous")) {
+        deletePreview();
+        m_viewport->zoomPrevious();
+        finish();
+        return true;
+    }
+    if (c == QLatin1String("f") || c == QLatin1String("finestra") || c == QLatin1String("w") ||
+        c == QLatin1String("window")) {
+        return true;
+    }
+    return false;
 }
 
 void RS_ActionZoomWindow::mouseMoveEvent(QMouseEvent* e) {
@@ -181,7 +206,7 @@ void RS_ActionZoomWindow::updateActionPrompt() {
 
     switch (getStatus()) {
         case SetFirstCorner:
-            updatePromptTRCancel(tr("Specify first edge"), MOD_CTRL(tr("Snap to drawing")));
+            updatePromptTRCancel(tr("Specificare angolo della finestra o [Tutto/Estensione/Precedente/Finestra]"), MOD_CTRL(tr("Snap to drawing")));
             break;
         case SetSecondCorner:
             updatePromptTRBack(tr("Specify second edge"), MOD_CTRL(tr("Snap to drawing")));

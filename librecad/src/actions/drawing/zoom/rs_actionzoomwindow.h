@@ -60,6 +60,7 @@ protected:
     void updateActionPrompt() override;
     void doTrigger() override;
     bool isSnapExpected() override;
+    bool doProcessCommand(int status, const QString& command) override;
 private:
     RS_Vector windowCorner(QMouseEvent* event);
     void refreshSnap(QKeyEvent* event);
