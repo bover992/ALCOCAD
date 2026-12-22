@@ -2147,10 +2147,8 @@ bool dxfRW::writeSequenceEnd(const DRW_Entity &owner) {
         writer->writeUtf8String(8, owner.layer);
         writer->writeUtf8String(6, owner.lineType);
         writer->writeInt16(62, owner.color);
-        if (!writer->writeString(100, "AcDbSequenceEnd")) {
-            m_writeError = true;
-            return false;
-        }
+        // ALCOCAD: AutoCAD non conosce una sottoclasse "AcDbSequenceEnd"
+        // e scarta il disegno ("fine prematura dell'oggetto").
     } else {
         writer->writeUtf8Caps(8, owner.layer);
         writer->writeUtf8Caps(6, owner.lineType);
@@ -4934,8 +4932,14 @@ bool dxfRW::writeEmbeddedMText(DRW_MText *ent) {
         writer->writeDouble(43, ent->m_r2018ExtentsHeight);
     if (!hasXAxis && ent->angle != 0.0)
         writer->writeDouble(50, ent->angle);
-    writer->writeInt16(73, ent->writtenLinespacingStyle());
-    writer->writeDouble(44, ent->interlin);
+    // ALCOCAD: AutoCAD si interrompe ("fine prematura dell'oggetto") se
+    // l'oggetto incorporato porta 73/44 senza il resto; i valori normali
+    // (1 e 1.0) si omettono come fa AutoCAD stesso.
+    if (ent->writtenLinespacingStyle() != 1 || ent->interlin != 1.0
+        || ent->m_backgroundFlags != 0) {
+        writer->writeInt16(73, ent->writtenLinespacingStyle());
+        writer->writeDouble(44, ent->interlin);
+    }
     if (ent->m_backgroundFlags != 0) {
         writer->writeDouble(45, ent->m_backgroundScale);
         writer->writeInt32(90, ent->m_backgroundFlags);

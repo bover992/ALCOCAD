@@ -1,3 +1,5 @@
+#include <functional>
+#include <algorithm>
 /****************************************************************************
 **
 ** This file is part of the LibreCAD project, a 2D CAD program
@@ -331,6 +333,44 @@ bool setupDebugLevel(const char level) {
  // fixme - sand - refactor and split to several specialized functions
 #ifndef BUILD_TESTS
 
+
+#ifdef Q_OS_WIN
+#include <QSettings>
+// ALCOCAD: modello per i nuovi disegni preso da AutoCAD (QNEW, variabile
+// QnewTemplate del profilo nel registro), cosi' i nuovi disegni hanno subito
+// i layer e gli stili dell'utente. Il file del modello viene solo letto.
+static QString alcoAcadQnewTemplate() {
+    for (const char* product : {"AutoCAD LT", "AutoCAD"}) {
+        QSettings root(QStringLiteral("HKEY_CURRENT_USER\\Software\\Autodesk\\%1").arg(QLatin1String(product)),
+                       QSettings::NativeFormat);
+        QStringList releases = root.childGroups();
+        std::sort(releases.begin(), releases.end(), std::greater<QString>());
+        for (const QString& rel : releases) {
+            root.beginGroup(rel);
+            for (const QString& prod : root.childGroups()) {
+                root.beginGroup(prod + QStringLiteral("/Profiles"));
+                QStringList profiles = root.childGroups();
+                const QString current = root.value(QStringLiteral("Default")).toString();
+                if (!current.isEmpty() && profiles.removeAll(current) > 0) {
+                    profiles.prepend(current);
+                }
+                for (const QString& profile : profiles) {
+                    const QString t = root.value(profile + QStringLiteral("/General/QnewTemplate")).toString().trimmed();
+                    if (!t.isEmpty() && QFileInfo::exists(t)) {
+                        root.endGroup();
+                        root.endGroup();
+                        return QDir::fromNativeSeparators(t);
+                    }
+                }
+                root.endGroup();
+            }
+            root.endGroup();
+        }
+    }
+    return {};
+}
+#endif
+
 int main(int argc, char** argv) {
 
 #ifdef QUICK_TEST
@@ -516,6 +556,17 @@ int main(int argc, char** argv) {
         LC_SET_ONE("Geometry", "DockVisibility", QString());
         LC_SET_ONE("ALCOCAD", "DefaultsVersion", 7);
     }
+
+#ifdef Q_OS_WIN
+    if (LC_GET_ONE_STR("Paths", "Template", "").trimmed().isEmpty()
+        || LC_GET_ONE_BOOL("ALCOCAD", "TemplateFromAcad", false)) {
+        const QString acadTemplate = alcoAcadQnewTemplate();
+        if (!acadTemplate.isEmpty()) {
+            LC_SET_ONE("Paths", "Template", acadTemplate);
+            LC_SET_ONE("ALCOCAD", "TemplateFromAcad", true);
+        }
+    }
+#endif
 
     QGuiApplication::setDesktopFileName("librecad");
 

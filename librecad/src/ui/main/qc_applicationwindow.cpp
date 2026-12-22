@@ -1807,7 +1807,10 @@ QG_GraphicView* QC_ApplicationWindow::setupNewGraphicView(const QC_MDIWindow* w)
 
 bool QC_ApplicationWindow::newDrawingFromTemplate(const QString& fileName, QC_MDIWindow* w) {
     bool ret = false;
-    constexpr RS2::FormatType type = RS2::FormatDXFRW;
+    // ALCOCAD: i modelli di AutoCAD (.dwt) sono file DWG.
+    const QString ext = QFileInfo(fileName).suffix().toLower();
+    const RS2::FormatType type = (ext == QLatin1String("dwt") || ext == QLatin1String("dwg"))
+                                     ? RS2::FormatDWG : RS2::FormatDXFRW;
 
     QApplication::setOverrideCursor(QCursor(Qt::WaitCursor));
     w = createNewDrawingWindow(nullptr, "");

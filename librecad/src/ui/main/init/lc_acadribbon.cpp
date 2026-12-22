@@ -138,6 +138,12 @@ QToolButton* LC_AcadRibbon::makeButton(QWidget* parent, const QString& actionNam
     button->setToolTip(tip.remove('&'));
     bool hasMenu = false;
     for (const QString& name : more) {
+        // ALCOCAD: l'azione principale non va ripetuta nel menu: aggiunta due
+        // volte allo stesso pulsante, il clic la accende e la spegne subito
+        // (il comando Cerchio non partiva).
+        if (name == actionName) {
+            continue;
+        }
         if (QAction* extra = m_agm->getActionByName(name)) {
             button->addAction(extra);
             hasMenu = true;
