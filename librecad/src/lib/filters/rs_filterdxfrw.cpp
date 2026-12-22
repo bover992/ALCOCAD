@@ -11796,7 +11796,42 @@ double RS_FilterDXFRW::importedHatchAngle(double drwAngle, bool legacyRadians,
  */
 bool RS_FilterDXFRW::fileExport(RS_Graphic &g, const QString &file,
                                 const RS2::FormatType type) {
-  if (fileExportOnce(g, file, type)) {
+  const bool isDwgType = type == RS2::FormatDWG || type == RS2::FormatDWG2004 ||
+                         type == RS2::FormatDWG2007 || type == RS2::FormatDWG2010 ||
+                         type == RS2::FormatDWG2013 || type == RS2::FormatDWG2018;
+  // ALCOCAD: gli inserimenti di blocchi anonimi senza definizione non si
+  // vedono nemmeno in AutoCAD e il DWG li rifiuta: si lasciano fuori.
+  std::vector<RS_Entity *> hiddenOrphans;
+  if (isDwgType) {
+    const auto hide = [&g, &hiddenOrphans](RS_EntityContainer *container) {
+      if (container == nullptr)
+        return;
+      for (RS_Entity *entity :
+           lc::LC_ContainerTraverser{*container, RS2::ResolveNone}.entities()) {
+        if (entity == nullptr || entity->getFlag(RS2::FlagDeleted) ||
+            entity->rtti() != RS2::EntityInsert)
+          continue;
+        const QString name = static_cast<RS_Insert *>(entity)->getName();
+        if (name.startsWith(QLatin1Char('*')) &&
+            !name.startsWith(QStringLiteral("*Model_Space"), Qt::CaseInsensitive) &&
+            !name.startsWith(QStringLiteral("*Paper_Space"), Qt::CaseInsensitive) &&
+            g.findBlock(name) == nullptr) {
+          entity->setFlag(RS2::FlagDeleted);
+          hiddenOrphans.push_back(entity);
+        }
+      }
+    };
+    hide(&g);
+    for (unsigned i = 0; i < g.countBlocks(); ++i)
+      hide(g.blockAt(i));
+    for (const auto &paper : g.paperSpaces())
+      if (paper)
+        hide(paper->entities());
+  }
+  const bool firstOk = fileExportOnce(g, file, type);
+  for (RS_Entity *entity : hiddenOrphans)
+    entity->delFlag(RS2::FlagDeleted);
+  if (firstOk) {
     // ALCOCAD: il DXF passa un ultimo controllo perche' AutoCAD lo apra.
     const bool isDxf = !(type == RS2::FormatDWG || type == RS2::FormatDWG2004 ||
                          type == RS2::FormatDWG2007 || type == RS2::FormatDWG2010 ||
@@ -18495,8 +18530,12 @@ bool RS_FilterDXFRW::commitDwgEntityWrite(const RS_Entity *entity) {
     return false;
 
   const auto entityIt = m_dwgWriteEntityHandleByEntity.find(entity);
-  if (entityIt == m_dwgWriteEntityHandleByEntity.end())
-    return entity->sourceHandle() == 0;
+  if (entityIt == m_dwgWriteEntityHandleByEntity.end()) {
+    // ALCOCAD: entita' senza handle prenotato (per esempio negli spazi
+    // carta il cui blocco proprietario e' stato ricostruito): e' gia' stata
+    // scritta con un handle nuovo, quindi non c'e' identita' da confermare.
+    return true;
+  }
 
   const std::uint32_t outputHandle = entityIt->second;
   const auto *frame = findDwgWriteObjectOccurrences(outputHandle);
@@ -22812,7 +22851,7 @@ void RS_FilterDXFRW::writeObjects() {
                   ? DwgDataStorageCarrier::Kind::Raw
                   : DwgDataStorageCarrier::Kind::Typed;
           if (!bindDwgDataStorageFrame(sourceHandle, actualKind)) {
-            rollback();
+            { if (qEnvironmentVariableIsSet("ALCOCAD_FAILDBG")) RS_DEBUG->print(RS_Debug::D_WARNING, "ALCOFAIL rb@22819"); rollback(); }
             return false;
           }
           // Class-backed ordinary OBJECTS registrations are admitted by the
@@ -22823,18 +22862,18 @@ void RS_FilterDXFRW::writeObjects() {
               dataStorageDecisionForOwner(sourceHandle) == nullptr) {
             if (!m_dwgW->setDwgObjectFrameProvenance(admittedClassNumber, 0,
                                                      0)) {
-              rollback();
+              { if (qEnvironmentVariableIsSet("ALCOCAD_FAILDBG")) RS_DEBUG->print(RS_Debug::D_WARNING, "ALCOFAIL rb@22830"); rollback(); }
               return false;
             }
           }
           if (!write()) {
-            rollback();
+            { if (qEnvironmentVariableIsSet("ALCOCAD_FAILDBG")) RS_DEBUG->print(RS_Debug::D_WARNING, "ALCOFAIL rb@22835"); rollback(); }
             return false;
           }
           DRW::DwgObjectFrameReceipt frame;
           if (!m_dwgW->getLastDwgObjectFrame(frame) || !frame.valid ||
               frame.objectHandle == 0) {
-            rollback();
+            { if (qEnvironmentVariableIsSet("ALCOCAD_FAILDBG")) RS_DEBUG->print(RS_Debug::D_WARNING, "ALCOFAIL rb@22841"); rollback(); }
             return false;
           }
           recordedOutputHandle =
@@ -22842,20 +22881,20 @@ void RS_FilterDXFRW::writeObjects() {
           if (isGenerated &&
               !bindDwgClassFrameOutput(kind, sourceHandle, sourceOrdinal,
                                        recordedOutputHandle)) {
-            rollback();
+            { if (qEnvironmentVariableIsSet("ALCOCAD_FAILDBG")) RS_DEBUG->print(RS_Debug::D_WARNING, "ALCOFAIL rb@22849"); rollback(); }
             return false;
           }
           if (!recordDwgWriteObjectOccurrences(recordedOutputHandle, frame)) {
-            rollback();
+            { if (qEnvironmentVariableIsSet("ALCOCAD_FAILDBG")) RS_DEBUG->print(RS_Debug::D_WARNING, "ALCOFAIL rb@22853"); rollback(); }
             return false;
           }
           if (hasClassAdmission && frame.classNumber != admittedClassNumber) {
-            rollback();
+            { if (qEnvironmentVariableIsSet("ALCOCAD_FAILDBG")) RS_DEBUG->print(RS_Debug::D_WARNING, "ALCOFAIL rb@22857"); rollback(); }
             return false;
           }
           objectOccurrencesRecorded = true;
           if (!complete() || m_writeFailed) {
-            rollback();
+            { if (qEnvironmentVariableIsSet("ALCOCAD_FAILDBG")) RS_DEBUG->print(RS_Debug::D_WARNING, "ALCOFAIL rb@22862"); rollback(); }
             return false;
           }
           if (m_dwgW->getVersion() > DRW::AC1024) {
@@ -22903,7 +22942,7 @@ void RS_FilterDXFRW::writeObjects() {
                   !recordDwgDataStorageObjectCommit(
                       sourceHandle, actualKind, ledgerSourceKind,
                       recordedOutputHandle, frame)) {
-                rollback();
+                { if (qEnvironmentVariableIsSet("ALCOCAD_FAILDBG")) RS_DEBUG->print(RS_Debug::D_WARNING, "ALCOFAIL rb@22910"); rollback(); }
                 return false;
               }
             }
@@ -22911,16 +22950,16 @@ void RS_FilterDXFRW::writeObjects() {
           if (hasClassAdmission &&
               !commitDwgClassFrame(kind, sourceHandle, recordedOutputHandle,
                                    admittedClassNumber, sourceOrdinal)) {
-            rollback();
+            { if (qEnvironmentVariableIsSet("ALCOCAD_FAILDBG")) RS_DEBUG->print(RS_Debug::D_WARNING, "ALCOFAIL rb@22918"); rollback(); }
             return false;
           }
           if (!isGenerated &&
               !commitDwgWriteIdentity(kind, recordedOutputHandle)) {
-            rollback();
+            { if (qEnvironmentVariableIsSet("ALCOCAD_FAILDBG")) RS_DEBUG->print(RS_Debug::D_WARNING, "ALCOFAIL rb@22923"); rollback(); }
             return false;
           }
           if (!m_dwgW->commitDwgWriteTransaction(transaction)) {
-            rollback();
+            { if (qEnvironmentVariableIsSet("ALCOCAD_FAILDBG")) RS_DEBUG->print(RS_Debug::D_WARNING, "ALCOFAIL rb@22927"); rollback(); }
             return false;
           }
           return true;
@@ -31417,6 +31456,7 @@ void RS_FilterDXFRW::writeEntity(RS_Entity *e) {
         (void)m_dwgW->rollbackLastDwgObjectWrite(false);
         restoreDwgWriteIdentity(identityCheckpoint);
         rollbackDwgEntityWrite(e);
+        RS_DEBUG->print(RS_Debug::D_WARNING, "ALCOFAIL commit entity rtti=%d src=0x%X", (int)e->rtti(), (unsigned)e->sourceHandle());
         ALCO_FAIL();
         return;
       }

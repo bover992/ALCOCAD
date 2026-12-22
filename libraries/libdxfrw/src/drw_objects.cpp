@@ -16071,14 +16071,27 @@ bool DRW_FieldList::encodeDwg(DRW::Version version, dwgBufferW *buf,
     return buf->isGood() && hb->isGood();
 }
 
+// ALCOCAD: i colori di MLEADERSTYLE arrivano dal DXF come valori AcCmColor
+// grezzi (0xC1000000 = DaBlocco, 0xC0000000 = DaLayer, 0xC3xxxxxx = ACI,
+// 0xC2rrggbb = RGB). Il DWG li vuole come indice ACI.
+static std::uint16_t alcoMLeaderStyleAci(int raw) {
+    const std::uint32_t v = static_cast<std::uint32_t>(raw);
+    if (v <= 257u)
+        return static_cast<std::uint16_t>(v);
+    switch ((v >> 24) & 0xFFu) {
+    case 0xC0: return 256;
+    case 0xC1: return 0;
+    case 0xC3: return static_cast<std::uint16_t>(v & 0xFFu);
+    case 0xC2: return 7;
+    default: return 256;
+    }
+}
+
 bool DRW_MLeaderStyle::validateDwgPayload(DRW::Version version) const {
     return version >= DRW::AC1015
         && reactorHandles.size() <= dwgSafety::MaxReactorCount
         && extensionDictionaryFlag() <= 1
         && (version < DRW::AC1024 || styleVersion <= 10)
-        && validUnsignedBitShort(leaderColor)
-        && validUnsignedBitShort(textColor)
-        && validUnsignedBitShort(blockColor)
         && std::isfinite(firstSegmentAngle)
         && std::isfinite(secondSegmentAngle)
         && std::isfinite(landingGap)
@@ -16116,7 +16129,7 @@ bool DRW_MLeaderStyle::encodeDwg(DRW::Version version, dwgBufferW *buf,
     buf->putBitDouble(firstSegmentAngle);
     buf->putBitDouble(secondSegmentAngle);
     buf->putBitShort(leaderType);
-    buf->putCmColor(version, static_cast<std::uint16_t>(leaderColor));
+    buf->putCmColor(version, alcoMLeaderStyleAci(leaderColor));
     buf->putBitLong(leaderLineWeight);
     buf->putBit(landingEnabled ? 1 : 0);
     buf->putBitDouble(landingGap);
@@ -16132,13 +16145,13 @@ bool DRW_MLeaderStyle::encodeDwg(DRW::Version version, dwgBufferW *buf,
     if (styleVersion >= 2)
         buf->putBitShort(textAngleType);
     buf->putBitShort(textAlignmentType);
-    buf->putCmColor(version, static_cast<std::uint16_t>(textColor));
+    buf->putCmColor(version, alcoMLeaderStyleAci(textColor));
     buf->putBitDouble(textHeight);
     buf->putBit(textFrameEnabled ? 1 : 0);
     if (styleVersion >= 2)
         buf->putBit(alwaysAlignTextLeft ? 1 : 0);
     buf->putBitDouble(alignSpace);
-    buf->putCmColor(version, static_cast<std::uint16_t>(blockColor));
+    buf->putCmColor(version, alcoMLeaderStyleAci(blockColor));
     buf->putBitDouble(blockScale.x);
     buf->putBitDouble(blockScale.y);
     buf->putBitDouble(blockScale.z);
