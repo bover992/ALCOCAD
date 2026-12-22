@@ -1,0 +1,614 @@
+RS_DEBUG::setLevel(3)
+RS_DEBUG: Critical
+RS_DEBUG: Errors
+RS_DEBUG: Warnings
+qt.core.plugin.factoryloader: checking directory path "/tmp/qtplugins/platforms" ...
+qt.core.plugin.factoryloader: checking directory path "/usr/lib/x86_64-linux-gnu/qt6/plugins/platforms" ...
+qt.core.plugin.factoryloader: looking at "/usr/lib/x86_64-linux-gnu/qt6/plugins/platforms/libqwayland-egl.so"
+qt.core.plugin.loader: Found metadata in lib /usr/lib/x86_64-linux-gnu/qt6/plugins/platforms/libqwayland-egl.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QPA.QPlatformIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "wayland-egl"
+        ]
+    },
+    "archlevel": 1,
+    "className": "QWaylandEglPlatformIntegrationPlugin",
+    "debug": false,
+    "version": 394240
+}
+
+
+qt.core.plugin.factoryloader: Got keys from plugin meta data QList("wayland-egl")
+qt.core.plugin.factoryloader: looking at "/usr/lib/x86_64-linux-gnu/qt6/plugins/platforms/libqminimal.so"
+qt.core.plugin.loader: Found metadata in lib /usr/lib/x86_64-linux-gnu/qt6/plugins/platforms/libqminimal.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QPA.QPlatformIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "minimal"
+        ]
+    },
+    "archlevel": 1,
+    "className": "QMinimalIntegrationPlugin",
+    "debug": false,
+    "version": 394240
+}
+
+
+qt.core.plugin.factoryloader: Got keys from plugin meta data QList("minimal")
+qt.core.plugin.factoryloader: looking at "/usr/lib/x86_64-linux-gnu/qt6/plugins/platforms/libqminimalegl.so"
+qt.core.plugin.loader: Found metadata in lib /usr/lib/x86_64-linux-gnu/qt6/plugins/platforms/libqminimalegl.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QPA.QPlatformIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "minimalegl"
+        ]
+    },
+    "archlevel": 1,
+    "className": "QMinimalEglIntegrationPlugin",
+    "debug": false,
+    "version": 394240
+}
+
+
+qt.core.plugin.factoryloader: Got keys from plugin meta data QList("minimalegl")
+qt.core.plugin.factoryloader: looking at "/usr/lib/x86_64-linux-gnu/qt6/plugins/platforms/libqwayland-generic.so"
+qt.core.plugin.loader: Found metadata in lib /usr/lib/x86_64-linux-gnu/qt6/plugins/platforms/libqwayland-generic.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QPA.QPlatformIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "wayland"
+        ]
+    },
+    "archlevel": 1,
+    "className": "QWaylandIntegrationPlugin",
+    "debug": false,
+    "version": 394240
+}
+
+
+qt.core.plugin.factoryloader: Got keys from plugin meta data QList("wayland")
+qt.core.plugin.factoryloader: looking at "/usr/lib/x86_64-linux-gnu/qt6/plugins/platforms/libqvkkhrdisplay.so"
+qt.core.plugin.loader: Found metadata in lib /usr/lib/x86_64-linux-gnu/qt6/plugins/platforms/libqvkkhrdisplay.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QPA.QPlatformIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "vkkhrdisplay"
+        ]
+    },
+    "archlevel": 1,
+    "className": "QVkKhrDisplayIntegrationPlugin",
+    "debug": false,
+    "version": 394240
+}
+
+
+qt.core.plugin.factoryloader: Got keys from plugin meta data QList("vkkhrdisplay")
+qt.core.plugin.factoryloader: looking at "/usr/lib/x86_64-linux-gnu/qt6/plugins/platforms/libqvnc.so"
+qt.core.plugin.loader: Found metadata in lib /usr/lib/x86_64-linux-gnu/qt6/plugins/platforms/libqvnc.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QPA.QPlatformIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "vnc"
+        ]
+    },
+    "archlevel": 1,
+    "className": "QVncIntegrationPlugin",
+    "debug": false,
+    "version": 394240
+}
+
+
+qt.core.plugin.factoryloader: Got keys from plugin meta data QList("vnc")
+qt.core.plugin.factoryloader: looking at "/usr/lib/x86_64-linux-gnu/qt6/plugins/platforms/libqlinuxfb.so"
+qt.core.plugin.loader: Found metadata in lib /usr/lib/x86_64-linux-gnu/qt6/plugins/platforms/libqlinuxfb.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QPA.QPlatformIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "linuxfb"
+        ]
+    },
+    "archlevel": 1,
+    "className": "QLinuxFbIntegrationPlugin",
+    "debug": false,
+    "version": 394240
+}
+
+
+qt.core.plugin.factoryloader: Got keys from plugin meta data QList("linuxfb")
+qt.core.plugin.factoryloader: looking at "/usr/lib/x86_64-linux-gnu/qt6/plugins/platforms/libqxcb.so"
+qt.core.plugin.loader: Found metadata in lib /usr/lib/x86_64-linux-gnu/qt6/plugins/platforms/libqxcb.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QPA.QPlatformIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "xcb"
+        ]
+    },
+    "archlevel": 1,
+    "className": "QXcbIntegrationPlugin",
+    "debug": false,
+    "version": 394240
+}
+
+
+qt.core.plugin.factoryloader: Got keys from plugin meta data QList("xcb")
+qt.core.plugin.factoryloader: looking at "/usr/lib/x86_64-linux-gnu/qt6/plugins/platforms/libqeglfs.so"
+qt.core.plugin.loader: Found metadata in lib /usr/lib/x86_64-linux-gnu/qt6/plugins/platforms/libqeglfs.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QPA.QPlatformIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "eglfs"
+        ]
+    },
+    "archlevel": 1,
+    "className": "QEglFSIntegrationPlugin",
+    "debug": false,
+    "version": 394240
+}
+
+
+qt.core.plugin.factoryloader: Got keys from plugin meta data QList("eglfs")
+qt.core.plugin.factoryloader: looking at "/usr/lib/x86_64-linux-gnu/qt6/plugins/platforms/libqoffscreen.so"
+qt.core.plugin.loader: Found metadata in lib /usr/lib/x86_64-linux-gnu/qt6/plugins/platforms/libqoffscreen.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QPA.QPlatformIntegrationFactoryInterface.5.3",
+    "MetaData": {
+        "Keys": [
+            "offscreen"
+        ]
+    },
+    "archlevel": 1,
+    "className": "QOffscreenIntegrationPlugin",
+    "debug": false,
+    "version": 394240
+}
+
+
+qt.core.plugin.factoryloader: Got keys from plugin meta data QList("offscreen")
+qt.core.plugin.factoryloader: checking directory path "/home/runner/work/ALCOCAD/ALCOCAD/unix/platforms" ...
+qt.core.library: "/usr/lib/x86_64-linux-gnu/qt6/plugins/platforms/libqxcb.so" loaded library
+qt.core.library: "Xcursor" loaded library
+qt.core.plugin.factoryloader: checking directory path "/tmp/qtplugins/platformthemes" ...
+qt.core.plugin.factoryloader: checking directory path "/usr/lib/x86_64-linux-gnu/qt6/plugins/platformthemes" ...
+qt.core.plugin.factoryloader: looking at "/usr/lib/x86_64-linux-gnu/qt6/plugins/platformthemes/libqgtk3.so"
+qt.core.plugin.loader: Found metadata in lib /usr/lib/x86_64-linux-gnu/qt6/plugins/platformthemes/libqgtk3.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QPA.QPlatformThemeFactoryInterface.5.1",
+    "MetaData": {
+        "Keys": [
+            "gtk3"
+        ]
+    },
+    "archlevel": 1,
+    "className": "QGtk3ThemePlugin",
+    "debug": false,
+    "version": 394240
+}
+
+
+qt.core.plugin.factoryloader: Got keys from plugin meta data QList("gtk3")
+qt.core.plugin.factoryloader: checking directory path "/home/runner/work/ALCOCAD/ALCOCAD/unix/platformthemes" ...
+qt.core.plugin.factoryloader: checking directory path "/tmp/qtplugins/platforminputcontexts" ...
+qt.core.plugin.factoryloader: checking directory path "/usr/lib/x86_64-linux-gnu/qt6/plugins/platforminputcontexts" ...
+qt.core.plugin.factoryloader: looking at "/usr/lib/x86_64-linux-gnu/qt6/plugins/platforminputcontexts/libcomposeplatforminputcontextplugin.so"
+qt.core.plugin.loader: Found metadata in lib /usr/lib/x86_64-linux-gnu/qt6/plugins/platforminputcontexts/libcomposeplatforminputcontextplugin.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QPlatformInputContextFactoryInterface.5.1",
+    "MetaData": {
+        "Keys": [
+            "compose",
+            "xim"
+        ]
+    },
+    "archlevel": 1,
+    "className": "QComposePlatformInputContextPlugin",
+    "debug": false,
+    "version": 394240
+}
+
+
+qt.core.plugin.factoryloader: Got keys from plugin meta data QList("compose", "xim")
+qt.core.plugin.factoryloader: looking at "/usr/lib/x86_64-linux-gnu/qt6/plugins/platforminputcontexts/libibusplatforminputcontextplugin.so"
+qt.core.plugin.loader: Found metadata in lib /usr/lib/x86_64-linux-gnu/qt6/plugins/platforminputcontexts/libibusplatforminputcontextplugin.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QPlatformInputContextFactoryInterface.5.1",
+    "MetaData": {
+        "Keys": [
+            "ibus"
+        ]
+    },
+    "archlevel": 1,
+    "className": "QIbusPlatformInputContextPlugin",
+    "debug": false,
+    "version": 394240
+}
+
+
+qt.core.plugin.factoryloader: Got keys from plugin meta data QList("ibus")
+qt.core.plugin.factoryloader: checking directory path "/home/runner/work/ALCOCAD/ALCOCAD/unix/platforminputcontexts" ...
+qt.core.library: "/usr/lib/x86_64-linux-gnu/qt6/plugins/platforminputcontexts/libcomposeplatforminputcontextplugin.so" loaded library
+qt.core.plugin.factoryloader: checking directory path "/tmp/qtplugins/styles" ...
+qt.core.plugin.factoryloader: checking directory path "/usr/lib/x86_64-linux-gnu/qt6/plugins/styles" ...
+qt.core.plugin.factoryloader: checking directory path "/home/runner/work/ALCOCAD/ALCOCAD/unix/styles" ...
+qt.core.plugin.factoryloader: checking directory path "/tmp/qtplugins/imageformats" ...
+qt.core.plugin.factoryloader: checking directory path "/usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats" ...
+qt.core.plugin.factoryloader: looking at "/usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqicns.so"
+qt.core.plugin.loader: Found metadata in lib /usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqicns.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QImageIOHandlerFactoryInterface",
+    "MetaData": {
+        "Keys": [
+            "icns"
+        ],
+        "MimeTypes": [
+            "image/x-icns"
+        ]
+    },
+    "archlevel": 1,
+    "className": "QICNSPlugin",
+    "debug": false,
+    "version": 394240
+}
+
+
+qt.core.plugin.factoryloader: Got keys from plugin meta data QList("icns")
+qt.core.plugin.factoryloader: looking at "/usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqjpeg.so"
+qt.core.plugin.loader: Found metadata in lib /usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqjpeg.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QImageIOHandlerFactoryInterface",
+    "MetaData": {
+        "Keys": [
+            "jpg",
+            "jpeg"
+        ],
+        "MimeTypes": [
+            "image/jpeg",
+            "image/jpeg"
+        ]
+    },
+    "archlevel": 1,
+    "className": "QJpegPlugin",
+    "debug": false,
+    "version": 394240
+}
+
+
+qt.core.plugin.factoryloader: Got keys from plugin meta data QList("jpg", "jpeg")
+qt.core.plugin.factoryloader: looking at "/usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqmng.so"
+qt.core.plugin.loader: Found metadata in lib /usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqmng.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QImageIOHandlerFactoryInterface",
+    "MetaData": {
+        "Keys": [
+            "mng"
+        ],
+        "MimeTypes": [
+            "image/x-mng"
+        ]
+    },
+    "archlevel": 1,
+    "className": "QMngPlugin",
+    "debug": false,
+    "version": 394240
+}
+
+
+qt.core.plugin.factoryloader: Got keys from plugin meta data QList("mng")
+qt.core.plugin.factoryloader: looking at "/usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqtga.so"
+qt.core.plugin.loader: Found metadata in lib /usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqtga.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QImageIOHandlerFactoryInterface",
+    "MetaData": {
+        "Keys": [
+            "tga"
+        ],
+        "MimeTypes": [
+            "image/x-tga"
+        ]
+    },
+    "archlevel": 1,
+    "className": "QTgaPlugin",
+    "debug": false,
+    "version": 394240
+}
+
+
+qt.core.plugin.factoryloader: Got keys from plugin meta data QList("tga")
+qt.core.plugin.factoryloader: looking at "/usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqwebp.so"
+qt.core.plugin.loader: Found metadata in lib /usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqwebp.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QImageIOHandlerFactoryInterface",
+    "MetaData": {
+        "Keys": [
+            "webp"
+        ],
+        "MimeTypes": [
+            "image/webp"
+        ]
+    },
+    "archlevel": 1,
+    "className": "QWebpPlugin",
+    "debug": false,
+    "version": 394240
+}
+
+
+qt.core.plugin.factoryloader: Got keys from plugin meta data QList("webp")
+qt.core.plugin.factoryloader: looking at "/usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqico.so"
+qt.core.plugin.loader: Found metadata in lib /usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqico.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QImageIOHandlerFactoryInterface",
+    "MetaData": {
+        "Keys": [
+            "ico",
+            "cur"
+        ],
+        "MimeTypes": [
+            "image/vnd.microsoft.icon",
+            "image/vnd.microsoft.icon"
+        ]
+    },
+    "archlevel": 1,
+    "className": "QICOPlugin",
+    "debug": false,
+    "version": 394240
+}
+
+
+qt.core.plugin.factoryloader: Got keys from plugin meta data QList("ico", "cur")
+qt.core.plugin.factoryloader: looking at "/usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqgif.so"
+qt.core.plugin.loader: Found metadata in lib /usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqgif.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QImageIOHandlerFactoryInterface",
+    "MetaData": {
+        "Keys": [
+            "gif"
+        ],
+        "MimeTypes": [
+            "image/gif"
+        ]
+    },
+    "archlevel": 1,
+    "className": "QGifPlugin",
+    "debug": false,
+    "version": 394240
+}
+
+
+qt.core.plugin.factoryloader: Got keys from plugin meta data QList("gif")
+qt.core.plugin.factoryloader: looking at "/usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqpdf.so"
+qt.core.plugin.loader: Found metadata in lib /usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqpdf.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QImageIOHandlerFactoryInterface",
+    "MetaData": {
+        "Keys": [
+            "pdf"
+        ],
+        "MimeTypes": [
+            "application/pdf"
+        ]
+    },
+    "archlevel": 1,
+    "className": "QPdfPlugin",
+    "debug": false,
+    "version": 394240
+}
+
+
+qt.core.plugin.factoryloader: Got keys from plugin meta data QList("pdf")
+qt.core.plugin.factoryloader: looking at "/usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqtiff.so"
+qt.core.plugin.loader: Found metadata in lib /usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqtiff.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QImageIOHandlerFactoryInterface",
+    "MetaData": {
+        "Keys": [
+            "tiff",
+            "tif"
+        ],
+        "MimeTypes": [
+            "image/tiff",
+            "image/tiff"
+        ]
+    },
+    "archlevel": 1,
+    "className": "QTiffPlugin",
+    "debug": false,
+    "version": 394240
+}
+
+
+qt.core.plugin.factoryloader: Got keys from plugin meta data QList("tiff", "tif")
+qt.core.plugin.factoryloader: looking at "/usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqwbmp.so"
+qt.core.plugin.loader: Found metadata in lib /usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqwbmp.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QImageIOHandlerFactoryInterface",
+    "MetaData": {
+        "Keys": [
+            "wbmp"
+        ],
+        "MimeTypes": [
+            "image/vnd.wap.wbmp"
+        ]
+    },
+    "archlevel": 1,
+    "className": "QWbmpPlugin",
+    "debug": false,
+    "version": 394240
+}
+
+
+qt.core.plugin.factoryloader: Got keys from plugin meta data QList("wbmp")
+qt.core.plugin.factoryloader: looking at "/usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqsvg.so"
+qt.core.plugin.loader: Found metadata in lib /usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqsvg.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QImageIOHandlerFactoryInterface",
+    "MetaData": {
+        "Keys": [
+            "svg",
+            "svgz"
+        ],
+        "MimeTypes": [
+            "image/svg+xml",
+            "image/svg+xml-compressed"
+        ]
+    },
+    "archlevel": 1,
+    "className": "QSvgPlugin",
+    "debug": false,
+    "version": 394240
+}
+
+
+qt.core.plugin.factoryloader: Got keys from plugin meta data QList("svg", "svgz")
+qt.core.plugin.factoryloader: checking directory path "/home/runner/work/ALCOCAD/ALCOCAD/unix/imageformats" ...
+qt.core.library: "/usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqicns.so" loaded library
+qt.core.library: "/usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqjpeg.so" loaded library
+qt.core.library: "/usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqmng.so" loaded library
+qt.core.library: "/usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqtga.so" loaded library
+qt.core.library: "/usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqwebp.so" loaded library
+qt.core.library: "/usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqico.so" loaded library
+qt.core.library: "/usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqgif.so" loaded library
+qt.core.library: "/usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqpdf.so" loaded library
+qt.core.library: "/usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqtiff.so" loaded library
+qt.core.library: "/usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqwbmp.so" loaded library
+qt.core.library: "/usr/lib/x86_64-linux-gnu/qt6/plugins/imageformats/libqsvg.so" loaded library
+qt.core.plugin.factoryloader: checking directory path "/tmp/qtplugins/accessible" ...
+qt.core.plugin.factoryloader: checking directory path "/usr/lib/x86_64-linux-gnu/qt6/plugins/accessible" ...
+qt.core.plugin.factoryloader: checking directory path "/home/runner/work/ALCOCAD/ALCOCAD/unix/accessible" ...
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/cursive.lff:
+base: cursive
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/cyrillic_ii.lff:
+base: cyrillic_ii
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/gothgbt.lff:
+base: gothgbt
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/gothgrt.lff:
+base: gothgrt
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/gothitt.lff:
+base: gothitt
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/greekc.lff:
+base: greekc
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/greekcs.lff:
+base: greekcs
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/greekp.lff:
+base: greekp
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/greeks.lff:
+base: greeks
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/iso.lff:
+base: iso
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/iso3098.lff:
+base: iso3098
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/iso3098_i.lff:
+base: iso3098_i
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/italicc.lff:
+base: italicc
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/italiccs.lff:
+base: italiccs
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/italict.lff:
+base: italict
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/kochigothic.lff:
+base: kochigothic
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/lc_gost-outline-narrow.lff:
+base: lc_gost-outline-narrow
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/lc_gost-outline-wide.lff:
+base: lc_gost-outline-wide
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/lc_opengost-ar.lff:
+base: lc_opengost-ar
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/lc_opengost-br.lff:
+base: lc_opengost-br
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/romanc.lff:
+base: romanc
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/romancs.lff:
+base: romancs
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/romand.lff:
+base: romand
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/romanp.lff:
+base: romanp
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/romans.lff:
+base: romans
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/romansi.lff:
+base: romansi
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/romant.lff:
+base: romant
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/scriptc.lff:
+base: scriptc
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/scripts.lff:
+base: scripts
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/simplex.lff:
+base: simplex
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/standard.lff:
+base: standard
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/syastro.lff:
+base: syastro
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/symap.lff:
+base: symap
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/symath.lff:
+base: symath
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/symbol.lff:
+base: symbol
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/symbol_misc1.lff:
+base: symbol_misc1
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/symbol_misc2.lff:
+base: symbol_misc2
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/symeteo.lff:
+base: symeteo
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/symusic.lff:
+base: symusic
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/unicode.lff:
+base: unicode
+font: /home/runner/work/ALCOCAD/ALCOCAD/unix/resources/fonts/unicode_scripts.lff:
+base: unicode_scripts
+qt.core.plugin.factoryloader: checking directory path "/tmp/qtplugins/iconengines" ...
+qt.core.plugin.factoryloader: looking at "/tmp/qtplugins/iconengines/liblc_svgiconengine.so"
+qt.core.plugin.loader: Failed to find metadata in lib /tmp/qtplugins/iconengines/liblc_svgiconengine.so: '/tmp/qtplugins/iconengines/liblc_svgiconengine.so' is not a Qt plugin (metadata not found)
+qt.core.plugin.factoryloader: "Failed to extract plugin meta data from '/tmp/qtplugins/iconengines/liblc_svgiconengine.so': '/tmp/qtplugins/iconengines/liblc_svgiconengine.so' is not a Qt plugin (metadata not found)" 
+         not a plugin
+qt.core.plugin.factoryloader: checking directory path "/usr/lib/x86_64-linux-gnu/qt6/plugins/iconengines" ...
+qt.core.plugin.factoryloader: looking at "/usr/lib/x86_64-linux-gnu/qt6/plugins/iconengines/libqsvgicon.so"
+qt.core.plugin.loader: Found metadata in lib /usr/lib/x86_64-linux-gnu/qt6/plugins/iconengines/libqsvgicon.so, metadata=
+{
+    "IID": "org.qt-project.Qt.QIconEngineFactoryInterface",
+    "MetaData": {
+        "Keys": [
+            "svg",
+            "svgz",
+            "svg.gz"
+        ]
+    },
+    "archlevel": 1,
+    "className": "QSvgIconPlugin",
+    "debug": false,
+    "version": 394240
+}
+
+
+qt.core.plugin.factoryloader: Got keys from plugin meta data QList("svg", "svgz", "svg.gz")
+qt.core.plugin.factoryloader: checking directory path "/home/runner/work/ALCOCAD/ALCOCAD/unix/iconengines" ...
+readAliasFile(): Command alias file: /tmp/tmp.JFiPVz23Fv/.local/share/ALCO INGEGNERIA/ALCOCAD-2/librecad.alias
+Writing alias file
+qt.core.plugin.factoryloader: checking directory path "/tmp/qtplugins/networkaccess" ...
+qt.core.plugin.factoryloader: checking directory path "/usr/lib/x86_64-linux-gnu/qt6/plugins/networkaccess" ...
+qt.core.plugin.factoryloader: checking directory path "/home/runner/work/ALCOCAD/ALCOCAD/unix/networkaccess" ...
+qt.core.plugin.factoryloader: checking directory path "/tmp/qtplugins/accessiblebridge" ...
+qt.core.plugin.factoryloader: checking directory path "/usr/lib/x86_64-linux-gnu/qt6/plugins/accessiblebridge" ...
+qt.core.plugin.factoryloader: checking directory path "/home/runner/work/ALCOCAD/ALCOCAD/unix/accessiblebridge" ...
+ALCOCAD layout: window QSize(1920, 1080) min QSize(418, 433)
+  dock "pen_palette_dockwidget" hidden true area Qt::RightDockWidgetArea geom QRect(-600,-530 390x30) min QSize(275, 250)
+  dock "layer_dockwidget" hidden false area Qt::LeftDockWidgetArea geom QRect(0,182 258x756) min QSize(72, 129)
+  dock "ucs_dockwidget" hidden true area Qt::RightDockWidgetArea geom QRect(-600,-530 390x30) min QSize(194, 105)
+  dock "view_dockwidget" hidden true area Qt::RightDockWidgetArea geom QRect(-600,-530 390x30) min QSize(146, 105)
+  dock "layer_tree_dockwidget" hidden true area Qt::RightDockWidgetArea geom QRect(-600,-530 390x30) min QSize(228, 134)
+  dock "quick_entity_info" hidden true area Qt::RightDockWidgetArea geom QRect(-600,-530 390x30) min QSize(108, 115)
+  dock "block_dockwidget" hidden true area Qt::RightDockWidgetArea geom QRect(-600,-530 390x30) min QSize(72, 139)
+  dock "library_dockwidget" hidden true area Qt::RightDockWidgetArea geom QRect(-600,-530 390x30) min QSize(164, 212)
+  dock "command_dockwidget" hidden false area Qt::BottomDockWidgetArea geom QRect(0,944 1920x100) min QSize(58, 80)
+  dock "pen_wiz_dockwidget" hidden true area Qt::RightDockWidgetArea geom QRect(-600,-530 390x30) min QSize(239, 119)
+  dock "property_sheet" hidden true area Qt::RightDockWidgetArea geom QRect(-600,-530 390x30) min QSize(351, 154)
