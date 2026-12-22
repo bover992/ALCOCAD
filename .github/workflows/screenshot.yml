@@ -4,8 +4,7 @@ name: ALCOCAD screenshot (Linux)
 # nel ramo "screenshots", per controllare l'aspetto senza Windows.
 
 on:
-  push:
-    branches: [main]
+  # ALCOCAD: solo a mano, per risparmiare i minuti di GitHub Actions
   workflow_dispatch:
 
 concurrency:
