@@ -1,17 +1,17 @@
 /* ALCOCAD — tema grigio scuro in stile AutoCAD */
 
 QWidget {
-    background-color: #343b46;
+    background-color: #3b4453;
     color: #e4e6ea;
-    selection-background-color: #2f6fa3;
+    selection-background-color: #2a6fb0;
     selection-color: #ffffff;
 }
 
 QMainWindow, QMainWindow::separator {
-    background-color: #2b313a;
+    background-color: #222933;
 }
 QMainWindow::separator { width: 3px; height: 3px; }
-QMainWindow::separator:hover { background-color: #4ba3d9; }
+QMainWindow::separator:hover { background-color: #0696d7; }
 
 QToolTip {
     background-color: #f3f3f3;
@@ -22,7 +22,7 @@ QToolTip {
 
 /* ---- Menu ---- */
 QMenuBar {
-    background-color: #2b313a;
+    background-color: #222933;
     color: #dfe3e8;
 }
 QMenuBar::item { padding: 3px 8px; background: transparent; }
@@ -33,19 +33,19 @@ QMenu {
     padding: 2px;
 }
 QMenu::item { padding: 4px 24px 4px 24px; }
-QMenu::item:selected { background-color: #2f6fa3; color: #ffffff; }
+QMenu::item:selected { background-color: #2a6fb0; color: #ffffff; }
 QMenu::item:disabled { color: #7c8490; }
 QMenu::separator { height: 1px; background: #4a5260; margin: 3px 6px; }
 
 /* ---- Barra multifunzione ---- */
 QToolBar#acad_ribbon_toolbar {
-    background-color: #2b313a;
+    background-color: #222933;
     border: none;
     padding: 0;
     spacing: 0;
 }
-QWidget#AcadRibbon { background-color: #2b313a; }
-QTabBar#AcadRibbonTabs { background-color: #2b313a; }
+QWidget#AcadRibbon { background-color: #222933; }
+QTabBar#AcadRibbonTabs { background-color: #222933; }
 QTabBar#AcadRibbonTabs::tab {
     background: transparent;
     color: #c9ced6;
@@ -53,20 +53,20 @@ QTabBar#AcadRibbonTabs::tab {
     border: none;
     margin-right: 1px;
 }
-QTabBar#AcadRibbonTabs::tab:hover { color: #ffffff; background-color: #353c47; }
+QTabBar#AcadRibbonTabs::tab:hover { color: #ffffff; background-color: #2e3440; }
 QTabBar#AcadRibbonTabs::tab:selected {
-    background-color: #3b4350;
+    background-color: #3b4453;
     color: #ffffff;
-    border-top: 2px solid #4ba3d9;
+    border-top: 2px solid #0696d7;
 }
-QStackedWidget#AcadRibbonPages, QWidget#AcadRibbonPage { background-color: #3b4350; }
+QStackedWidget#AcadRibbonPages, QWidget#AcadRibbonPage { background-color: #3b4453; }
 QFrame#AcadRibbonPanel {
-    background-color: #3b4350;
+    background-color: #3b4453;
     border-right: 1px solid #4b5462;
 }
 QFrame#AcadRibbonPanel QWidget { background-color: transparent; }
 QLabel#AcadRibbonPanelTitle {
-    background-color: #333a46;
+    background-color: #3b4453;
     color: #b8bec8;
     padding: 1px 4px;
     font-size: 8pt;
@@ -84,8 +84,8 @@ QToolButton#AcadRibbonBig:hover, QToolButton#AcadRibbonSmall:hover, QToolButton#
 }
 QToolButton#AcadRibbonBig:pressed, QToolButton#AcadRibbonSmall:pressed,
 QToolButton#AcadRibbonBig:checked, QToolButton#AcadRibbonSmall:checked {
-    background-color: #2f6fa3;
-    border: 1px solid #4ba3d9;
+    background-color: #2a6fb0;
+    border: 1px solid #0696d7;
 }
 
 /* Freccia dei menu stretta, come in AutoCAD */
@@ -98,7 +98,7 @@ QToolButton#AcadRibbonIcon { padding: 1px; }
 
 /* ---- Barre degli strumenti ---- */
 QToolBar {
-    background-color: #2f3540;
+    background-color: #222933;
     border: none;
     spacing: 2px;
     padding: 1px;
@@ -111,7 +111,10 @@ QToolButton {
     padding: 2px;
 }
 QToolButton:hover { background-color: #4a5463; border-color: #5f6b7c; }
-QToolButton:checked { background-color: #2f6fa3; border-color: #4ba3d9; }
+QToolButton:checked { background-color: #2a6fb0; border-color: #0696d7; }
+
+/* Pulsante A e barra di accesso rapido */
+QToolButton#AcadAppButton { padding: 1px 4px; }
 
 /* ---- Pannelli laterali e riga di comando ---- */
 QDockWidget {
@@ -119,7 +122,7 @@ QDockWidget {
     titlebar-close-icon: none;
 }
 QDockWidget::title {
-    background-color: #2b313a;
+    background-color: #2e3440;
     padding: 4px 6px;
     text-align: left;
 }
@@ -127,34 +130,34 @@ QTabBar::tab {
     background-color: #2f3540;
     color: #c9ced6;
     padding: 4px 10px;
-    border: 1px solid #262b33;
+    border: 1px solid #1e232b;
 }
-QTabBar::tab:selected { background-color: #3b4350; color: #ffffff; }
+QTabBar::tab:selected { background-color: #3b4453; color: #ffffff; }
 QTabBar::tab:hover { color: #ffffff; }
 
 /* ---- Campi ---- */
 QLineEdit, QTextEdit, QPlainTextEdit, QSpinBox, QDoubleSpinBox, QComboBox {
-    background-color: #262b33;
+    background-color: #1e232b;
     color: #f0f0f0;
     border: 1px solid #4a5260;
     border-radius: 2px;
     padding: 2px 4px;
 }
-QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus { border-color: #4ba3d9; }
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus { border-color: #0696d7; }
 QComboBox QAbstractItemView {
     background-color: #2f3540;
-    selection-background-color: #2f6fa3;
+    selection-background-color: #2a6fb0;
 }
 QTreeView, QListView, QTableView, QTableWidget, QTreeWidget, QListWidget {
-    background-color: #2b313a;
-    alternate-background-color: #303742;
-    border: 1px solid #262b33;
+    background-color: #222933;
+    alternate-background-color: #414a5a;
+    border: 1px solid #1e232b;
 }
 QHeaderView::section {
-    background-color: #343b46;
+    background-color: #3b4453;
     color: #c9ced6;
     padding: 3px;
-    border: 1px solid #262b33;
+    border: 1px solid #1e232b;
 }
 QPushButton {
     background-color: #46505f;
@@ -164,19 +167,19 @@ QPushButton {
     padding: 4px 12px;
 }
 QPushButton:hover { background-color: #525d6e; }
-QPushButton:pressed, QPushButton:default { border-color: #4ba3d9; }
+QPushButton:pressed, QPushButton:default { border-color: #0696d7; }
 
-QScrollBar:vertical { background: #2b313a; width: 12px; }
-QScrollBar:horizontal { background: #2b313a; height: 12px; }
+QScrollBar:vertical { background: #222933; width: 12px; }
+QScrollBar:horizontal { background: #222933; height: 12px; }
 QScrollBar::handle { background: #4d5665; border-radius: 4px; min-height: 20px; min-width: 20px; }
 QScrollBar::handle:hover { background: #5d6878; }
 QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
 
 QStatusBar {
-    background-color: #2b313a;
+    background-color: #222933;
     color: #c9ced6;
 }
 QStatusBar::item { border: none; }
 
 /* Area dei disegni */
-QMdiArea { background-color: #1f2329; }
+QMdiArea { background-color: #222933; }
