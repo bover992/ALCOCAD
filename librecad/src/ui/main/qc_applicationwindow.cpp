@@ -27,6 +27,8 @@
 **
 **********************************************************************/
 
+#include <QHBoxLayout>
+#include <QMenu>
 #include <QToolButton>
 #include "qc_applicationwindow.h"
 #include "rs_system.h"
@@ -163,6 +165,53 @@ QC_ApplicationWindow::QC_ApplicationWindow() {
         }
     });
 
+    // ALCOCAD: in alto come AutoCAD: pulsante "A" con il menu dell'applicazione
+    // (tutti i menu classici) e barra di accesso rapido; la barra dei menu
+    // classica non si vede piu'.
+    QTimer::singleShot(0, this, [this]() {
+        QMenuBar* bar = menuBar();
+        if (bar == nullptr || bar->findChild<QToolButton*>(QStringLiteral("AcadAppButton")) != nullptr) {
+            return;
+        }
+        auto* appMenu = new QMenu(this);
+        for (QAction* top : bar->actions()) {
+            if (top->menu() != nullptr) {
+                appMenu->addMenu(top->menu());
+            }
+        }
+        auto* corner = new QWidget(bar);
+        auto* lay = new QHBoxLayout(corner);
+        lay->setContentsMargins(2, 0, 2, 0);
+        lay->setSpacing(1);
+        auto* appButton = new QToolButton(corner);
+        appButton->setObjectName(QStringLiteral("AcadAppButton"));
+        appButton->setIcon(QIcon(QStringLiteral(":/images/librecad.png")));
+        appButton->setIconSize(QSize(18, 18));
+        appButton->setText(QStringLiteral("ALCOCAD"));
+        appButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
+        appButton->setPopupMode(QToolButton::InstantPopup);
+        appButton->setMenu(appMenu);
+        appButton->setAutoRaise(true);
+        appButton->setToolTip(tr("Menu dell'applicazione"));
+        lay->addWidget(appButton);
+        for (const char* name : {"FileNew", "FileOpen", "FileSave", "FileSaveAs", "FilePrint", "EditUndo", "EditRedo"}) {
+            if (QAction* a = getAction(QString::fromLatin1(name))) {
+                auto* b = new QToolButton(corner);
+                b->setDefaultAction(a);
+                b->setAutoRaise(true);
+                b->setIconSize(QSize(16, 16));
+                b->setToolButtonStyle(Qt::ToolButtonIconOnly);
+                lay->addWidget(b);
+            }
+        }
+        // I menu restano raggiungibili dal pulsante "A"; dalla barra si tolgono.
+        for (QAction* top : bar->actions()) {
+            top->setVisible(false);
+        }
+        bar->setCornerWidget(corner, Qt::TopLeftCorner);
+        corner->show();
+    });
+
     // ALCOCAD: prova automatica dei pulsanti della barra (solo per sviluppo).
     if (qEnvironmentVariableIsSet("ALCOCAD_TEST_RIBBON")) {
         QTimer::singleShot(15000, this, [this]() {
@@ -211,6 +260,21 @@ QC_ApplicationWindow::QC_ApplicationWindow() {
         });
     };
     addAcadKey(QKeySequence(Qt::CTRL | Qt::Key_L), QStringLiteral("RestrictOrthogonal"));
+    {
+        // Ctrl+1: apre e chiude la tavolozza Proprietà, come in AutoCAD.
+        auto* sc = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_1), this);
+        sc->setContext(Qt::ApplicationShortcut);
+        connect(sc, &QShortcut::activated, this, [this]() {
+            if (auto* dock = findChild<QDockWidget*>(QStringLiteral("property_sheet"))) {
+                const bool show = dock->isHidden();
+                m_requestedDockVisibility.insert(dock->objectName(), show);
+                dock->setVisible(show);
+                if (show) {
+                    dock->raise();
+                }
+            }
+        });
+    }
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     // Re-apply icon styling defaults when the OS color scheme flips so the
@@ -592,6 +656,10 @@ void QC_ApplicationWindow::applyRequestedDockVisibility() {
         // ALCOCAD: la riga di comando resta sempre visibile, come in AutoCAD.
         if (dock->objectName() == QLatin1String("command_dockwidget") && !dock->isFloating()) {
             visible = true;
+        }
+        // ALCOCAD: il gestore layer a sinistra segue solo la scelta dell'utente.
+        if (dock->objectName() == QLatin1String("layer_dockwidget") && !dock->isFloating()) {
+            visible = m_requestedDockVisibility.value(dock->objectName(), true);
         }
         dock->setVisible(visible);
     }

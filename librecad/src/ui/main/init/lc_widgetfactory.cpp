@@ -376,8 +376,11 @@ void LC_WidgetFactory::createRightSidebar(QG_ActionHandler* actionHandler){
     m_appWin->tabifyDockWidget(dock_block, dock_pen_wiz);
     m_appWin->tabifyDockWidget(dock_pen_wiz, dock_pen_palette);
     m_appWin->tabifyDockWidget(dock_pen_palette, dock_layer_tree);
-    m_appWin->tabifyDockWidget(dock_layer_tree, dock_layer);
-    m_appWin->tabifyDockWidget(dock_layer, dock_quick_info);
+    // ALCOCAD: il gestore dei layer sta a sinistra, come la tavolozza
+    // "Gestore proprietà layer" di AutoCAD.
+    dock_layer->setWindowTitle(tr("GESTORE PROPRIETÀ LAYER"));
+    m_appWin->addDockWidget(Qt::LeftDockWidgetArea, dock_layer);
+    m_appWin->tabifyDockWidget(dock_layer_tree, dock_quick_info);
     m_appWin->tabifyDockWidget(dock_quick_info, dock_property_sheet);
     m_appWin->tabifyDockWidget(dock_property_sheet, dock_ucss);
     m_appWin->tabifyDockWidget(dock_ucss, dock_views);
@@ -389,8 +392,9 @@ void LC_WidgetFactory::createRightSidebar(QG_ActionHandler* actionHandler){
     m_appWin->setCorner(Qt::BottomLeftCorner, Qt::BottomDockWidgetArea);
     m_appWin->setCorner(Qt::BottomRightCorner, Qt::BottomDockWidgetArea);
     // A destra solo Proprietà, Layer e Blocchi; gli altri pannelli si riaprono dal menu.
+    // Come AutoCAD all'avvio: niente tavolozze a destra; Proprietà con Ctrl+1.
     for (QDockWidget* hidden : {dock_library, dock_pen_wiz, dock_pen_palette, dock_layer_tree,
-                                dock_quick_info, dock_ucss, dock_views}) {
+                                dock_quick_info, dock_ucss, dock_views, dock_property_sheet, dock_block}) {
         hidden->hide();
     }
     dock_property_sheet->raise();

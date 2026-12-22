@@ -510,6 +510,12 @@ int main(int argc, char** argv) {
         LC_SET_ONE("Appearance", "ModifyOnViewChange", false); // lo zoom non modifica il disegno
         LC_SET_ONE("ALCOCAD", "DefaultsVersion", 6);
     }
+    if (LC_GET_ONE_INT("ALCOCAD", "DefaultsVersion", 0) < 7) {
+        // Nuova disposizione: gestore layer a sinistra come AutoCAD.
+        LC_SET_ONE("Geometry", "StateOfWidgets", QString());
+        LC_SET_ONE("Geometry", "DockVisibility", QString());
+        LC_SET_ONE("ALCOCAD", "DefaultsVersion", 7);
+    }
 
     QGuiApplication::setDesktopFileName("librecad");
 
