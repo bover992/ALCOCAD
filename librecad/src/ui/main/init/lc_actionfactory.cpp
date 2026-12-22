@@ -964,7 +964,7 @@ void LC_ActionFactory::setDefaultShortcuts(QMap<QString, QAction*>& map, const L
         {"Fullscreen", QKeySequence::FullScreen},
         {"ExclusiveSnapMode", QKeySequence(Qt::ALT | Qt::Key_X)},
 #endif
-        {"MainMenu", QKeySequence("F10")},
+        {"SnapAngle", QKeySequence(Qt::Key_F10)}, // ALCOCAD: F10 puntamento polare come AutoCAD
         // ALCOCAD: tasti rapidi dell'utente (da acadlt.cuix di AutoCAD LT).
         {"ModifyCopyAcad", QKeySequence(Qt::SHIFT | Qt::Key_C)},
         {"ModifyTrim", QKeySequence(Qt::SHIFT | Qt::Key_T)},
