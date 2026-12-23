@@ -260,6 +260,56 @@ int sanitizeForAutoCAD(const QString& path) {
             live.insert(dictH);
         }
     }
+    // LAYOUT non elencati nel dizionario che li possiede (layout creati in
+    // ALCOCAD): si aggiunge la voce, altrimenti AutoCAD li scarta.
+    QHash<int, std::vector<std::pair<QByteArray, QByteArray>>> addDictEntries;
+    {
+        QHash<QByteArray, int> dictIndex;
+        QHash<QByteArray, QSet<QByteArray>> dictRefs;
+        for (int i = 0; i < n; ++i) {
+            const Rec& r = recs[static_cast<size_t>(i)];
+            if (removed[static_cast<size_t>(i)] || r.section != "OBJECTS" || r.type != "DICTIONARY") continue;
+            dictIndex.insert(r.handle, i);
+            for (int k = r.begin; k < r.end; ++k) {
+                if (tags[k].c == 350 || tags[k].c == 360) dictRefs[r.handle].insert(upperTrim(tags[k].value));
+            }
+        }
+        for (int i = 0; i < n; ++i) {
+            const Rec& r = recs[static_cast<size_t>(i)];
+            if (removed[static_cast<size_t>(i)] || r.type != "LAYOUT" || !dictIndex.contains(r.owner)) continue;
+            if (dictRefs[r.owner].contains(r.handle)) continue;
+            QByteArray name;
+            bool inLayout = false;
+            for (int k = r.begin; k < r.end; ++k) {
+                if (tags[k].c == 100 && tags[k].value.trimmed() == "AcDbLayout") inLayout = true;
+                if (inLayout && tags[k].c == 1) { name = tags[k].value.trimmed(); break; }
+            }
+            if (name.isEmpty()) continue;
+            addDictEntries[dictIndex.value(r.owner)].push_back({name, r.handle});
+            dictRefs[r.owner].insert(r.handle);
+        }
+    }
+    // Stile di stampa "Normal" del disegno (valore predefinito del dizionario
+    // ACAD_PLOTSTYLENAME): ai layer che puntano a uno stile inesistente.
+    QByteArray normalPlotStyle;
+    if (rootIdx >= 0) {
+        const Rec& root = recs[static_cast<size_t>(rootIdx)];
+        QByteArray plotDict;
+        for (int k = root.begin; k + 1 < root.end; ++k) {
+            if (tags[k].c == 3 && tags[k].value.trimmed() == "ACAD_PLOTSTYLENAME") {
+                plotDict = upperTrim(tags[k + 1].value);
+                break;
+            }
+        }
+        for (const Rec& r : recs) {
+            if (!plotDict.isEmpty() && r.handle == plotDict) {
+                for (int k = r.begin; k < r.end; ++k) {
+                    if (tags[k].c == 340) { normalPlotStyle = upperTrim(tags[k].value); break; }
+                }
+            }
+        }
+        if (!live.contains(normalPlotStyle)) normalPlotStyle.clear();
+    }
     // Proprietario delle entita' dentro ciascun BLOCK (il suo BLOCK_RECORD) e
     // dello spazio modello, per riparare i 330 che puntano a handle inesistenti.
     QByteArray modelRecord;
@@ -321,6 +371,13 @@ int sanitizeForAutoCAD(const QString& path) {
             // un layout, stile di visualizzazione...): AutoCAD non li tollera.
             if (r.section != "HEADER" && t.c >= 331 && t.c <= 349 && t.c != 340 &&
                 !live.contains(upperTrim(t.value)) && upperTrim(t.value) != "0") {
+                continue;
+            }
+            if (t.c == 390 && r.type == "LAYER" && !normalPlotStyle.isEmpty() &&
+                !live.contains(upperTrim(t.value))) {
+                Tag fixed = t;
+                fixed.value = normalPlotStyle;
+                kept.push_back(fixed);
                 continue;
             }
             if (t.c == 330 && isEntitySection && r.type != "BLOCK" && r.type != "ENDBLK" &&
@@ -388,6 +445,19 @@ int sanitizeForAutoCAD(const QString& path) {
                     break;
                 }
             }
+        }
+        if (addDictEntries.contains(i)) {
+            size_t at = cleaned.size();
+            for (size_t k = 0; k < cleaned.size(); ++k) {
+                if (cleaned[k].c >= 1000) { at = k; break; }
+            }
+            std::vector<Tag> extra;
+            for (const auto& e : addDictEntries.value(i)) {
+                Tag a; a.code = "  3"; a.value = e.first; a.c = 3;
+                Tag b; b.code = "350"; b.value = e.second; b.c = 350;
+                extra.push_back(a); extra.push_back(b);
+            }
+            cleaned.insert(cleaned.begin() + static_cast<long>(at), extra.begin(), extra.end());
         }
         if (i == rootIdx && !addRootEntries.empty()) {
             size_t at = cleaned.size();

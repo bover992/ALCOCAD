@@ -1,3 +1,4 @@
+#include <algorithm>
 /****************************************************************************
 **
 ** This file is part of the LibreCAD project, a 2D CAD program
@@ -1078,6 +1079,173 @@ LC_PaperSpace* RS_Graphic::addPaperSpace(std::uint32_t blockRecordHandle, const 
     // Il padre serve ai blocchi inseriti nel layout per trovare la definizione nel disegno.
     m_paperSpaces.back()->entities()->setParent(this);
     return m_paperSpaces.back().get();
+}
+
+QString RS_Graphic::nextLayoutName() const {
+    for (int n = 1; n < 1000; ++n) {
+        const QString candidate = QStringLiteral("Layout%1").arg(n);
+        bool used = false;
+        for (const auto& layout : layouts()) {
+            if (QString::fromStdString(layout.name).compare(candidate, Qt::CaseInsensitive) == 0) {
+                used = true;
+                break;
+            }
+        }
+        if (!used) {
+            return candidate;
+        }
+    }
+    return QStringLiteral("Layout");
+}
+
+bool RS_Graphic::canAddLayout() const {
+    for (const auto& layout : layouts()) {
+        for (const auto& dict : m_dwgAdvancedMetadata.dictionaries()) {
+            if (layout.parentHandle != 0 && dict.handle == layout.parentHandle) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+std::uint32_t RS_Graphic::addNewLayout(const QString& name) {
+    auto& metadata = m_dwgAdvancedMetadata;
+    auto& records = metadata.layouts();
+    std::uint32_t next = 0x7F000000u;
+    int maxTab = 0;
+    const LC_Layout* model = nullptr;
+    const LC_Layout* sample = nullptr;
+    for (const auto& layout : records) {
+        next = std::max({next, layout.handle + 1, layout.paperSpaceBlockRecordHandle + 1});
+        if (isModelLayout(layout)) {
+            model = &layout;
+        } else {
+            maxTab = std::max(maxTab, layout.tabOrder);
+            if (sample == nullptr) sample = &layout;
+        }
+    }
+    for (const auto& dict : metadata.dictionaries()) {
+        next = std::max(next, dict.handle + 1);
+    }
+    for (const auto& [handle, blockName] : metadata.spaceBlockRecords()) {
+        next = std::max(next, handle + 1);
+    }
+    for (const auto& space : m_paperSpaces) {
+        next = std::max(next, space->blockRecordHandle() + 1);
+    }
+    LC_Layout layout;
+    if (sample != nullptr) {
+        // Stesse impostazioni di pagina di un layout esistente.
+        layout = *sample;
+        layout.appData.clear();
+        layout.extData.clear();
+        layout.reactorHandles.clear();
+        layout.numReactors = 0;
+        layout.xDictHandle = 0;
+        layout.xDictFlag = 0;
+        layout.viewportHandles.clear();
+        layout.viewportCount = 0;
+        layout.lastActiveViewportHandle = 0;
+    } else {
+        layout.layoutFlags = 1;
+        layout.paperSize = "ISO_full_bleed_A3_(420.00_x_297.00_MM)";
+        layout.paperWidth = 420.0;
+        layout.paperHeight = 297.0;
+        layout.paperUnits = 1;
+        layout.plotType = 5;
+        layout.scaleType = 16;
+        layout.scaleFactor = 1.0;
+        layout.plotLayoutFlags = 688;
+        layout.limMaxX = 420.0;
+        layout.limMaxY = 297.0;
+        layout.extMin = DRW_Coord(0.0, 0.0, 0.0);
+        layout.extMax = DRW_Coord(420.0, 297.0, 0.0);
+        if (model != nullptr) layout.parentHandle = model->parentHandle;
+    }
+    layout.handle = next;
+    layout.paperSpaceBlockRecordHandle = next + 1;
+    layout.name = name.toStdString();
+    layout.tabOrder = maxTab + 1;
+    layout.replayState = LC_DwgAdvancedMetadata::ReplayState::ReplayAllowed;
+
+    // Voce nel dizionario ACAD_LAYOUT.
+    for (auto& dict : metadata.dictionaries()) {
+        if (dict.handle == layout.parentHandle && layout.parentHandle != 0) {
+            dict.entries.push_back({layout.name, layout.handle});
+            break;
+        }
+    }
+    // Blocco *Paper_Space (il primo) o *Paper_SpaceN (gli altri).
+    QString blockName = QStringLiteral("*Paper_Space");
+    if (findPaperSpaceByName(blockName) != nullptr || sample != nullptr) {
+        for (int n = 0; n < 10000; ++n) {
+            const QString candidate = QStringLiteral("*Paper_Space%1").arg(n);
+            bool used = findPaperSpaceByName(candidate) != nullptr;
+            for (const auto& [handle, existing] : metadata.spaceBlockRecords()) {
+                if (QString::fromStdString(existing).compare(candidate, Qt::CaseInsensitive) == 0) used = true;
+            }
+            if (!used) {
+                blockName = candidate;
+                break;
+            }
+        }
+    }
+    metadata.addSpaceBlockRecord(layout.paperSpaceBlockRecordHandle, blockName.toStdString());
+    records.push_back(layout);
+    addPaperSpace(layout.paperSpaceBlockRecordHandle, blockName);
+    return records.back().handle;
+}
+
+bool RS_Graphic::renameLayout(std::uint32_t handle, const QString& name) {
+    for (auto& layout : m_dwgAdvancedMetadata.layouts()) {
+        if (layout.handle == handle && !isModelLayout(layout)) {
+            for (auto& dict : m_dwgAdvancedMetadata.dictionaries()) {
+                for (auto& entry : dict.entries) {
+                    if (entry.handle == handle) entry.name = name.toStdString();
+                }
+            }
+            layout.name = name.toStdString();
+            setModified(true);
+            return true;
+        }
+    }
+    return false;
+}
+
+bool RS_Graphic::removeLayout(std::uint32_t handle) {
+    auto& records = m_dwgAdvancedMetadata.layouts();
+    int paperCount = 0;
+    for (const auto& layout : records) {
+        if (!isModelLayout(layout)) ++paperCount;
+    }
+    if (paperCount <= 1) {
+        return false; // come AutoCAD: almeno un layout resta
+    }
+    if (m_shownLayoutHandle == handle) {
+        setShownLayoutHandle(0);
+    }
+    for (auto it = records.begin(); it != records.end(); ++it) {
+        if (it->handle == handle && !isModelLayout(*it)) {
+            const std::uint32_t block = it->paperSpaceBlockRecordHandle;
+            for (auto& dict : m_dwgAdvancedMetadata.dictionaries()) {
+                auto& entries = dict.entries;
+                entries.erase(std::remove_if(entries.begin(), entries.end(),
+                                             [handle](const auto& e) { return e.handle == handle; }),
+                              entries.end());
+            }
+            records.erase(it);
+            for (auto sp = m_paperSpaces.begin(); sp != m_paperSpaces.end(); ++sp) {
+                if ((*sp)->blockRecordHandle() == block && block != 0) {
+                    m_paperSpaces.erase(sp);
+                    break;
+                }
+            }
+            setModified(true);
+            return true;
+        }
+    }
+    return false;
 }
 
 LC_PaperSpace* RS_Graphic::findPaperSpace(std::uint32_t blockRecordHandle) const {

@@ -129,6 +129,16 @@ public:
     /** Spazio carta del layout @p layoutHandle (nullptr se assente). */
     LC_PaperSpace* paperSpaceForLayout(std::uint32_t layoutHandle) const;
     const std::vector<std::unique_ptr<LC_PaperSpace>>& paperSpaces() const { return m_paperSpaces; }
+    /** ALCOCAD: crea un nuovo layout (foglio A3 orizzontale, scala 1:1) con
+     *  il suo spazio carta vuoto e ne restituisce l'handle. */
+    std::uint32_t addNewLayout(const QString& name);
+    /** ALCOCAD: nome libero per un nuovo layout ("Layout1", "Layout2"...). */
+    QString nextLayoutName() const;
+    /** ALCOCAD: si puo' aggiungere un layout (c'e' il dizionario ACAD_LAYOUT)? */
+    bool canAddLayout() const;
+    /** ALCOCAD: rinomina o elimina un layout (non il Modello). */
+    bool renameLayout(std::uint32_t handle, const QString& name);
+    bool removeLayout(std::uint32_t handle);
     /** Il layout record è lo spazio modello? */
     bool isModelLayout(const LC_Layout& layout) const;
     /** Layout mostrato nella vista: 0 = Modello. Non modifica il disegno. */

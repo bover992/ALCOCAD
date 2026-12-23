@@ -7341,6 +7341,8 @@ public:
   const std::vector<DictionaryRecord> &dictionaries() const {
     return m_dictionaries;
   }
+  /// ALCOCAD: per aggiungere voci (nuovi layout) al dizionario ACAD_LAYOUT.
+  std::vector<DictionaryRecord> &dictionaries() { return m_dictionaries; }
   const std::vector<XRecordRecord> &xrecords() const { return m_xrecords; }
   const std::vector<LayoutRecord> &layouts() const { return m_layouts; }
   /** Non-const overload — UI-facing mutation hook (PR 9

@@ -36,6 +36,7 @@
 #include "lc_graphicviewport.h"
 #include "lc_snapmanager.h"
 #include "qc_applicationwindow.h"
+#include <QHash>
 #include "rs_actionlayerstogglelock.h"
 #include "rs_commandevent.h"
 #include "rs_commands.h"
@@ -269,6 +270,23 @@ bool QG_ActionHandler::command(const QString& cmd) const {
     //   it might be intended to launch a new command
     //    std::cout<<"QG_ActionHandler::command(): e.isAccepted()="<<e.isAccepted()<<std::endl;
     if (!commandEvent.isAccepted()) {
+        // ALCOCAD: comandi di file di AutoCAD (SALVA, SALVACOME, APRI, NUOVO,
+        // CHIUDI, STAMPA) e LAYOUT per un nuovo layout.
+        static const QHash<QString, QString> fileCommands = {
+            {"salva", "FileSave"}, {"_qsave", "FileSave"}, {"qsave", "FileSave"}, {"_save", "FileSave"},
+            {"salvarapido", "FileSave"}, {"salvacome", "FileSaveAs"}, {"salvaconnome", "FileSaveAs"},
+            {"_saveas", "FileSaveAs"}, {"saveas", "FileSaveAs"}, {"apri", "FileOpen"}, {"_open", "FileOpen"},
+            {"open", "FileOpen"}, {"nuovo", "FileNew"}, {"_new", "FileNew"}, {"_qnew", "FileNew"},
+            {"chiudi", "FileClose"}, {"_close", "FileClose"}, {"stampa", "FilePrint"}, {"_plot", "FilePrint"},
+            {"plot", "FilePrint"}};
+        if (const auto it = fileCommands.constFind(c); it != fileCommands.constEnd()) {
+            if (QC_ApplicationWindow* app = QC_ApplicationWindow::getAppWindow().get()) {
+                if (QAction* action = app->getAction(it.value())) {
+                    QMetaObject::invokeMethod(action, &QAction::trigger, Qt::QueuedConnection);
+                    return true;
+                }
+            }
+        }
         RS_DEBUG->print("QG_ActionHandler::command: convert cmd to action type");
         // command for new action:
         const RS2::ActionType type = RS_COMMANDS->cmdToAction(cmd);

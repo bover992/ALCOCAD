@@ -1,5 +1,6 @@
 <RCC>
     <qresource prefix="/dxf">
         <file>dim_sample.dxf</file>
+        <file>alcocad_base.dxf</file>
     </qresource>
 </RCC>

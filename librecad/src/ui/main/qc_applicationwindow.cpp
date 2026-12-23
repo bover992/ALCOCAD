@@ -31,6 +31,9 @@
 #include <QMenu>
 #include <QToolButton>
 #include "qc_applicationwindow.h"
+#include <QFile>
+#include <QDir>
+#include <QStandardPaths>
 #include "rs_system.h"
 
 #include <QCloseEvent>
@@ -1856,7 +1859,18 @@ bool QC_ApplicationWindow::newDrawingFromTemplate(const QString& fileName, QC_MD
  */
 void QC_ApplicationWindow::slotFileNewFromDefaultTemplate() {
     //tried to load template file indicated in RS_Settings
-    const QString templateFileName = LC_GET_ONE_STR("Paths", "Template", "");
+    QString templateFileName = LC_GET_ONE_STR("Paths", "Template", "");
+    // ALCOCAD: senza un modello dell'utente si parte da un modello interno
+    // in millimetri con Modello e Layout1, come acadiso.dwt di AutoCAD.
+    if (templateFileName.trimmed().isEmpty() || !QFileInfo::exists(templateFileName)) {
+        const QString target = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation))
+                                   .filePath(QStringLiteral("alcocad_base.dxf"));
+        QFile::remove(target);
+        if (QFile::copy(QStringLiteral(":/dxf/alcocad_base.dxf"), target)) {
+            QFile::setPermissions(target, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+            templateFileName = target;
+        }
+    }
     newDrawingFromTemplate(templateFileName);
 }
 

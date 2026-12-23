@@ -83,6 +83,8 @@ private:
      *  paper-space tabs by tabOrder (matching the AutoCAD convention).
      *  No-op when m_graphic == nullptr. */
     void rebuildTabs();
+    void createLayout();
+    static constexpr std::uint32_t kNewLayoutTab = 0xFFFFFFFFu;
 
     RS_Graphic* m_graphic = nullptr;
     QTabBar* m_tabBar = nullptr;

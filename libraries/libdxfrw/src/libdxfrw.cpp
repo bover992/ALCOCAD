@@ -7709,9 +7709,15 @@ bool dxfRW::writeObjects() {
         writer->writeString(3, entry.first);
         writer->writeString(350, entry.second);
     }
+    // ALCOCAD: se il disegno ha gia' il suo ACAD_PLOTSTYLENAME non se ne
+    // scrive un secondo (resterebbe orfano); i layer vengono collegati al suo
+    // "Normal" dal controllo finale del DXF.
     if (m_alcoPlotStyleDict != 0 &&
-        std::none_of(m_rootDictEntries.begin(), m_rootDictEntries.end(),
-                     [](const auto &e) { return e.first == "ACAD_PLOTSTYLENAME"; })) {
+        std::any_of(m_rootDictEntries.begin(), m_rootDictEntries.end(),
+                    [](const auto &e) { return e.first == "ACAD_PLOTSTYLENAME"; })) {
+        m_alcoPlotStyleDict = 0;
+    }
+    if (m_alcoPlotStyleDict != 0) {
         writer->writeString(3, "ACAD_PLOTSTYLENAME");
         writer->writeString(350, toHexStr(m_alcoPlotStyleDict));
     }

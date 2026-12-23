@@ -137,7 +137,8 @@ namespace {
         {
             QString defaultDir = LC_GET_STR("Save", QDir::toNativeSeparators(QDir::homePath()));
             // DXF 2007 stays the default, as before the newer versions were listed.
-            QString defaultFilter = LC_GET_STR("SaveDrawingFilter", FILTERS_STRING_LIST.at(FILTERS_TYPE_LIST.indexOf(RS2::FormatDXFRW)));
+            // ALCOCAD: DXF 2018 (verificato con AutoCAD) come predefinito.
+            QString defaultFilter = FILTERS_STRING_LIST.at(FILTERS_TYPE_LIST.indexOf(RS2::FormatDXFRW2018));
             return {defaultDir, defaultFilter};
         }
     }
@@ -153,7 +154,11 @@ LC_FileDialogService::FileDialogResult LC_FileDialogService::getFileDetails (con
     RS_DEBUG->print("LC_FileDialogService::getFileName");
 
     auto [initialDir, nameFilter] = readDefaultDirFilter();
-    const int preferredFilter = FILTERS_TYPE_LIST.indexOf(preferredType);
+    // ALCOCAD: i DXF (anche i modelli in DXF 2007) si salvano in DXF 2018.
+    const RS2::FormatType wanted = (preferredType == RS2::FormatDXFRW || preferredType == RS2::FormatDXFRW2004 ||
+                                    preferredType == RS2::FormatDXFRW2000 || preferredType == RS2::FormatUnknown)
+                                       ? RS2::FormatDXFRW2018 : preferredType;
+    const int preferredFilter = FILTERS_TYPE_LIST.indexOf(wanted);
     if (preferredFilter >= 0) {
         nameFilter = FILTERS_STRING_LIST.at(preferredFilter);
     }

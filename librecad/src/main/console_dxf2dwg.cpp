@@ -64,6 +64,10 @@ bool convertFile(const QString& inputFile, const QString& outputFile, RS2::Forma
         RS_DEBUG->setLevel(RS_Debug::D_WARNING);
     if (!LC_Console::importGraphic(graphic, inputFile))
         return false;
+    // ALCOCAD: prova dei layout nuovi (ALCOCAD_TEST_ADDLAYOUT=n).
+    for (int i = 0; i < qEnvironmentVariableIntValue("ALCOCAD_TEST_ADDLAYOUT"); ++i) {
+        graphic.addNewLayout(graphic.nextLayoutName());
+    }
 
     if (!RS_FileIO::instance()->fileExport(graphic, outputFile, outFmt)) {
         qCritical("ERROR: failed to export '%s'", qPrintable(outputFile));
@@ -378,6 +382,11 @@ int consoleDwg2dwg(int argc, char** argv) {
     (void)argc; (void)argv;
     return EXIT_FAILURE;
 #endif
+}
+
+// ALCOCAD: DXF -> DXF (per le prove del salvataggio).
+int consoleDxf2dxf(int argc, char** argv) {
+    return runConversion(argc, argv, "dxf2dxf", "dxf", "dxf", RS2::FormatDXFRW, true);
 }
 
 int consoleDwgAdmissionReport(int argc, char** argv) {
