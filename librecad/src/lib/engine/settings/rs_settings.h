@@ -78,9 +78,9 @@ public:
     static constexpr auto COLOR_META_GRID_LINES   = "#55557f";
     static constexpr auto SELECT                  = "#A54747";
     static constexpr auto HIGHLIGHT         = "#739373";
-    static constexpr auto START_HANDLE      = "Cyan";
-    static constexpr auto HANDLE            = "Blue";
-    static constexpr auto END_HANDLE        = "Blue";
+    static constexpr auto START_HANDLE      = "#2F7BFF"; // ALCOCAD: grip blu come AutoCAD
+    static constexpr auto HANDLE            = "#2F7BFF";
+    static constexpr auto END_HANDLE        = "#2F7BFF";
     static constexpr auto RELATIVE_ZERO_COLOR = "Red";
     static constexpr auto X_AXIS_COLOR        = "Red";
     static constexpr auto Y_AXIS_COLOR        = "Green";

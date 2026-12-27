@@ -559,6 +559,13 @@ int main(int argc, char** argv) {
         LC_SET_ONE("Geometry", "DockVisibility", QString());
         LC_SET_ONE("ALCOCAD", "DefaultsVersion", 7);
     }
+    if (LC_GET_ONE_INT("ALCOCAD", "DefaultsVersion", 0) < 8) {
+        // Grip blu come AutoCAD.
+        LC_SET_ONE("Colors", "start_handle", QStringLiteral("#2F7BFF"));
+        LC_SET_ONE("Colors", "handle", QStringLiteral("#2F7BFF"));
+        LC_SET_ONE("Colors", "end_handle", QStringLiteral("#2F7BFF"));
+        LC_SET_ONE("ALCOCAD", "DefaultsVersion", 8);
+    }
 
 #ifdef Q_OS_WIN
     if (LC_GET_ONE_STR("Paths", "Template", "").trimmed().isEmpty()
