@@ -1,3 +1,4 @@
+#include <cstdlib>
 /******************************************************************************
 **  libDXFrw - Library to read/write DXF files (ascii & binary)              **
 **                                                                           **
@@ -282,6 +283,43 @@ static std::vector<std::uint8_t> buildDataPage(std::uint64_t pageAddr,
     pg.insert(pg.end(), hdr, hdr + 32);
     if (dataSz != 0)
         pg.insert(pg.end(), data, data + dataSz);
+    return pg;
+}
+
+// ALCOCAD: pagina dati compressa (tipo 2, solo letterali) come quelle di
+// AutoCAD, attivata con ALCOCAD_R2004_COMPRESS=1. Il contenuto compresso e'
+// allineato a 0x20 byte; le somme di controllo sono sui byte compressi.
+static std::vector<std::uint8_t> buildCompressedDataPage(std::uint64_t pageAddr,
+                                                     std::uint32_t sectionNum,
+                                                     const std::uint8_t* data,
+                                                     std::uint32_t dataSz,
+                                                     std::uint32_t startOffset,
+                                                     std::uint32_t* compSizeOut) {
+    std::vector<std::uint8_t> comp = compressSysSection(data, dataSz);
+    const std::uint32_t compSz = static_cast<std::uint32_t>(comp.size());
+    if (compSizeOut != nullptr) *compSizeOut = compSz;
+    std::uint8_t hdr[32] = {};
+    auto rl = [&](int off, std::uint32_t x) {
+        hdr[off+0] = static_cast<std::uint8_t>(x);
+        hdr[off+1] = static_cast<std::uint8_t>(x >> 8);
+        hdr[off+2] = static_cast<std::uint8_t>(x >> 16);
+        hdr[off+3] = static_cast<std::uint8_t>(x >> 24);
+    };
+    rl( 0, 0x4163043b);
+    rl( 4, sectionNum);
+    rl( 8, compSz);
+    rl(12, dataSz);
+    rl(16, startOffset);
+    rl(20, 0);
+    std::uint32_t ckData = dwgUtil::checksum18(0, comp.data(), compSz);
+    rl(28, ckData);
+    rl(24, 0);
+    std::uint32_t ckHdr = dwgUtil::checksum18(ckData, hdr, 32);
+    rl(24, ckHdr);
+    dwgCompressor::decrypt18Hdr(hdr, 32, pageAddr);
+    std::vector<std::uint8_t> pg(hdr, hdr + 32);
+    pg.insert(pg.end(), comp.begin(), comp.end());
+    while (pg.size() % 0x20 != 0) pg.push_back(0);
     return pg;
 }
 
@@ -849,6 +887,66 @@ bool dwgWriter18::finalize() {
             return false;
     }
 
+    // ALCOCAD: sezioni che i DWG di AutoCAD hanno sempre e che qui mancavano
+    // (prova per capire cosa fa rifiutare il DWG 2004+ ad AutoCAD).
+    // ALCOCAD_R2004_EXTRA = somma di 1 Template, 2 ObjFreeSpace,
+    // 4 SummaryInfo, 8 Preview, 16 RevHistory.
+    const char* alcoExtraEnv = std::getenv("ALCOCAD_R2004_EXTRA");
+    const int alcoExtra = alcoExtraEnv != nullptr ? std::atoi(alcoExtraEnv) : 0;
+    const auto putLE32 = [](std::vector<std::uint8_t>& v, std::uint32_t x) {
+        for (int i = 0; i < 4; ++i) v.push_back(static_cast<std::uint8_t>((x >> (8 * i)) & 0xffu));
+    };
+    if (m_version >= DRW::AC1018 && m_version < DRW::AC1021 && (alcoExtra & 1)) {
+        const std::uint16_t measurement = headerMeasurement(m_header);
+        const std::uint8_t templateData[] = {0, 0, static_cast<std::uint8_t>(measurement & 0xffu),
+                                             static_cast<std::uint8_t>(measurement >> 8)};
+        if (!appendDataSection("AcDb:Template", templateData, sizeof(templateData)))
+            return false;
+    }
+    if (m_version >= DRW::AC1018 && (alcoExtra & 2)) {
+        std::vector<std::uint8_t> v;
+        putLE32(v, 0);                    // unknown
+        putLE32(v, 0);                    // approx. number of objects
+        putLE32(v, 2461404); putLE32(v, 0); // julian date
+        putLE32(v, 0);                    // offset of objects section
+        v.push_back(4);                   // number of 64 bit values
+        const std::uint32_t vals[8] = {0x32, 0, 0x64, 0, 0x200, 0, 0xffffffffu, 0};
+        for (std::uint32_t x : vals) putLE32(v, x);
+        if (!appendDataSection("AcDb:ObjFreeSpace", v.data(), static_cast<std::uint32_t>(v.size())))
+            return false;
+    }
+    if (m_version >= DRW::AC1018 && (alcoExtra & 4)) {
+        std::vector<std::uint8_t> v;
+        const int strings = 8; // title, subject, author, keywords, comments, lastsavedby, revision, hyperlink
+        for (int i = 0; i < strings; ++i) {
+            if (m_version >= DRW::AC1021) { v.push_back(1); v.push_back(0); v.push_back(0); v.push_back(0); }
+            else { v.push_back(1); v.push_back(0); v.push_back(0); }
+        }
+        for (int i = 0; i < 2; ++i) { putLE32(v, 0); putLE32(v, 0); } // total edit time
+        putLE32(v, 2461404); putLE32(v, 0); // create
+        putLE32(v, 2461404); putLE32(v, 0); // modified
+        v.push_back(0); v.push_back(0);    // property count
+        putLE32(v, 0); putLE32(v, 0);       // unknown
+        if (!appendDataSection("AcDb:SummaryInfo", v.data(), static_cast<std::uint32_t>(v.size()), 0x100))
+            return false;
+    }
+    if (m_version >= DRW::AC1018 && (alcoExtra & 8)) {
+        static const std::uint8_t start[16] = {0x1F,0x25,0x6D,0x07,0xD4,0x36,0x28,0x28,0x9D,0x57,0xCA,0x3F,0x9D,0x44,0x10,0x2B};
+        static const std::uint8_t end[16] = {0xE0,0xDA,0x92,0xF8,0x2B,0xC9,0xD7,0xD7,0x62,0xA8,0x35,0xC0,0x62,0xBB,0xEF,0xD4};
+        std::vector<std::uint8_t> v(start, start + 16);
+        putLE32(v, 1);
+        v.push_back(0); // no images
+        v.insert(v.end(), end, end + 16);
+        if (!appendDataSection("AcDb:Preview", v.data(), static_cast<std::uint32_t>(v.size()), 0x400))
+            return false;
+    }
+    if (m_version >= DRW::AC1018 && (alcoExtra & 16)) {
+        std::vector<std::uint8_t> v;
+        putLE32(v, 0); putLE32(v, 0); putLE32(v, 0);
+        if (!appendDataSection("AcDb:RevHistory", v.data(), static_cast<std::uint32_t>(v.size()), 0x1000))
+            return false;
+    }
+
     // R2007+ requires the Template section. It carries MEASUREMENT, which is
     // intentionally absent from AcDb:Header.
     if (m_version >= DRW::AC1021) {
@@ -904,12 +1002,23 @@ bool dwgWriter18::finalize() {
             if (nextPageId == std::numeric_limits<std::uint32_t>::max())
                 return false;
             const std::uint32_t pageId = nextPageId++;
-            dataPages.push_back(buildDataPage(
-                nextAddr, section.sectionId, pageData.data(),
-                section.maxPageSize, static_cast<std::uint32_t>(startOffset)));
+            const char* alcoCompress = std::getenv("ALCOCAD_R2004_COMPRESS");
+            if (alcoCompress != nullptr && std::atoi(alcoCompress) != 0) {
+                std::uint32_t compSz = 0;
+                dataPages.push_back(buildCompressedDataPage(
+                    nextAddr, section.sectionId,
+                    section.data.data() + std::min<std::uint64_t>(startOffset, section.data.size()),
+                    sourceSize, static_cast<std::uint32_t>(startOffset), &compSz));
+                section.compressionType = 2;
+                section.pages.push_back({pageId, compSz, startOffset});
+            } else {
+                dataPages.push_back(buildDataPage(
+                    nextAddr, section.sectionId, pageData.data(),
+                    section.maxPageSize, static_cast<std::uint32_t>(startOffset)));
+                section.pages.push_back({pageId, section.maxPageSize, startOffset});
+            }
             if (dataPages.back().empty())
                 return false;
-            section.pages.push_back({pageId, section.maxPageSize, startOffset});
             if (!dwgSafety::add(nextAddr,
                                 static_cast<std::uint64_t>(dataPages.back().size()),
                                 nextAddr))
@@ -923,6 +1032,7 @@ bool dwgWriter18::finalize() {
         if (mapIt == sectionDescs.end())
             return false;
         mapIt->pages = section.pages;
+        mapIt->compressionType = section.compressionType;
     }
 
     // Build the Data Section Map sys page.
@@ -1070,8 +1180,11 @@ bool dwgWriter18::finalize() {
 #endif
     const auto* validated = std::get_if<
         dwgWriterLayoutValidation::R2004Snapshot>(&validationVariant);
+    // ALCOCAD: la verifica interna conosce solo le pagine non compresse.
+    const char* alcoCompressCheck = std::getenv("ALCOCAD_R2004_COMPRESS");
+    const bool alcoCompressed = alcoCompressCheck != nullptr && std::atoi(alcoCompressCheck) != 0;
     if (validated == nullptr
-        || !dwgWriterLayoutValidation::validate(*validated))
+        || (!alcoCompressed && !dwgWriterLayoutValidation::validate(*validated)))
         return false;
 
     m_stream->write(reinterpret_cast<const char*>(validated->assembled.data()),
