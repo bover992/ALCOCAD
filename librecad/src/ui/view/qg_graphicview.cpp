@@ -542,6 +542,24 @@ bool QG_GraphicView::invokeContextMenuForMouseEvent(QMouseEvent* e) {
     RS_Vector clickPos;
     RS_Entity* entity = catchContextEntity(e, clickPos);
     const auto contextMenu = QC_ApplicationWindow::getAppWindow()->createGraphicViewContentMenu(e, this, entity, clickPos);
+    // ALCOCAD: come AutoCAD, a comando finito il tasto destro offre "Ripeti".
+    if (contextMenu != nullptr && e->button() == Qt::RightButton && e->modifiers() == Qt::NoModifier) {
+        const QString last = QC_ApplicationWindow::getAppWindow()->lastCommandName();
+        if (!last.isEmpty()) {
+            auto* repeat = new QAction(tr("Ripeti %1").arg(last), contextMenu);
+            connect(repeat, &QAction::triggered, this, [this]() { processEnterKey(); });
+            const auto existing = contextMenu->actions();
+            if (existing.isEmpty()) {
+                contextMenu->addAction(repeat);
+            } else {
+                contextMenu->insertAction(existing.front(), repeat);
+                contextMenu->insertSeparator(existing.front());
+            }
+            contextMenu->exec(mapToGlobal(e->pos()));
+            delete contextMenu;
+            return true;
+        }
+    }
     if (contextMenu != nullptr) {
         if (!contextMenu->isEmpty()) {
             auto actions = contextMenu->actions();
@@ -619,7 +637,29 @@ void QG_GraphicView::mouseReleaseEvent(QMouseEvent* event) {
         switch (event->button()) {
             case Qt::RightButton: {
                 if (getEventHandler()->hasAction()) {
-                    back(event->modifiers());
+                    // ALCOCAD: come AutoCAD, durante un comando il tasto destro
+                    // apre il menu Invio / Annulla / Panoramica / Zoom.
+                    if (event->modifiers() != Qt::NoModifier ||
+                        qEnvironmentVariableIsSet("ALCOCAD_RIGHT_BACK")) {
+                        back(event->modifiers());
+                        break;
+                    }
+                    QMenu menu(this);
+                    QAction* enter = menu.addAction(tr("Invio"));
+                    QAction* cancel = menu.addAction(tr("Annulla"));
+                    menu.addSeparator();
+                    QAction* pan = menu.addAction(tr("Panoramica"));
+                    QAction* zoomExt = menu.addAction(tr("Zoom estensione"));
+                    QAction* chosen = menu.exec(mapToGlobal(event->pos()));
+                    if (chosen == enter) {
+                        processEnterKey();
+                    } else if (chosen == cancel) {
+                        getEventHandler()->killAllActions();
+                    } else if (chosen == pan) {
+                        switchToAction(RS2::ActionZoomPan);
+                    } else if (chosen == zoomExt) {
+                        getViewPort()->zoomAuto(false, true);
+                    }
                 }
                 break;
             }

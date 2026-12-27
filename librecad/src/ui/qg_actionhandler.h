@@ -75,6 +75,10 @@ private:
     LC_SnapManager* m_snapManager {nullptr};
     // ALCOCAD: ultimo comando digitato, ripetuto con Invio/Spazio a vuoto come in AutoCAD.
     mutable RS2::ActionType m_lastCommandAction {RS2::ActionNone};
+public:
+    /** ALCOCAD: nome AutoCAD dell'ultimo comando (per "Ripeti"). */
+    QString lastCommandName() const;
+private:
 };
 
 #endif

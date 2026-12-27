@@ -143,6 +143,8 @@ class QC_ApplicationWindow : public LC_MDIApplicationWindow {
     void showStatusMessage(const QString& msg, int timeout = 0) const;
     void initCompleted();
     void openFilesOnStartup(QStringList& fileList, QSplashScreen* splash) const;
+    /** ALCOCAD: ultimo comando per "Ripeti" nel menu del tasto destro. */
+    QString lastCommandName() const;
     QMenu* createGraphicViewContentMenu(const QMouseEvent* event, QG_GraphicView* view, RS_Entity* entity, const RS_Vector& pos) const;
     void disableUIForAbsentDrawing();
     void relayAction(QAction* q_action);

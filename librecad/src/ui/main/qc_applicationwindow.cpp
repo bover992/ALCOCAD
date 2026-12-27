@@ -264,7 +264,20 @@ QC_ApplicationWindow::QC_ApplicationWindow() {
     };
     addAcadKey(QKeySequence(Qt::CTRL | Qt::Key_L), QStringLiteral("RestrictOrthogonal"));
     {
-        // Ctrl+1: apre e chiude la tavolozza Proprietà, come in AutoCAD.
+        // Ctrl+1: tavolozza Proprietà; Ctrl+9: riga di comando (come AutoCAD).
+        const auto toggleDock = [this](const QKeySequence& key, const QString& dockName) {
+            auto* sc = new QShortcut(key, this);
+            sc->setContext(Qt::ApplicationShortcut);
+            connect(sc, &QShortcut::activated, this, [this, dockName]() {
+                if (auto* dock = findChild<QDockWidget*>(dockName)) {
+                    const bool show = dock->isHidden();
+                    m_requestedDockVisibility.insert(dock->objectName(), show);
+                    dock->setVisible(show);
+                    if (show) dock->raise();
+                }
+            });
+        };
+        toggleDock(QKeySequence(Qt::CTRL | Qt::Key_9), QStringLiteral("command_dockwidget"));
         auto* sc = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_1), this);
         sc->setContext(Qt::ApplicationShortcut);
         connect(sc, &QShortcut::activated, this, [this]() {
@@ -1701,6 +1714,10 @@ void QC_ApplicationWindow::doWindowActivated(QMdiSubWindow* w, const bool forced
  */
 void QC_ApplicationWindow::slotWorkspacesMenuAboutToShow() const {
     m_menuFactory->onWorkspaceMenuAboutToShow(m_windowList);
+}
+
+QString QC_ApplicationWindow::lastCommandName() const {
+    return m_actionHandler != nullptr ? m_actionHandler->lastCommandName() : QString();
 }
 
 QMenu* QC_ApplicationWindow::createGraphicViewContentMenu(const QMouseEvent* event, QG_GraphicView* view, RS_Entity* entity,

@@ -349,3 +349,15 @@ void QG_ActionHandler::setDocumentAndView(RS_Document* doc, RS_GraphicView* grap
     m_view = graphicView;
     m_document = doc;
 }
+
+QString QG_ActionHandler::lastCommandName() const {
+    if (m_lastCommandAction == RS2::ActionNone) {
+        return {};
+    }
+    for (const auto& group : lc_acad::g_acadAliases) {
+        if (group.action == m_lastCommandAction && group.names.size() > 0) {
+            return QString::fromUtf8(*group.names.begin()).toUpper();
+        }
+    }
+    return RS_COMMANDS->getCommandForAction(m_lastCommandAction).toUpper();
+}
