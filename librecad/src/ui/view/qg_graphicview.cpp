@@ -544,22 +544,63 @@ bool QG_GraphicView::invokeContextMenuForMouseEvent(QMouseEvent* e) {
     const auto contextMenu = QC_ApplicationWindow::getAppWindow()->createGraphicViewContentMenu(e, this, entity, clickPos);
     // ALCOCAD: come AutoCAD, a comando finito il tasto destro offre "Ripeti".
     if (contextMenu != nullptr && e->button() == Qt::RightButton && e->modifiers() == Qt::NoModifier) {
-        const QString last = QC_ApplicationWindow::getAppWindow()->lastCommandName();
-        if (!last.isEmpty()) {
-            auto* repeat = new QAction(tr("Ripeti %1").arg(last), contextMenu);
-            connect(repeat, &QAction::triggered, this, [this]() { processEnterKey(); });
-            const auto existing = contextMenu->actions();
-            if (existing.isEmpty()) {
-                contextMenu->addAction(repeat);
-            } else {
-                contextMenu->insertAction(existing.front(), repeat);
-                contextMenu->insertSeparator(existing.front());
+        // ALCOCAD: menu del tasto destro come in AutoCAD; il menu completo di
+        // ALCOCAD resta in "Altri comandi".
+        auto* app = QC_ApplicationWindow::getAppWindow().get();
+        QMenu menu(this);
+        const auto addNamed = [app](QMenu* m, const char* name, const QString& label) {
+            if (QAction* a = app->getAction(QString::fromLatin1(name))) {
+                QAction* item = m->addAction(a->icon(), label);
+                QObject::connect(item, &QAction::triggered, a, &QAction::trigger);
+                item->setEnabled(a->isEnabled());
             }
+        };
+        const QString last = app->lastCommandName();
+        if (!last.isEmpty()) {
+            QAction* repeat = menu.addAction(tr("Ripeti %1").arg(last));
+            connect(repeat, &QAction::triggered, this, [this]() { processEnterKey(); });
+            menu.addSeparator();
         }
-        // ALCOCAD: "Proprietà" in fondo, come AutoCAD: apre la tavolozza
-        // Proprietà (che resta aperta) sull'oggetto selezionato o cliccato.
-        contextMenu->addSeparator();
-        auto* properties = contextMenu->addAction(tr("Proprietà"));
+        const bool hasSelection = getDocument() != nullptr && getDocument()->hasSelection();
+        if (hasSelection) {
+            addNamed(&menu, "ModifyDelete", tr("Cancella"));
+            addNamed(&menu, "ModifyMove", tr("Sposta"));
+            addNamed(&menu, "ModifyCopyAcad", tr("Copia selezione"));
+            addNamed(&menu, "ModifyScale", tr("Scala"));
+            addNamed(&menu, "ModifyRotate", tr("Ruota"));
+            QMenu* order = menu.addMenu(tr("Ordine visualizzazione"));
+            addNamed(order, "OrderTop", tr("Porta in primo piano"));
+            addNamed(order, "OrderBottom", tr("Porta in fondo"));
+            addNamed(order, "OrderRaise", tr("Porta sopra oggetti"));
+            addNamed(order, "OrderLower", tr("Porta sotto oggetti"));
+            QAction* deselect = menu.addAction(tr("Deseleziona tutto"));
+            connect(deselect, &QAction::triggered, this, [this]() {
+                RS_Selection::unselectAllInDocument(getDocument(), getViewPort());
+                redraw(RS2::RedrawDrawing);
+            });
+            menu.addSeparator();
+        }
+        QMenu* clip = menu.addMenu(tr("Appunti"));
+        addNamed(clip, "EditCutQuick", tr("Taglia"));
+        addNamed(clip, "EditCopyQuick", tr("Copia"));
+        addNamed(clip, "EditCopy", tr("Copia con punto base"));
+        addNamed(clip, "EditPaste", tr("Incolla"));
+        menu.addSeparator();
+        addNamed(&menu, "EditUndo", tr("Annulla"));
+        addNamed(&menu, "EditRedo", tr("Ripristina"));
+        addNamed(&menu, "ZoomPan", tr("Pan"));
+        addNamed(&menu, "ZoomWindow", tr("Zoom"));
+        menu.addSeparator();
+        addNamed(&menu, "SelectQuick", tr("Selezione rapida..."));
+        addNamed(&menu, "InfoDist", tr("Misura"));
+        addNamed(&menu, "OptionsGeneral", tr("Opzioni..."));
+        menu.addSeparator();
+        QMenu* more = menu.addMenu(tr("Altri comandi"));
+        for (QAction* a : contextMenu->actions()) {
+            more->addAction(a);
+        }
+        menu.addSeparator();
+        QAction* properties = menu.addAction(tr("Proprietà"));
         connect(properties, &QAction::triggered, this, [this, entity]() {
             if (entity != nullptr && !entity->isSelected() && getDocument() != nullptr &&
                 !getDocument()->hasSelection()) {
@@ -569,7 +610,7 @@ bool QG_GraphicView::invokeContextMenuForMouseEvent(QMouseEvent* e) {
             }
             QC_ApplicationWindow::getAppWindow()->showPropertiesPalette();
         });
-        contextMenu->exec(mapToGlobal(e->pos()));
+        menu.exec(mapToGlobal(e->pos()));
         delete contextMenu;
         return true;
     }

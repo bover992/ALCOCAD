@@ -127,8 +127,14 @@ std::shared_ptr<RS_ActionInterface> QG_ActionHandler::setCurrentAction(const RS2
     if (a != nullptr) {
         m_view->setCurrentAction(a);
         // ALCOCAD: anche i comandi avviati dalla barra si possono ripetere con Invio/Spazio.
-        if (id != RS2::ActionDefault && id != RS2::ActionNone && id < RS2::ActionLast &&
-            id != RS2::ActionZoomIn && id != RS2::ActionZoomOut && id != RS2::ActionZoomRedraw) {
+        // Come AutoCAD si ripetono solo i comandi veri (disegno, modifica,
+        // quote...): non selezioni, zoom o comandi istantanei.
+        bool repeatable = false;
+        for (const auto& group : lc_acad::g_acadAliases) {
+            if (group.action == id) { repeatable = true; break; }
+        }
+        if (repeatable && id != RS2::ActionEditUndo && id != RS2::ActionEditRedo &&
+            id != RS2::ActionSelectAll && id != RS2::ActionDeselectAll) {
             m_lastCommandAction = id;
         }
     }
