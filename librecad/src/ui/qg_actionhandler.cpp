@@ -284,7 +284,11 @@ bool QG_ActionHandler::command(const QString& cmd) const {
             {"_saveas", "FileSaveAs"}, {"saveas", "FileSaveAs"}, {"apri", "FileOpen"}, {"_open", "FileOpen"},
             {"open", "FileOpen"}, {"nuovo", "FileNew"}, {"_new", "FileNew"}, {"_qnew", "FileNew"},
             {"chiudi", "FileClose"}, {"_close", "FileClose"}, {"stampa", "FilePrint"}, {"_plot", "FilePrint"},
-            {"plot", "FilePrint"}};
+            {"plot", "FilePrint"},
+            // Riferimenti esterni: per ora il disegno scelto entra come blocco.
+            {"xrif", "BlocksImport"}, {"_xref", "BlocksImport"}, {"xref", "BlocksImport"},
+            {"xr", "BlocksImport"}, {"allega", "BlocksImport"}, {"_attach", "BlocksImport"},
+            {"xallega", "BlocksImport"}, {"_xattach", "BlocksImport"}, {"xa", "BlocksImport"}};
         if (const auto it = fileCommands.constFind(c); it != fileCommands.constEnd()) {
             if (QC_ApplicationWindow* app = QC_ApplicationWindow::getAppWindow().get()) {
                 if (QAction* action = app->getAction(it.value())) {

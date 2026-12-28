@@ -66,10 +66,13 @@ protected slots:
     void chooseCommandFile();
 private slots:
     void dockingButtonTriggered(bool);
+    void updateDynamicInput();
 private:
     QG_ActionHandler* m_actionHandler = nullptr;
     QAction* m_keycodeAction = nullptr;
     QAction* m_docking = nullptr;
+    class QLabel* m_dynInput = nullptr;
+    class QTimer* m_dynTimer = nullptr;
 };
 
 #endif

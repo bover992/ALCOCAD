@@ -31,16 +31,52 @@
 #include <QKeyEvent>
 #include <QFrame>
 #include <QHBoxLayout>
+#include <QApplication>
+#include <QCursor>
+#include <QLabel>
+#include <QTimer>
 
 #include "lc_coordinates_parser.h"
 #include "qc_applicationwindow.h"
 #include "qg_actionhandler.h"
 #include "rs_commands.h"
+#include "lc_acadaliases.h"
 #include "rs_settings.h"
 /*
  *  Constructs a QG_CommandWidget as a child of 'parent', with the
  *  name 'name' and widget flags set to 'f'.
  */
+namespace {
+// ALCOCAD: completamento automatico come AutoCAD ("lin" + Invio = LINEA).
+QString acadAutoComplete(const QString& typed) {
+    if (typed.size() < 2) {
+        return {};
+    }
+    for (const QChar ch : typed) {
+        if (!ch.isLetter() && ch != QLatin1Char('_')) return {};
+    }
+    static const char* const extra[] = {"salva", "salvacome", "apri", "nuovo", "chiudi", "stampa", "xrif", "allega"};
+    QString best;
+    const auto consider = [&](const QString& name) {
+        if (name.size() > typed.size() && name.startsWith(typed, Qt::CaseInsensitive) &&
+            (best.isEmpty() || name.size() < best.size())) {
+            best = name;
+        }
+    };
+    for (const auto& group : lc_acad::g_acadAliases) {
+        if (group.names.size() > 0) consider(QString::fromLatin1(*group.names.begin()));
+    }
+    for (const char* name : extra) consider(QString::fromLatin1(name));
+    if (best.isEmpty()) {
+        for (const auto& group : lc_acad::g_acadAliases) {
+            for (const char* name : group.names) consider(QString::fromLatin1(name));
+        }
+    }
+    return best;
+}
+
+}
+
 QG_CommandWidget::QG_CommandWidget(QG_ActionHandler* actionHandler, QWidget* parent, const char* name, const Qt::WindowFlags fl)
     : LC_GraphicViewAwareWidget(parent, name, fl)
       , m_actionHandler(actionHandler) {
@@ -56,6 +92,14 @@ QG_CommandWidget::QG_CommandWidget(QG_ActionHandler* actionHandler, QWidget* par
     bar->setObjectName(QStringLiteral("AcadCommandBar"));
     auto* row = new QHBoxLayout(bar);
     row->setContentsMargins(2, 0, 2, 0);
+    // ALCOCAD: stile scritto qui (non solo nel .qss) perché la riga resti
+    // leggibile anche se il foglio di stile non viene caricato.
+    bar->setStyleSheet(QStringLiteral(
+        "QFrame#AcadCommandBar { background-color: #c8cacd; border: 1px solid #5a6474; min-height: 28px; }"
+        "QFrame#AcadCommandBar QLabel { background: transparent; color: #0b3f73; font-size: 10pt; }"
+        "QFrame#AcadCommandBar QLineEdit { background: transparent; border: none; color: #000000;"
+        " font-size: 10pt; min-height: 26px; selection-background-color: #2a6fb0; }"
+        "QFrame#AcadCommandBar QToolButton { background: transparent; border: none; }"));
     row->setSpacing(4);
     lCommand->setWordWrap(false);
     lCommand->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
@@ -64,7 +108,7 @@ QG_CommandWidget::QG_CommandWidget(QG_ActionHandler* actionHandler, QWidget* par
     leCommand->setPlaceholderText(tr("Digitare un comando"));
     {
         QPalette pal = leCommand->palette();
-        pal.setColor(QPalette::PlaceholderText, QColor(0x4a, 0x4e, 0x55));
+        pal.setColor(QPalette::PlaceholderText, QColor(0x55, 0x5a, 0x62));
         pal.setColor(QPalette::Text, QColor(0x11, 0x11, 0x11));
         leCommand->setPalette(pal);
     }
@@ -107,6 +151,55 @@ QG_CommandWidget::QG_CommandWidget(QG_ActionHandler* actionHandler, QWidget* par
     connect(m_docking, &QAction::triggered, this, &QG_CommandWidget::dockingButtonTriggered);
 
     options_button->addAction(m_docking);
+
+    // ALCOCAD: input dinamico come in AutoCAD, vicino al cursore compaiono il
+    // messaggio del comando e quello che si sta scrivendo.
+    m_dynInput = new QLabel(nullptr, Qt::ToolTip | Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus);
+    m_dynInput->setAttribute(Qt::WA_ShowWithoutActivating);
+    m_dynInput->setAttribute(Qt::WA_TransparentForMouseEvents);
+    m_dynInput->setStyleSheet(QStringLiteral(
+        "QLabel { background-color: #f4f5f7; color: #000000; border: 1px solid #6b7686;"
+        " padding: 2px 6px; font-size: 9pt; }"));
+    m_dynTimer = new QTimer(this);
+    m_dynTimer->setInterval(40);
+    connect(m_dynTimer, &QTimer::timeout, this, &QG_CommandWidget::updateDynamicInput);
+    m_dynTimer->start();
+    connect(leCommand, &QLineEdit::textChanged, this, &QG_CommandWidget::updateDynamicInput);
+}
+
+void QG_CommandWidget::updateDynamicInput() {
+    if (m_dynInput == nullptr) {
+        return;
+    }
+    const QPoint cursor = QCursor::pos();
+    QWidget* under = QApplication::widgetAt(cursor);
+    bool overView = false;
+    for (QWidget* w = under; w != nullptr; w = w->parentWidget()) {
+        if (w->inherits("QG_GraphicView")) { overView = true; break; }
+    }
+    const QString typed = leCommand->text();
+    QString prompt = lCommand->isVisible() ? lCommand->text() : QString();
+    QString text;
+    if (!prompt.isEmpty() && !typed.isEmpty()) {
+        text = prompt + QStringLiteral("  ") + typed;
+    } else if (!typed.isEmpty()) {
+        const QString completed = acadAutoComplete(typed);
+        text = completed.isEmpty() ? typed : typed + QStringLiteral("   \u2192 ") + completed.toUpper();
+    } else {
+        text = prompt;
+    }
+    const bool show = overView && !text.isEmpty() && QApplication::activeWindow() != nullptr
+                      && QApplication::activePopupWidget() == nullptr;
+    if (!show) {
+        if (m_dynInput->isVisible()) m_dynInput->hide();
+        return;
+    }
+    if (m_dynInput->text() != text) {
+        m_dynInput->setText(text);
+        m_dynInput->adjustSize();
+    }
+    m_dynInput->move(cursor + QPoint(20, 20));
+    if (!m_dynInput->isVisible()) m_dynInput->show();
 }
 
 /*
@@ -114,6 +207,7 @@ QG_CommandWidget::QG_CommandWidget(QG_ActionHandler* actionHandler, QWidget* par
  */
 QG_CommandWidget::~QG_CommandWidget() {
     LC_SET_ONE("Widgets", "KeycodeMode", m_keycodeAction->isChecked());
+    delete m_dynInput;
 }
 
 /*
@@ -244,6 +338,13 @@ void QG_CommandWidget::handleCommand(QString cmd) const {
     }
     else if (m_actionHandler != nullptr) {
         isAction = m_actionHandler->command(cmd);
+        if (!isAction && !LC_CoordinatesParser::isCoordinate(cmd)) {
+            const QString completed = acadAutoComplete(cmd);
+            if (!completed.isEmpty()) {
+                appendHistory(tr("Comando: %1").arg(completed.toUpper()));
+                isAction = m_actionHandler->command(completed);
+            }
+        }
     }
 
     // a coordinate is no command, even without an action to take it
