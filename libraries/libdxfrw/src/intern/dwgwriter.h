@@ -1495,6 +1495,11 @@ public:
         const std::string&, std::uint32_t) {
         return false;
     }
+    /// ALCOCAD: handle da riportare nell'intestazione (CMATERIAL, CMLSTYLE).
+    void setDwgHeaderHandleHint(const std::string& name, std::uint32_t handle) {
+        if (m_header != nullptr && handle != 0)
+            m_header->m_dwgDictHandles[name] = handle;
+    }
 
     /// Return the physical Named Objects Dictionary receipt after the
     /// deferred OBJECTS-table phase has committed.

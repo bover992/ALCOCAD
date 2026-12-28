@@ -906,6 +906,11 @@ bool dwgRW::getEmittedDwgTableControlHandles(
         && writer->getEmittedDwgTableControlHandles(handles);
 }
 
+void dwgRW::setDwgHeaderHandleHint(const std::string& name, std::uint32_t handle) {
+    if (writer != nullptr)
+        writer->setDwgHeaderHandleHint(name, handle);
+}
+
 bool dwgRW::registerDwgNamedObjectDictionaryEntry(
     const std::string& name, std::uint32_t childHandle) {
     const bool accepted = writer != nullptr

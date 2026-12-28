@@ -1259,7 +1259,7 @@ bool dwgWriter18::finalize() {
             if (m_version >= DRW::AC1021) { v.push_back(1); v.push_back(0); v.push_back(0); v.push_back(0); }
             else { v.push_back(1); v.push_back(0); v.push_back(0); }
         }
-        for (int i = 0; i < 2; ++i) { putLE32(v, 0); putLE32(v, 0); } // total edit time
+        putLE32(v, 0); putLE32(v, 0);       // total edit time
         putLE32(v, 2461404); putLE32(v, 0); // create
         putLE32(v, 2461404); putLE32(v, 0); // modified
         v.push_back(0); v.push_back(0);    // property count

@@ -302,6 +302,7 @@ public:
     /// A rejected registration latches this write as incomplete.
     bool registerDwgNamedObjectDictionaryEntry(
         const std::string& name, std::uint32_t childHandle);
+    void setDwgHeaderHandleHint(const std::string& name, std::uint32_t handle);
 
     /// Copy the physical Named Objects Dictionary receipt after the deferred
     /// OBJECTS-table phase has committed.

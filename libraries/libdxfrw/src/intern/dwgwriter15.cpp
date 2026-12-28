@@ -467,6 +467,11 @@ void dwgWriter15::endSentinelSection(size_t sectionStart, size_t sizeOffset,
 
 void dwgWriter15::initHeaderControlHandles() {
     if (m_header == nullptr) return;
+    // ALCOCAD: dizionari del NOD noti a questo punto (ACAD_LAYOUT, ...)
+    // riportati nell'intestazione, come fa AutoCAD.
+    for (const auto& entry : m_pendingDwgNamedObjectDictionaryEntries)
+        if (entry.childHandle != 0)
+            m_header->m_dwgDictHandles[entry.name] = entry.childHandle;
     auto fillIfZero = [](std::uint32_t& slot, std::uint32_t value) {
         if (slot == 0) slot = value;
     };
@@ -1494,6 +1499,9 @@ bool dwgWriter15::validateDwgNamedObjectDictionaryEntries() const {
         if (entry.name.empty() || entry.childHandle == 0
             || !names.insert(entry.name).second
             || frameCount(entry.childHandle) != 1) {
+            if (std::getenv("ALCOCAD_FAILDBG"))
+                std::fprintf(stderr, "ALCOFAIL NOD entry %s 0x%X frames %zu\n", entry.name.c_str(),
+                             entry.childHandle, frameCount(entry.childHandle));
             return false;
         }
     }

@@ -13138,6 +13138,41 @@ bool DRW_Material::encodeDwg(DRW::Version version, dwgBufferW *buf,
     if (m_rawDataValid
         && !appendRawBits(m_rawData, m_rawDataBitSize, buf))
         return false;
+    if (!m_rawDataValid) {
+        // ALCOCAD: materiale arrivato dal DXF, senza dati binari: corpo con i
+        // valori standard di AutoCAD (senza, AutoCAD considera il DWG rotto).
+        const auto color = [buf]() { buf->putRawChar8(0); buf->putBitDouble(1.0); };
+        const auto map = [buf, sb, version]() {
+            buf->putBitDouble(1.0);              // blend factor
+            buf->putRawChar8(1);                 // projection planar
+            buf->putRawChar8(1);                 // tiling
+            buf->putRawChar8(1);                 // auto transform
+            for (int i = 0; i < 16; ++i)
+                buf->putBitDouble((i % 5) == 0 ? 1.0 : 0.0);
+            buf->putRawChar8(1);                 // source file
+            sb->putVariableText(version, std::string());
+        };
+        color();                                  // ambient
+        color();                                  // diffuse
+        map();                                    // diffuse map
+        color();                                  // specular
+        map();                                    // specular map
+        buf->putBitDouble(0.5);                   // gloss
+        map();                                    // reflection map
+        buf->putBitDouble(1.0);                   // opacity
+        map();                                    // opacity map
+        map();                                    // bump map
+        buf->putBitDouble(1.0);                   // refraction index
+        map();                                    // refraction map
+        if (version > DRW::AC1018) {
+            buf->putBitDouble(0.0);               // translucence
+            buf->putBitDouble(0.0);               // self illumination
+            buf->putBitDouble(0.0);               // reflectivity
+            buf->putBitLong(0);                   // illumination model
+            buf->putBitLong(63);                  // channel flags
+            buf->putBitLong(0);                   // mode
+        }
+    }
     putCommonObjectHandlePrefix(
         hb, static_cast<std::uint32_t>(parentHandle), reactorCount(),
         extensionDictionaryFlag(), &reactorHandles, xDictHandle);

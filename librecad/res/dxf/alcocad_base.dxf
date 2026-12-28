@@ -2139,7 +2139,7 @@ OBJECTS
   0
 DICTIONARY
   5
-40
+C
 330
 0
 100
@@ -2153,7 +2153,7 @@ B
   3
 ACAD_GROUP
 350
-41
+D
   3
 ACAD_LAYOUT
 350
@@ -2195,7 +2195,7 @@ DICTIONARY
   5
 B
 330
-40
+C
 100
 AcDbDictionary
 281
@@ -2203,9 +2203,9 @@ AcDbDictionary
   0
 DICTIONARY
   5
-41
+D
 330
-40
+C
 100
 AcDbDictionary
 281
@@ -2215,7 +2215,7 @@ DICTIONARY
   5
 42
 330
-40
+C
 100
 AcDbDictionary
 281
@@ -2233,7 +2233,7 @@ DICTIONARY
   5
 E
 330
-40
+C
 100
 AcDbDictionary
 281
@@ -2255,7 +2255,7 @@ DICTIONARY
   5
 F
 330
-40
+C
 100
 AcDbDictionary
 281
@@ -2269,7 +2269,7 @@ DICTIONARY
   5
 10
 330
-40
+C
 100
 AcDbDictionary
 281
@@ -2283,7 +2283,7 @@ DICTIONARY
   5
 11
 330
-40
+C
 100
 AcDbDictionary
 281
@@ -2293,7 +2293,7 @@ ACDBDICTIONARYWDFLT
   5
 12
 330
-40
+C
 100
 AcDbDictionary
 281
@@ -2317,7 +2317,7 @@ DICTIONARY
   5
 14
 330
-40
+C
 100
 AcDbDictionary
 281
@@ -2327,7 +2327,7 @@ DICTIONARY
   5
 15
 330
-40
+C
 100
 AcDbDictionary
 281
@@ -2337,7 +2337,7 @@ DICTIONARY
   5
 16
 330
-40
+C
 100
 AcDbDictionary
 281

@@ -101,26 +101,43 @@ bool dwgWriter24::writeDwgHeader() {
         // Propagate encode failure: writeDwgHeader reports success as a bool.
         if (!m_header->encodeDwg(m_version, &dataBuf, &handleBuf, &strBuf))
             return false;
-        dataBuf.alignToByte();
-        strBuf.alignToByte();
-        handleBuf.alignToByte();
-
+        // ALCOCAD: come AutoCAD, dati + testi + handle uno dopo l'altro a
+        // livello di bit, senza allineamenti intermedi.
+        const auto appendBits = [](dwgBufferW& dst, const dwgBufferW& src, std::uint64_t n) {
+            const std::vector<std::uint8_t>& d = src.data();
+            for (std::uint64_t i = 0; i < n; ++i)
+                dst.putBit(static_cast<std::uint8_t>((d[static_cast<size_t>(i >> 3)] >> (7 - (i & 7))) & 1));
+        };
+        dwgBufferW merged;
+        appendBits(merged, dataBuf, dataBuf.bitCount());
         if (m_version > DRW::AC1018) {
-            if (!appendR2007StringStream(dataBuf, strBuf, true))
+            const std::uint64_t strBits = strBuf.bitCount();
+            if (strBits > 0x7FFFFFFFULL)
                 return false;
+            if (strBits > 0) {
+                appendBits(merged, strBuf, strBits);
+                if (strBits <= 0x7FFFU) {
+                    merged.putRawShort16(static_cast<std::uint16_t>(strBits));
+                } else {
+                    merged.putRawShort16(static_cast<std::uint16_t>(strBits >> 15));
+                    merged.putRawShort16(static_cast<std::uint16_t>(0x8000U | (strBits & 0x7FFFU)));
+                }
+                merged.putBit(1);
+            } else {
+                merged.putBit(0);
+            }
         }
-
-        if (dataBuf.size() >
-            (std::numeric_limits<std::uint32_t>::max() - 32u) / 8u)
+        const std::uint64_t dataBits = merged.bitCount();
+        appendBits(merged, handleBuf, handleBuf.bitCount());
+        merged.alignToByte();
+        if (dataBits > 0xFFFFFFFFULL - 32u)
             return false;
-        std::uint32_t bitSize = 32u + static_cast<std::uint32_t>(dataBuf.size()) * 8u;
+        std::uint32_t bitSize = 32u + static_cast<std::uint32_t>(dataBits);
         m_buf.patchRawLong32(bitSizeOffset, bitSize);
 
         const std::uint32_t dataStartBit = m_buf.bitCount();
-        m_buf.putBytes(dataBuf.data().data(), dataBuf.size());
+        m_buf.putBytes(merged.data().data(), merged.size());
         recordHeaderHandseedOffset(dataStartBit);
-        if (handleBuf.size() > 0)
-            m_buf.putBytes(handleBuf.data().data(), handleBuf.size());
     }
 
     endSentinelSection(sectionStart, sizeOffset, dwgSentinels::HEADER_END,
@@ -338,64 +355,60 @@ void dwgWriter24::finishObject() {
         m_writeError = true;
         return;
     }
-    // The footer stores strBytes * 8 + 7 bits. Its low size word carries
-    // 0x8000 when the preceding word supplies the upper 16 bits.
-    m_objectBody.alignToByte();
+    // ALCOCAD: oggetto scritto come AutoCAD (verificato su DWG 2018 di
+    // AutoCAD LT 2027): i testi seguono i dati SENZA allineamento al byte, la
+    // dimensione in bit dei testi e' esatta, poi il bit "ha testi"; il flusso
+    // degli handle inizia subito dopo, anche a meta' byte. Il numero di bit
+    // degli handle (UMC) = byte totali*8 - bit dei dati.
+    const auto appendBits = [](dwgBufferW& dst, const dwgBufferW& src, std::uint64_t n) {
+        const std::vector<std::uint8_t>& d = src.data();
+        for (std::uint64_t i = 0; i < n; ++i)
+            dst.putBit(static_cast<std::uint8_t>((d[static_cast<size_t>(i >> 3)] >> (7 - (i & 7))) & 1));
+    };
     const std::uint64_t mergedStringBaseBit = m_objectBody.bitCount();
-    if (!appendR2007StringStream(m_objectBody, m_objectStrings, true)) {
+    const std::uint64_t stringBits = m_objectStrings.bitCount();
+    if (stringBits > 0x7FFFFFFFULL) {
         m_writeError = true;
         m_objectStrings.reset();
         m_objectHandles.reset();
         return;
     }
-    // The short trailer occupies 3 bytes; extended trailers occupy 5 bytes.
-
-    // --- Byte-align the handle section -------------------------------------
-    m_objectHandles.alignToByte();
-
-    if (m_objectBody.size() > std::numeric_limits<std::uint32_t>::max()
-        || m_objectHandles.size() > std::numeric_limits<std::uint32_t>::max()
-        || m_buf.size() > std::numeric_limits<std::uint32_t>::max()) {
+    dwgBufferW merged;
+    appendBits(merged, m_objectBody, mergedStringBaseBit);
+    if (stringBits > 0) {
+        appendBits(merged, m_objectStrings, stringBits);
+        if (stringBits <= 0x7FFFU) {
+            merged.putRawShort16(static_cast<std::uint16_t>(stringBits));
+        } else {
+            merged.putRawShort16(static_cast<std::uint16_t>(stringBits >> 15));
+            merged.putRawShort16(static_cast<std::uint16_t>(0x8000U | (stringBits & 0x7FFFU)));
+        }
+        merged.putBit(1);
+    } else {
+        merged.putBit(0);
+    }
+    const std::uint64_t dataBits = merged.bitCount();
+    appendBits(merged, m_objectHandles, m_objectHandles.bitCount());
+    merged.alignToByte();
+    if (!merged.isGood() || merged.size() > static_cast<size_t>(std::numeric_limits<std::int32_t>::max())) {
         m_writeError = true;
         m_objectStrings.reset();
         m_objectHandles.reset();
         return;
     }
-    const auto dataBytes = static_cast<std::uint32_t>(m_objectBody.size());
-    const auto handleBytes = static_cast<std::uint32_t>(m_objectHandles.size());
-    const std::uint64_t totalBytes64 =
-        static_cast<std::uint64_t>(dataBytes) + handleBytes;
-    if (handleBytes > std::numeric_limits<std::uint32_t>::max() / 8u
-        || totalBytes64 > std::numeric_limits<std::int32_t>::max()) {
-        m_writeError = true;
-        m_objectStrings.reset();
-        m_objectHandles.reset();
-        return;
-    }
-    const auto totalBytes = static_cast<std::uint32_t>(totalBytes64);
-    const auto bs = handleBytes * 8u;  // bit count of handle section
+    const auto totalBytes = static_cast<std::uint32_t>(merged.size());
+    const std::uint64_t bs = static_cast<std::uint64_t>(totalBytes) * 8u - dataBits;
 
     std::uint32_t frameStart = static_cast<std::uint32_t>(m_buf.size());
-
-    // MS totalBodyBytes + UMC bs + body bytes.
     m_buf.putModularShort(static_cast<std::int32_t>(totalBytes));
-    if (!m_buf.isGood()) {
-        m_writeError = true;
-        m_objectStrings.reset();
-        m_objectHandles.reset();
-        return;
-    }
-    m_buf.putUModularChar(bs);
-    if (!m_buf.isGood()) {
+    if (!m_buf.isGood() || !m_buf.putUModularChar(bs)) {
         m_writeError = true;
         m_objectStrings.reset();
         m_objectHandles.reset();
         return;
     }
     size_t bodyStart = m_buf.size();
-    m_buf.putBytes(m_objectBody.data().data(), dataBytes);
-    if (handleBytes > 0)
-        m_buf.putBytes(m_objectHandles.data().data(), handleBytes);
+    m_buf.putBytes(merged.data().data(), totalBytes);
 
     // CRC covers MS prefix + UMC bs + body bytes.
     std::uint16_t crc = m_buf.crc16(0xC0C1, frameStart, bodyStart + totalBytes);

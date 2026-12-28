@@ -47,6 +47,7 @@ class dwgWriter24;                // forward declaration for friend access
 class DRW_Header {
     SETHDRFRIENDS
 public:
+    std::map<std::string, std::uint32_t> m_dwgDictHandles; ///< ALCOCAD: NOD per l'intestazione DWG
     DRW_Header();
     // DWG R2000+ packs several settings in one BL. Preserve the other bits
     // when updating EXTNAMES (Open Design Specification, header variables).

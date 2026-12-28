@@ -11272,6 +11272,9 @@ bool dxfRW::processObjects() {
         else if (normalizedEntity == "DICTIONARYVAR") {
             processed = processDictionaryVar();
         }
+        else if (normalizedEntity == "ACDBPLACEHOLDER") {
+            processed = processAcDbPlaceholder();
+        }
         else if (normalizedEntity == "XRECORD") {
             processed = processXRecord();
         }
@@ -12488,6 +12491,27 @@ bool dxfRW::processDictionaryVar() {
         }
     }
 
+    return setError(DRW::BAD_READ_OBJECTS);
+}
+
+// ALCOCAD: ACDBPLACEHOLDER (lo stile di stampa "Normal") letto dal DXF, cosi'
+// il DWG lo puo' scrivere e il dizionario ACAD_PLOTSTYLENAME resta valido.
+bool dxfRW::processAcDbPlaceholder() {
+    int code;
+    DRW_AcDbPlaceholder ph;
+    DRW_RawDxfObject raw;
+    raw.name = nextentity;
+    while (reader->readRec(&code)) {
+        if (0 == code) {
+            if (!acceptObjectBoundary(code))
+                return setError(DRW::BAD_READ_OBJECTS);
+            iface->addAcDbPlaceholder(ph);
+            iface->addRawDxfObject(raw);
+            return true;
+        }
+        if (!captureAndParseRawDxfGroup(raw, code, ph))
+            return setError(DRW::BAD_CODE_PARSED);
+    }
     return setError(DRW::BAD_READ_OBJECTS);
 }
 

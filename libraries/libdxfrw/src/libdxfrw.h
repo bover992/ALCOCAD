@@ -531,6 +531,7 @@ private:
     bool processScale();
     bool processMLineStyle();
     bool processDictionaryVar();
+    bool processAcDbPlaceholder();
     bool processXRecord();
     bool processDictionaryWithDefault();
     bool processRasterVariables();

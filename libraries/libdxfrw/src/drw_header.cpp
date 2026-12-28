@@ -2739,6 +2739,10 @@ bool DRW_Header::encodeDwg(DRW::Version version, dwgBufferW *buf, dwgBufferW *hB
                            dwgBufferW *strBuf) {
     const std::uint32_t encodeStartBit = buf->bitCount();
     m_dwgHandseedBitOffset = kInvalidDwgHandseedBitOffset;
+    const auto alcoDict = [this](const char* name) -> std::uint32_t {
+        auto it = m_dwgDictHandles.find(name);
+        return it == m_dwgDictHandles.end() ? 0u : it->second;
+    };
     if (version != DRW::AC1015 && version != DRW::AC1018 &&
         version != DRW::AC1021 && version != DRW::AC1024 &&
         version != DRW::AC1027 &&
@@ -2918,10 +2922,10 @@ bool DRW_Header::encodeDwg(DRW::Version version, dwgBufferW *buf, dwgBufferW *hB
     hBbuf->putHandle(makeHardPtr(DRW::DwgStandardTextStyleHandle));  // TEXTSTYLE
     hBbuf->putHandle(makeHardPtr(DRW::DwgLtypeByLayerHandle));  // CELTYPE
     if (version > DRW::AC1018) {       // 2007+: CMATERIAL (parseDwg:1960-1963)
-        hBbuf->putHandle(makeHardPtr(0));
+        hBbuf->putHandle(makeHardPtr(alcoDict("CMATERIAL")));
     }
     hBbuf->putHandle(makeHardPtr(DRW::DwgStandardDimstyleHandle));  // DIMSTYLE
-    hBbuf->putHandle(makeHardPtr(0));  // CMLSTYLE
+    hBbuf->putHandle(makeHardPtr(alcoDict("CMLSTYLE")));  // CMLSTYLE
 
     // -------- Paper-space view block (parseDwg:1965-1989) -------------------
     buf->putBitDouble(dblVar(*this, "PSVPSCALE", 1.0));
@@ -3079,7 +3083,7 @@ bool DRW_Header::encodeDwg(DRW::Version version, dwgBufferW *buf, dwgBufferW *hB
         hBbuf->putHandle(makeHardOwner(vpEntHeaderCtrl)); // VPORT_ENTITY_HEADER_CONTROL (0x0B)
     }
     hBbuf->putHandle(makeHardPtr(DRW::DwgAcadGroupDictionaryHandle));
-    hBbuf->putHandle(makeHardPtr(0));                    // DICT ACAD_MLINESTYLE
+    hBbuf->putHandle(makeHardPtr(alcoDict("ACAD_MLINESTYLE")));  // DICT ACAD_MLINESTYLE
     hBbuf->putHandle(makeHardOwner(DRW::DwgNamedObjectsDictionaryHandle));
 
     // -------- Post-control TSTACKALIGN/TSTACKSIZE + 3 NOD-related dict handles
@@ -3089,15 +3093,15 @@ bool DRW_Header::encodeDwg(DRW::Version version, dwgBufferW *buf, dwgBufferW *hB
         buf->putCP8Text(strVar(*this, "HYPERLINKBASE"));
         buf->putCP8Text(strVar(*this, "STYLESHEET"));
     }
-    hBbuf->putHandle(makeHardPtr(0));  // DICT LAYOUTS
-    hBbuf->putHandle(makeHardPtr(0));  // DICT PLOTSETTINGS
-    hBbuf->putHandle(makeHardPtr(0));  // DICT PLOTSTYLES
+    hBbuf->putHandle(makeHardPtr(alcoDict("ACAD_LAYOUT")));  // DICT LAYOUTS
+    hBbuf->putHandle(makeHardPtr(alcoDict("ACAD_PLOTSETTINGS")));  // DICT PLOTSETTINGS
+    hBbuf->putHandle(makeHardPtr(alcoDict("ACAD_PLOTSTYLENAME")));  // DICT PLOTSTYLES
     if (version > DRW::AC1015) {         // R2004+: 2 extra dict handles (parseDwg:2219-2223)
-        hBbuf->putHandle(makeHardPtr(0)); // DICT MATERIALS
-        hBbuf->putHandle(makeHardPtr(0)); // DICT COLORS
+        hBbuf->putHandle(makeHardPtr(alcoDict("ACAD_MATERIAL"))); // DICT MATERIALS
+        hBbuf->putHandle(makeHardPtr(alcoDict("ACAD_COLOR"))); // DICT COLORS
     }
     if (version > DRW::AC1018) {         // 2007+: DICT VISUALSTYLE (parseDwg:2225-2228)
-        hBbuf->putHandle(makeHardPtr(0)); // DICT VISUALSTYLE
+        hBbuf->putHandle(makeHardPtr(alcoDict("ACAD_VISUALSTYLE"))); // DICT VISUALSTYLE
     }
     if (version > DRW::AC1024) {         // 2013+: unknown handle (parseDwg:2229-2232)
         hBbuf->putHandle(makeHardPtr(0));

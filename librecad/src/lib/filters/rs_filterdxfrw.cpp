@@ -18844,6 +18844,53 @@ void RS_FilterDXFRW::writeDwgClasses() {
       return;
     }
   }
+  // ALCOCAD: i dizionari standard del NOD (ACAD_LAYOUT, ACAD_MATERIAL, ...)
+  // vanno registrati PRIMA dell'intestazione, che li deve indicare (dal DWG
+  // 2010 AutoCAD non apre il file senza).
+  if (!qEnvironmentVariableIsSet("ALCOCAD_NO_NOD_REGISTER")) {
+    const auto &md = m_graphic->dwgAdvancedMetadata();
+    std::set<std::uint32_t> dictHandles;
+    for (const auto &d : md.dictionaries())
+      dictHandles.insert(d.handle);
+    for (const auto &d : md.dictionariesWithDefault())
+      dictHandles.insert(d.handle);
+    for (const auto &d : md.dictionaries()) {
+      // Il NOD e' il dizionario senza proprietario (nel DXF puo' avere un
+      // handle diverso da C).
+      if (d.handle != DRW::DwgNamedObjectsDictionaryHandle)
+        continue;
+      for (const auto &e : d.entries) {
+        static const std::set<std::string> kHeaderDicts = {
+            "ACAD_LAYOUT", "ACAD_PLOTSETTINGS", "ACAD_PLOTSTYLENAME",
+            "ACAD_MATERIAL", "ACAD_COLOR", "ACAD_VISUALSTYLE",
+            "ACAD_MLINESTYLE"};
+        if (kHeaderDicts.count(e.name) == 0 || e.handle == 0 ||
+            dictHandles.count(e.handle) == 0)
+          continue;
+        const auto rm = m_dwgWriteHandleRemap.find(e.handle);
+        const std::uint32_t out =
+            rm != m_dwgWriteHandleRemap.end() ? rm->second : e.handle;
+        m_dwgW->registerDwgNamedObjectDictionaryEntry(e.name, out);
+        // CMATERIAL = materiale ByLayer, CMLSTYLE = stile multilinea Standard.
+        const char *child = e.name == "ACAD_MATERIAL" ? "ByLayer"
+                            : e.name == "ACAD_MLINESTYLE" ? "Standard" : nullptr;
+        if (child != nullptr) {
+          for (const auto &sub : md.dictionaries()) {
+            if (sub.handle != e.handle)
+              continue;
+            for (const auto &se : sub.entries) {
+              if (QString::fromStdString(se.name).compare(child, Qt::CaseInsensitive) != 0)
+                continue;
+              const auto srm = m_dwgWriteHandleRemap.find(se.handle);
+              m_dwgW->setDwgHeaderHandleHint(
+                  e.name == "ACAD_MATERIAL" ? "CMATERIAL" : "CMLSTYLE",
+                  srm != m_dwgWriteHandleRemap.end() ? srm->second : se.handle);
+            }
+          }
+        }
+      }
+    }
+  }
   m_alcoLayoutDictHandle = 0;
   if (m_alcoTolerantDwg && !m_graphic->dwgAdvancedMetadata().layouts().empty()) {
     // ALCOCAD: nel DWG tollerante il dizionario ACAD_LAYOUT viene ricreato.
@@ -28477,8 +28524,9 @@ bool RS_FilterDXFRW::finalizeDwgWriteStructure() {
   }
 
   const auto checkpoint = checkpointDwgWriteIdentity();
-  const auto fail = [this, &checkpoint]() {
+  const auto fail = [this, &checkpoint](int alcoLine = 0) {
     restoreDwgWriteIdentity(checkpoint);
+    if (qEnvironmentVariableIsSet("ALCOCAD_FAILDBG")) RS_DEBUG->print(RS_Debug::D_WARNING, "ALCOFAIL structure line %d", alcoLine);
     ALCO_FAIL();
     return false;
   };
@@ -28505,14 +28553,14 @@ bool RS_FilterDXFRW::finalizeDwgWriteStructure() {
 
   if (!commitOrRegister(DwgWriteSourceKind::TableControl,
                         result.blockControlHandle)) {
-    return fail();
+    return fail(__LINE__);
   }
 
   std::set<std::uint32_t> emittedBlockRecordHandles;
   for (const DRW::DwgBlockWriteRecord &record : result.blockRecords) {
     if (record.blockRecordHandle == 0 ||
         !emittedBlockRecordHandles.insert(record.blockRecordHandle).second) {
-      return fail();
+      return fail(__LINE__);
     }
     const DwgWriteSourceKind kind =
         record.blockRecordHandle == DRW::DwgModelSpaceBlockRecordHandle ||
@@ -28520,14 +28568,14 @@ bool RS_FilterDXFRW::finalizeDwgWriteStructure() {
             ? DwgWriteSourceKind::FixedStructural
             : DwgWriteSourceKind::Block;
     if (!commitOrRegister(kind, record.blockRecordHandle)) {
-      return fail();
+      return fail(__LINE__);
     }
   }
 
   std::set<std::uint32_t> emittedBlockEntityHandles;
   for (const std::uint32_t handle : result.blockEntityHandles) {
     if (handle == 0 || !emittedBlockEntityHandles.insert(handle).second) {
-      return fail();
+      return fail(__LINE__);
     }
     const bool fixed = handle == DRW::DwgModelSpaceBlockEntityHandle ||
                        handle == DRW::DwgModelSpaceEndBlockEntityHandle ||
@@ -28536,7 +28584,7 @@ bool RS_FilterDXFRW::finalizeDwgWriteStructure() {
     if (!commitOrRegister(fixed ? DwgWriteSourceKind::FixedStructural
                                 : DwgWriteSourceKind::GeneratedChild,
                           handle)) {
-      return fail();
+      return fail(__LINE__);
     }
   }
 
@@ -28567,12 +28615,12 @@ bool RS_FilterDXFRW::finalizeDwgWriteStructure() {
   for (const DRW::DwgBlockWriteRecord &record : result.blockRecords) {
     for (const std::uint32_t handle : record.entityHandles) {
       if (!commitOwnedEntityOrRegister(handle)) {
-        return fail();
+        return fail(__LINE__);
       }
     }
     for (const std::uint32_t handle : record.insertHandles) {
       if (!commitOwnedEntityOrRegister(handle)) {
-        return fail();
+        return fail(__LINE__);
       }
     }
   }
@@ -28584,7 +28632,7 @@ bool RS_FilterDXFRW::finalizeDwgWriteStructure() {
       DRW::DwgPaperSpaceEndBlockEntityHandle};
   for (const std::uint32_t handle : fixedBlockEntities) {
     if (emittedBlockEntityHandles.count(handle) == 0) {
-      return fail();
+      return fail(__LINE__);
     }
   }
 
@@ -28603,7 +28651,7 @@ bool RS_FilterDXFRW::finalizeDwgWriteStructure() {
   for (const DRW::DwgBlockWriteRecord &record : result.blockRecords) {
     for (const std::uint32_t handle : record.entityHandles) {
       if (!ownedEntityHandles.insert(handle).second) {
-        return fail();
+        return fail(__LINE__);
       }
     }
     if (!isDwgWriteOutputCommitted(record.blockRecordHandle) ||
@@ -28614,7 +28662,7 @@ bool RS_FilterDXFRW::finalizeDwgWriteStructure() {
         !isDwgWriteOutputCommitted(record.endBlockHandle) ||
         !validateEdgeList(record.entityHandles) ||
         !validateEdgeList(record.insertHandles)) {
-      return fail();
+      return fail(__LINE__);
     }
     referencedBlockEntities.insert(record.blockHandle);
     referencedBlockEntities.insert(record.endBlockHandle);
@@ -28625,11 +28673,11 @@ bool RS_FilterDXFRW::finalizeDwgWriteStructure() {
                                &outputHandle) !=
             DwgWriteIdentityLookup::Committed ||
         ownedEntityHandles.count(outputHandle) == 0) {
-      return fail();
+      return fail(__LINE__);
     }
   }
   if (referencedBlockEntities != emittedBlockEntityHandles) {
-    return fail();
+    return fail(__LINE__);
   }
 
   if (m_dwgPostObjectsTestHook)
@@ -28722,7 +28770,7 @@ bool RS_FilterDXFRW::finalizeDwgWriteStructure() {
                     ownerReceiptsValid ? 1 : 0, referenceReceiptsValid ? 1 : 0,
                     optionalDropReceiptsValid ? 1 : 0,
                     identityLedgerValid ? 1 : 0);
-    return fail();
+    return fail(__LINE__);
   }
 #endif
   return !m_writeFailed;
