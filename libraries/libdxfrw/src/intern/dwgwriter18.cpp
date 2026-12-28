@@ -382,7 +382,7 @@ static void wmatch(std::vector<std::uint8_t>& out, std::uint32_t dist, std::uint
         b1 = (d & 0xff) << 2;
         b2 = d >> 6;
     } else {
-        const std::uint32_t d = dist - 0x3fff;
+        const std::uint32_t d = dist - 0x4000;
         wlen(out, ((d >> 11) & 8) | 0x10, ml, 9);
         b1 = (d & 0xff) << 2;
         b2 = d >> 6;
