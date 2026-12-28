@@ -1,3 +1,4 @@
+#include <QTimer>
 /*******************************************************************************
  *
  This file is part of the LibreCAD project, a 2D CAD program
@@ -265,7 +266,7 @@ void LC_ToolbarFactory::createStandardToolbars(){
     // Colore, tipo e spessore linea nel pannello Proprietà della scheda Inizio, come in AutoCAD.
     pen->setOrientation(Qt::Vertical);
     pen->setToolButtonStyle(Qt::ToolButtonIconOnly);
-    pen->setMaximumWidth(230);
+    pen->setMaximumWidth(190);
     // Tre menu (colore, spessore, tipo linea) sempre visibili, compatti come in AutoCAD.
     pen->setContentsMargins(0, 0, 0, 0);
     if (pen->layout() != nullptr) {
@@ -290,8 +291,20 @@ void LC_ToolbarFactory::createStandardToolbars(){
     ribbonBar->setProperty("_group", 1);
     ribbonBar->addWidget(ribbon);
     addToTop(ribbonBar);
-    m_appWin->addToolBarBreak();
-    addToTop(m_appWin->m_toolOptionsToolbar);
+    // ALCOCAD: le opzioni del comando stanno in basso, sopra la barra di
+    // stato, e compaiono solo mentre un comando ne ha (niente banda vuota
+    // sotto la barra multifunzione).
+    QToolBar* options = m_appWin->m_toolOptionsToolbar;
+    m_appWin->addToolBar(Qt::BottomToolBarArea, options);
+    auto* optionsTimer = new QTimer(options);
+    connect(optionsTimer, &QTimer::timeout, options, [options]() {
+        bool has = false;
+        for (QAction* a : options->actions()) {
+            if (a->isVisible() && !a->isSeparator()) { has = true; break; }
+        }
+        if (options->isVisible() != has) options->setVisible(has);
+    });
+    optionsTimer->start(250);
 
     // Le vecchie barre restano disponibili dal menu Visualizza > Barre, ma nascoste.
     for (QToolBar* hidden : {infoCursor, file, edit, view, perspectivesToolbar, viewsList, ucsList,

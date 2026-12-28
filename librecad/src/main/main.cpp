@@ -566,6 +566,11 @@ int main(int argc, char** argv) {
         LC_SET_ONE("Colors", "end_handle", QStringLiteral("#2F7BFF"));
         LC_SET_ONE("ALCOCAD", "DefaultsVersion", 8);
     }
+    if (LC_GET_ONE_INT("ALCOCAD", "DefaultsVersion", 0) < 9) {
+        // Opzioni dei comandi spostate in basso: disposizione da rifare.
+        LC_SET_ONE("Geometry", "StateOfWidgets", QString());
+        LC_SET_ONE("ALCOCAD", "DefaultsVersion", 9);
+    }
 
 #ifdef Q_OS_WIN
     if (LC_GET_ONE_STR("Paths", "Template", "").trimmed().isEmpty()

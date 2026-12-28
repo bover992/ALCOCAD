@@ -5,6 +5,7 @@
 **
 ****************************************************************************/
 #include "lc_acadribbon.h"
+#include <QResizeEvent>
 
 #include <QAction>
 #include <QFrame>
@@ -21,8 +22,8 @@
 #include "lc_actiongroupmanager.h"
 
 namespace {
-constexpr int BIG_ICON = 32;
-constexpr int SMALL_ICON = 16;
+constexpr int BIG_ICON = 36;
+constexpr int SMALL_ICON = 20;
 constexpr int SMALL_ROWS = 3;
 }
 
@@ -98,7 +99,7 @@ LC_AcadRibbon::Panel LC_AcadRibbon::addPanel(const int page, const QString& titl
     panel.frame = new QFrame(pageWidget);
     panel.frame->setObjectName("AcadRibbonPanel");
     auto* v = new QVBoxLayout(panel.frame);
-    v->setContentsMargins(4, 2, 4, 0);
+    v->setContentsMargins(2, 2, 2, 0);
     v->setSpacing(0);
 
     panel.content = new QHBoxLayout();
@@ -106,7 +107,7 @@ LC_AcadRibbon::Panel LC_AcadRibbon::addPanel(const int page, const QString& titl
     v->addLayout(panel.content, 1);
 
     panel.small = new QGridLayout();
-    panel.small->setHorizontalSpacing(8);
+    panel.small->setHorizontalSpacing(2);
     panel.small->setVerticalSpacing(0);
     panel.small->setContentsMargins(0, 0, 0, 0);
     panel.content->addLayout(panel.small);
@@ -176,9 +177,14 @@ QToolButton* LC_AcadRibbon::bigButton(Panel& panel, const QString& actionName, c
     // Minimum: mai più stretto della larghezza naturale, così le etichette non si sovrappongono.
     button->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Expanding);
     // Spazio per la scritta intera più la freccia del menu, se c'è.
-    const int textWidth = button->fontMetrics().horizontalAdvance(label) + 16;
-    const int arrow = button->popupMode() == QToolButton::MenuButtonPopup ? 16 : 0;
-    button->setMinimumWidth(qMax(52, textWidth + arrow));
+    // Etichette su due righe come AutoCAD ("Proprietà\nlayer"): conta la riga più lunga.
+    int textWidth = 0;
+    for (const QString& line : label.split(QLatin1Char('\n'))) {
+        textWidth = qMax(textWidth, button->fontMetrics().horizontalAdvance(line));
+    }
+    textWidth += 10;
+    const int arrow = button->popupMode() == QToolButton::MenuButtonPopup ? 12 : 0;
+    button->setMinimumWidth(qMax(46, textWidth + arrow));
     // I pulsanti grandi stanno prima della griglia dei piccoli.
     panel.content->insertWidget(panel.content->count() - 1, button);
     return button;
@@ -219,7 +225,7 @@ void LC_AcadRibbon::addWidgetPanel(const int page, const QString& title, QWidget
     Panel panel = m_widgetSlots.contains(title) ? m_widgetSlots.value(title) : addPanel(page, title);
     widget->setParent(panel.frame);
     // Il menu a tendina dei layer deve restare leggibile, come in AutoCAD.
-    widget->setMinimumWidth(qMax(widget->sizeHint().width(), 200));
+    widget->setMinimumWidth(qMin(qMax(widget->sizeHint().width(), 150), 180));
     panel.content->insertWidget(panel.content->count() - 1, widget);
     widget->show();
 }
@@ -278,7 +284,7 @@ void LC_AcadRibbon::build() {
     // Layer: il menu a tendina dei layer arriva da LC_ToolbarFactory.
     {
         Panel p = addPanel(home, tr("Layer"));
-        bigButton(p, "LayersEdit", tr("Proprietà layer"));
+        bigButton(p, "LayersEdit", tr("Proprietà\nlayer"));
         m_widgetSlots.insert(QStringLiteral("Layer"), p);
     }
     {
@@ -290,7 +296,7 @@ void LC_AcadRibbon::build() {
     }
     {
         Panel p = addPanel(home, tr("Proprietà"));
-        bigButton(p, "PenApply", tr("Corrispondenza"));
+        bigButton(p, "PenApply", tr("Corrispondenza\nproprietà"));
         m_widgetSlots.insert(tr("Proprietà oggetto"), p);
     }
     {
@@ -385,5 +391,27 @@ void LC_AcadRibbon::build() {
     {
         Panel p = addPanel(output, tr("Esporta"));
         bigButton(p, "FileExport", tr("Esporta immagine"));
+    }
+}
+
+void LC_AcadRibbon::resizeEvent(QResizeEvent* event) {
+    QWidget::resizeEvent(event);
+    fitToWidth();
+}
+
+void LC_AcadRibbon::fitToWidth() {
+    const int available = width() - 8;
+    for (int i = 0; i < m_pages->count(); ++i) {
+        QWidget* page = pageWidget(i);
+        const auto smalls = page->findChildren<QToolButton*>(QStringLiteral("AcadRibbonSmall"));
+        // Prima con le scritte; se non ci sta, solo icone (con il nome nel suggerimento).
+        for (QToolButton* b : smalls) b->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        page->adjustSize();
+        if (page->layout() != nullptr && page->layout()->minimumSize().width() > available) {
+            for (QToolButton* b : smalls) {
+                b->setToolButtonStyle(Qt::ToolButtonIconOnly);
+                b->setToolTip(b->text());
+            }
+        }
     }
 }

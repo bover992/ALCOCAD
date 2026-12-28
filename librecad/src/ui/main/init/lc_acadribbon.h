@@ -47,6 +47,11 @@ public:
     QToolButton* iconButton(Panel& panel, const QString& actionName, const QString& label,
                             const QStringList& more = {});
 
+protected:
+    // ALCOCAD: come AutoCAD, se lo schermo e' stretto i pulsanti piccoli
+    // perdono la scritta invece di far scorrere la barra.
+    void resizeEvent(QResizeEvent* event) override;
+    void fitToWidth();
 private:
     // Pannelli già al loro posto che ricevono un widget (menu layer, proprietà oggetto).
     QHash<QString, Panel> m_widgetSlots;

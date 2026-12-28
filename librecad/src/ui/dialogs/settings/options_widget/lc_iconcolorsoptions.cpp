@@ -48,16 +48,17 @@ namespace {
     // engine's naive three-pass QString::replace() at lc_svgiconengine.cpp:368.
     // Main must not contain "#fff" (would be clobbered by the BG pass);
     // Background must not contain "#000" (would be clobbered by the Main pass).
-    constexpr const char* DEFAULT_MAIN_DARK       = "#e6e6e6";
+    constexpr const char* DEFAULT_MAIN_DARK       = "#eef1f5"; // ALCOCAD: icone chiare e ben visibili
     constexpr const char* DEFAULT_BACKGROUND_DARK = "#1e1e1e";
 
     inline const char* defaultMain() {
-        return LC_IconColorsOptions::isDarkColorScheme()
-            ? DEFAULT_MAIN_DARK : DEFAULT_MAIN_LIGHT;
+        // ALCOCAD: l'interfaccia e' sempre scura, come AutoCAD.
+        (void)DEFAULT_MAIN_LIGHT;
+        return DEFAULT_MAIN_DARK;
     }
     inline const char* defaultBackground() {
-        return LC_IconColorsOptions::isDarkColorScheme()
-            ? DEFAULT_BACKGROUND_DARK : DEFAULT_BACKGROUND_LIGHT;
+        (void)DEFAULT_BACKGROUND_LIGHT;
+        return DEFAULT_BACKGROUND_DARK;
     }
 }
 // fixme - sand - probably it's better to move it so some generic util, as it will be used in several places

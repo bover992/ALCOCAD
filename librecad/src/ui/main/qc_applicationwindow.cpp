@@ -189,7 +189,7 @@ QC_ApplicationWindow::QC_ApplicationWindow() {
         auto* appButton = new QToolButton(corner);
         appButton->setObjectName(QStringLiteral("AcadAppButton"));
         appButton->setIcon(QIcon(QStringLiteral(":/images/librecad.png")));
-        appButton->setIconSize(QSize(18, 18));
+        appButton->setIconSize(QSize(24, 24));
         appButton->setText(QStringLiteral("ALCOCAD"));
         appButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
         appButton->setPopupMode(QToolButton::InstantPopup);
@@ -202,7 +202,7 @@ QC_ApplicationWindow::QC_ApplicationWindow() {
                 auto* b = new QToolButton(corner);
                 b->setDefaultAction(a);
                 b->setAutoRaise(true);
-                b->setIconSize(QSize(16, 16));
+                b->setIconSize(QSize(22, 22));
                 b->setToolButtonStyle(Qt::ToolButtonIconOnly);
                 lay->addWidget(b);
             }
@@ -1714,6 +1714,14 @@ void QC_ApplicationWindow::doWindowActivated(QMdiSubWindow* w, const bool forced
  */
 void QC_ApplicationWindow::slotWorkspacesMenuAboutToShow() const {
     m_menuFactory->onWorkspaceMenuAboutToShow(m_windowList);
+}
+
+void QC_ApplicationWindow::showPropertiesPalette() {
+    if (auto* dock = findChild<QDockWidget*>(QStringLiteral("property_sheet"))) {
+        m_requestedDockVisibility.insert(dock->objectName(), true);
+        dock->setVisible(true);
+        dock->raise();
+    }
 }
 
 QString QC_ApplicationWindow::lastCommandName() const {

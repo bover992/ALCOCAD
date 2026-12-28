@@ -555,10 +555,23 @@ bool QG_GraphicView::invokeContextMenuForMouseEvent(QMouseEvent* e) {
                 contextMenu->insertAction(existing.front(), repeat);
                 contextMenu->insertSeparator(existing.front());
             }
-            contextMenu->exec(mapToGlobal(e->pos()));
-            delete contextMenu;
-            return true;
         }
+        // ALCOCAD: "Proprietà" in fondo, come AutoCAD: apre la tavolozza
+        // Proprietà (che resta aperta) sull'oggetto selezionato o cliccato.
+        contextMenu->addSeparator();
+        auto* properties = contextMenu->addAction(tr("Proprietà"));
+        connect(properties, &QAction::triggered, this, [this, entity]() {
+            if (entity != nullptr && !entity->isSelected() && getDocument() != nullptr &&
+                !getDocument()->hasSelection()) {
+                const RS_Selection selection(this);
+                selection.selectSingle(entity);
+                redraw(RS2::RedrawDrawing);
+            }
+            QC_ApplicationWindow::getAppWindow()->showPropertiesPalette();
+        });
+        contextMenu->exec(mapToGlobal(e->pos()));
+        delete contextMenu;
+        return true;
     }
     if (contextMenu != nullptr) {
         if (!contextMenu->isEmpty()) {
