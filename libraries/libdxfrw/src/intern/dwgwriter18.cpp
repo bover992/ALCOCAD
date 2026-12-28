@@ -1,4 +1,6 @@
 #include <cstdlib>
+#include <map>
+#include <cstring>
 /******************************************************************************
 **  libDXFrw - Library to read/write DXF files (ascii & binary)              **
 **                                                                           **
@@ -322,6 +324,340 @@ static std::vector<std::uint8_t> buildCompressedDataPage(std::uint64_t pageAddr,
     while (pg.size() % 0x20 != 0) pg.push_back(0);
     return pg;
 }
+
+// --- ALCOCAD: contenitore R2004+ scritto come lo scrive AutoCAD --------------
+// Ricavato confrontando byte per byte i DWG 2004/2018 salvati da AutoCAD LT
+// 2027 e verificato aprendo i file in AutoCAD:
+//  - ogni pagina dati compressa contiene SEMPRE 0x7400 byte decompressi
+//    (l'ultima pagina e le sezioni piccole sono riempite di zeri);
+//  - compressione LZ77 vera, ripetizioni di almeno 4 byte;
+//  - SummaryInfo/Preview/AppInfo/AppInfoHistory non compresse;
+//  - descrittore vuoto con id 0, sezioni numerate da 1;
+//  - riempimento delle pagine con la sequenza "magica";
+//  - indirizzi delle sezioni informative nell'intestazione in chiaro;
+//  - in coda: finta intestazione di pagina + copia dell'intestazione cifrata.
+namespace alcoR2004 {
+
+static std::vector<std::uint8_t> lcgStream(std::size_t n) {
+    std::vector<std::uint8_t> out(n);
+    std::uint32_t seed = 1;
+    for (std::size_t i = 0; i < n; ++i) {
+        seed = seed * 0x343fdu + 0x269ec3u;
+        out[i] = static_cast<std::uint8_t>(seed >> 16);
+    }
+    return out;
+}
+
+static const std::vector<std::uint8_t>& magic() {
+    static const std::vector<std::uint8_t> m = lcgStream(0x800);
+    return m;
+}
+
+static void wlen(std::vector<std::uint8_t>& out, std::uint32_t u1, std::uint32_t match, std::uint32_t u2) {
+    if (u2 < match) {
+        out.push_back(static_cast<std::uint8_t>(u1 & 0xff));
+        std::uint32_t off = match - u2;
+        while (off > 0xff) { out.push_back(0); off -= 0xff; }
+        out.push_back(static_cast<std::uint8_t>(off));
+    } else {
+        out.push_back(static_cast<std::uint8_t>((u1 | (match - 2)) & 0xff));
+    }
+}
+
+static void wlit(std::vector<std::uint8_t>& out, const std::uint8_t* p, std::uint32_t n) {
+    if (n == 0) return;
+    if (n > 3) wlen(out, 0, n - 1, 0x11);
+    out.insert(out.end(), p, p + n);
+}
+
+static void wmatch(std::vector<std::uint8_t>& out, std::uint32_t dist, std::uint32_t ml, std::uint32_t lits) {
+    std::uint32_t b1, b2;
+    if (ml < 0x0f && dist <= 0x400) {
+        const std::uint32_t d = dist - 1;
+        b1 = ((ml + 1) << 4) | ((d & 3) << 2);
+        b2 = d >> 2;
+    } else if (dist <= 0x4000) {
+        const std::uint32_t d = dist - 1;
+        wlen(out, 0x20, ml, 0x21);
+        b1 = (d & 0xff) << 2;
+        b2 = d >> 6;
+    } else {
+        const std::uint32_t d = dist - 0x3fff;
+        wlen(out, ((d >> 11) & 8) | 0x10, ml, 9);
+        b1 = (d & 0xff) << 2;
+        b2 = d >> 6;
+    }
+    if (lits < 4) b1 |= lits;
+    out.push_back(static_cast<std::uint8_t>(b1 & 0xff));
+    out.push_back(static_cast<std::uint8_t>(b2 & 0xff));
+}
+
+static std::vector<std::uint8_t> compress(const std::uint8_t* src, std::uint32_t n) {
+    std::vector<std::uint8_t> out;
+    out.reserve(n / 2 + 32);
+    if (n <= 0x18) {
+        wlit(out, src, n);
+        out.insert(out.end(), {0x11, 0, 0});
+        return out;
+    }
+    std::vector<std::int32_t> ht(0x8000, -1);
+    std::uint32_t cur = 0, pos = 4, pml = 0, pmd = 0;
+    while (pos < n - 0x13) {
+        const std::uint32_t v1 = static_cast<std::uint32_t>(src[pos + 3]) << 6;
+        const std::uint32_t v2 = v1 ^ src[pos + 2];
+        const std::uint32_t v3 = (v2 << 5) ^ src[pos + 1];
+        const std::uint32_t v4 = (v3 << 5) ^ src[pos];
+        std::uint32_t idx = (v4 + (v4 >> 5)) & 0x7fff;
+        std::int32_t prev = ht[idx];
+        std::uint32_t dist = prev >= 0 ? pos - static_cast<std::uint32_t>(prev) : 0;
+        std::uint32_t ml = 0;
+        if (prev >= 0 && dist <= 0xbfff) {
+            if (dist > 0x400 && src[pos + 3] != src[prev + 3]) {
+                idx = (idx & 0x7ff) ^ 0x401f;
+                prev = ht[idx];
+                if (prev >= 0) dist = pos - static_cast<std::uint32_t>(prev);
+                if (prev < 0 || dist > 0xbfff || (dist > 0x400 && src[pos + 3] != src[prev + 3])) {
+                    ht[idx] = static_cast<std::int32_t>(pos);
+                    ++pos;
+                    continue;
+                }
+            }
+            if (src[pos] == src[prev] && src[pos + 1] == src[prev + 1] && src[pos + 2] == src[prev + 2]) {
+                std::uint32_t p = static_cast<std::uint32_t>(prev) + 3, c = pos + 3;
+                ml = 3;
+                while (c < n && src[p] == src[c]) { ++p; ++c; ++ml; }
+            }
+        }
+        ht[idx] = static_cast<std::int32_t>(pos);
+        if (ml < 4) { ++pos; continue; }
+        const std::uint32_t lits = pos - cur;
+        if (pml) wmatch(out, pmd, pml, lits);
+        wlit(out, src + cur, lits);
+        pos += ml;
+        cur = pos;
+        pml = ml;
+        pmd = dist;
+    }
+    const std::uint32_t lits = n - cur;
+    if (pml) wmatch(out, pmd, pml, lits);
+    wlit(out, src + cur, lits);
+    out.insert(out.end(), {0x11, 0, 0});
+    return out;
+}
+
+static std::uint32_t align(std::uint32_t n, std::uint32_t a) { return (n + a - 1) / a * a; }
+
+static void put32(std::vector<std::uint8_t>& v, std::uint32_t x) {
+    for (int i = 0; i < 4; ++i) v.push_back(static_cast<std::uint8_t>(x >> (8 * i)));
+}
+static void put64(std::vector<std::uint8_t>& v, std::uint64_t x) {
+    for (int i = 0; i < 8; ++i) v.push_back(static_cast<std::uint8_t>(x >> (8 * i)));
+}
+static void set32(std::uint8_t* p, std::uint32_t x) {
+    for (int i = 0; i < 4; ++i) p[i] = static_cast<std::uint8_t>(x >> (8 * i));
+}
+static void set64(std::uint8_t* p, std::uint64_t x) {
+    for (int i = 0; i < 8; ++i) p[i] = static_cast<std::uint8_t>(x >> (8 * i));
+}
+
+static int sectionRank(const std::string& n) {
+    static const char* const order[] = {"AcDb:Header", "AcDb:AuxHeader", "AcDb:Classes", "AcDb:Handles",
+        "AcDb:Template", "AcDb:ObjFreeSpace", "AcDb:AcDbObjects", "AcDb:RevHistory", "AcDb:SummaryInfo",
+        "AcDb:Preview", "AcDb:AppInfo", "AcDb:AppInfoHistory", "AcDb:FileDepList", "AcDb:AcDsPrototype_1b",
+        "AcDb:XrefManifest", "AcDb:VBAProject", "AcDb:Security", "AcDb:Signature"};
+    for (int i = 0; i < static_cast<int>(sizeof(order) / sizeof(order[0])); ++i)
+        if (n == order[i]) return i;
+    return 100;
+}
+static int streamRank(const std::string& n) {
+    static const char* const order[] = {"AcDb:SummaryInfo", "AcDb:Preview", "AcDb:AppInfo", "AcDb:AppInfoHistory",
+        "AcDb:FileDepList", "AcDb:XrefManifest", "AcDb:AcDsPrototype_1b", "AcDb:VBAProject", "AcDb:Security",
+        "AcDb:RevHistory", "AcDb:AcDbObjects", "AcDb:ObjFreeSpace", "AcDb:Template", "AcDb:Handles",
+        "AcDb:Classes", "AcDb:AuxHeader", "AcDb:Header", "AcDb:Signature"};
+    for (int i = 0; i < static_cast<int>(sizeof(order) / sizeof(order[0])); ++i)
+        if (n == order[i]) return i;
+    return 100;
+}
+static bool isRaw(const std::string& n) {
+    return n == "AcDb:SummaryInfo" || n == "AcDb:Preview" || n == "AcDb:AppInfo" || n == "AcDb:AppInfoHistory";
+}
+
+static std::vector<std::uint8_t> sysPage(std::uint32_t type, const std::vector<std::uint8_t>& data) {
+    const std::vector<std::uint8_t> cd = compress(data.data(), static_cast<std::uint32_t>(data.size()));
+    std::vector<std::uint8_t> pg;
+    put32(pg, type);
+    put32(pg, static_cast<std::uint32_t>(data.size()));
+    put32(pg, static_cast<std::uint32_t>(cd.size()));
+    put32(pg, 2);
+    put32(pg, 0);
+    const std::uint32_t c = dwgUtil::checksum18(dwgUtil::checksum18(0, pg.data(), 20), cd.data(), cd.size());
+    set32(pg.data() + 16, c);
+    pg.insert(pg.end(), cd.begin(), cd.end());
+    return pg;
+}
+
+struct Section {
+    std::string name;
+    const std::vector<std::uint8_t>* data;
+};
+
+bool build(DRW::Version version, const std::vector<Section>& in, std::vector<std::uint8_t>& file) {
+    const char* verStr = version == DRW::AC1018 ? "AC1018"
+                       : version == DRW::AC1024 ? "AC1024"
+                       : version == DRW::AC1027 ? "AC1027"
+                       : version == DRW::AC1032 ? "AC1032" : nullptr;
+    if (verStr == nullptr) return false;
+    std::vector<Section> secs = in;
+    std::vector<Section> byId = in;
+    std::sort(byId.begin(), byId.end(), [](const Section& a, const Section& b) { return sectionRank(a.name) < sectionRank(b.name); });
+    std::map<std::string, std::uint32_t> ids;
+    std::uint32_t nextId = 1;
+    for (const Section& s : byId) ids[s.name] = nextId++;
+    std::stable_sort(secs.begin(), secs.end(), [](const Section& a, const Section& b) { return streamRank(a.name) < streamRank(b.name); });
+
+    struct PageRef { std::uint32_t id; std::uint32_t compSize; std::uint64_t start; };
+    struct Desc { std::uint64_t size; std::uint32_t max; std::uint32_t comp; std::vector<PageRef> pages; };
+    std::map<std::string, Desc> descs;
+    std::vector<std::pair<std::uint32_t, std::uint32_t>> pageList;  // id, size
+    std::map<std::string, std::uint64_t> firstAddr;
+    std::vector<std::uint8_t> body;
+    std::uint64_t addr = 0x100;
+    std::uint32_t pid = 1;
+    const std::vector<std::uint8_t>& mg = magic();
+    for (const Section& s : secs) {
+        const std::vector<std::uint8_t>& d = *s.data;
+        Desc desc;
+        desc.size = d.size();
+        const bool raw = isRaw(s.name);
+        desc.comp = raw ? 1 : 2;
+        desc.max = raw ? align(static_cast<std::uint32_t>(std::max<std::size_t>(d.size(), 1)),
+                               s.name == "AcDb:Preview" ? 0x800 : 0x80)
+                       : 0x7400;
+        std::uint64_t st = 0;
+        do {
+            std::vector<std::uint8_t> chunk(desc.max, 0);
+            const std::size_t take = std::min<std::size_t>(desc.max, d.size() - st);
+            if (take > 0) std::copy(d.begin() + st, d.begin() + st + take, chunk.begin());
+            const std::vector<std::uint8_t> cd = raw ? chunk : compress(chunk.data(), static_cast<std::uint32_t>(chunk.size()));
+            const std::uint32_t psize = align(static_cast<std::uint32_t>(32 + cd.size()), 0x20);
+            std::uint8_t h[32] = {};
+            set32(h + 0, 0x4163043b);
+            set32(h + 4, ids[s.name]);
+            set32(h + 8, static_cast<std::uint32_t>(cd.size()));
+            set32(h + 12, psize);
+            set64(h + 16, st);
+            const std::uint32_t dc = dwgUtil::checksum18(0, cd.data(), cd.size());
+            set32(h + 28, dc);
+            set32(h + 24, dwgUtil::checksum18(dc, h, 32));
+            dwgCompressor::decrypt18Hdr(h, 32, addr);
+            if (firstAddr.find(s.name) == firstAddr.end()) firstAddr[s.name] = addr;
+            body.insert(body.end(), h, h + 32);
+            body.insert(body.end(), cd.begin(), cd.end());
+            const std::size_t padN = psize - 32 - cd.size();
+            body.insert(body.end(), mg.begin(), mg.begin() + padN);
+            pageList.push_back({pid, psize});
+            desc.pages.push_back({pid, static_cast<std::uint32_t>(cd.size()), st});
+            ++pid;
+            addr += psize;
+            st += take;
+        } while (st < d.size());
+        descs[s.name] = std::move(desc);
+    }
+    // Mappa delle sezioni.
+    std::vector<std::uint8_t> smap;
+    const std::uint32_t nd = static_cast<std::uint32_t>(byId.size() + 1);
+    put32(smap, nd); put32(smap, 2); put32(smap, 0x7400); put32(smap, 0); put32(smap, nd);
+    put64(smap, 0); put32(smap, 0); put32(smap, 0x7400); put32(smap, 1); put32(smap, 2); put32(smap, 0); put32(smap, 0);
+    smap.insert(smap.end(), 64, 0);
+    for (auto it = byId.rbegin(); it != byId.rend(); ++it) {
+        const Desc& d = descs[it->name];
+        put64(smap, d.size);
+        put32(smap, static_cast<std::uint32_t>(d.pages.size()));
+        put32(smap, d.max); put32(smap, 1); put32(smap, d.comp); put32(smap, ids[it->name]); put32(smap, 0);
+        std::vector<std::uint8_t> nm(64, 0);
+        std::copy(it->name.begin(), it->name.end(), nm.begin());
+        smap.insert(smap.end(), nm.begin(), nm.end());
+        for (const PageRef& p : d.pages) { put32(smap, p.id); put32(smap, p.compSize); put64(smap, p.start); }
+    }
+    const std::uint32_t smId = pid++;
+    std::vector<std::uint8_t> smPage = sysPage(0x4163003b, smap);
+    const std::uint32_t smSize = align(static_cast<std::uint32_t>(smPage.size() + 40), 0x20);
+    std::vector<std::uint8_t> stub;
+    put32(stub, 0x4163003b); put32(stub, 0); put32(stub, 0); put32(stub, 2); put32(stub, 0);
+    smPage.insert(smPage.end(), stub.begin(), stub.end());
+    smPage.insert(smPage.end(), mg.begin(), mg.begin() + (smSize - smPage.size()));
+    body.insert(body.end(), smPage.begin(), smPage.end());
+    pageList.push_back({smId, smSize});
+    addr += smSize;
+    // Mappa delle pagine (contiene anche se stessa).
+    const std::uint32_t pmId = pid;
+    const std::uint64_t pmAddr = addr;
+    std::uint32_t pmSize = 0;
+    std::vector<std::uint8_t> pmPage;
+    for (int iter = 0; iter < 8; ++iter) {
+        std::vector<std::uint8_t> pm;
+        for (const auto& p : pageList) { put32(pm, p.first); put32(pm, p.second); }
+        put32(pm, pmId); put32(pm, pmSize);
+        pmPage = sysPage(0x41630e3b, pm);
+        const std::uint32_t ns = align(static_cast<std::uint32_t>(pmPage.size() + 20 + 0x6c), 0x20);
+        if (ns == pmSize) break;
+        pmSize = ns;
+    }
+    body.insert(body.end(), pmPage.begin(), pmPage.end());
+    std::vector<std::uint8_t> trailer;
+    put32(trailer, 0x41630e3b); put32(trailer, 0); put32(trailer, 0); put32(trailer, 2); put32(trailer, 0);
+    const std::uint64_t secondAddr = 0x100 + body.size() + 20;
+    // Intestazione cifrata.
+    std::uint8_t hh[0x6c] = {};
+    std::memcpy(hh, "AcFssFcAJMB", 12);
+    set32(hh + 0x0c, 0); set32(hh + 0x10, 0x6c); set32(hh + 0x14, 4);
+    set32(hh + 0x24, 1);
+    set32(hh + 0x28, pmId);
+    set64(hh + 0x2c, pmAddr + pmSize - 0x100);
+    set64(hh + 0x34, secondAddr);
+    set32(hh + 0x3c, 0);
+    set32(hh + 0x40, static_cast<std::uint32_t>(pageList.size() + 1));
+    set32(hh + 0x44, 0x20); set32(hh + 0x48, 0x80); set32(hh + 0x4c, 0x40);
+    set32(hh + 0x50, pmId); set64(hh + 0x54, pmAddr - 0x100);
+    set32(hh + 0x5c, smId); set32(hh + 0x60, pmId); set32(hh + 0x64, 0);
+    set32(hh + 0x68, dwgUtil::crc32(0, hh, 0x6c));
+    std::uint8_t enc[0x6c];
+    for (int i = 0; i < 0x6c; ++i) enc[i] = hh[i] ^ mg[i];
+    // Intestazione in chiaro.
+    std::uint8_t plain[0x80] = {};
+    std::memcpy(plain, verStr, 6);
+    plain[0x0c] = 3;
+    const auto addrOf = [&firstAddr](const char* n) -> std::uint32_t {
+        auto it = firstAddr.find(n);
+        return it == firstAddr.end() ? 0u : static_cast<std::uint32_t>(it->second + 0x20);
+    };
+    set32(plain + 0x0d, addrOf("AcDb:Preview"));
+    plain[0x11] = 0x21;
+    plain[0x13] = 30;
+    set32(plain + 0x20, addrOf("AcDb:SummaryInfo"));
+    set32(plain + 0x28, 0x80);
+    set32(plain + 0x2c, addrOf("AcDb:AppInfo"));
+    set32(plain + 0x30, addrOf("AcDb:AppInfoHistory"));
+    set32(plain + 0x34, 0x0202);
+    {
+        auto it = descs.find("AcDb:AppInfo");
+        set32(plain + 0x38, it == descs.end() || it->second.size == 0 ? 0u : static_cast<std::uint32_t>(it->second.size - 1));
+    }
+    if (version == DRW::AC1018) { plain[0x0b] = 0x68; plain[0x12] = 0xff; plain[0x16] = 0x21; plain[0x17] = 0xff; }
+    static const std::uint8_t tail[20] = {0xf8, 0x46, 0x6a, 0x04, 0x96, 0x73, 0x0e, 0xd9, 0x16, 0x2f,
+                                          0x67, 0x68, 0xd4, 0xf7, 0x4a, 0x4a, 0xd0, 0x57, 0x68, 0x76};
+    file.clear();
+    file.reserve(0x100 + body.size() + 0x80);
+    file.insert(file.end(), plain, plain + 0x80);
+    file.insert(file.end(), enc, enc + 0x6c);
+    file.insert(file.end(), tail, tail + 20);
+    file.insert(file.end(), body.begin(), body.end());
+    file.insert(file.end(), trailer.begin(), trailer.end());
+    file.insert(file.end(), enc, enc + 0x6c);
+    return true;
+}
+
+} // namespace alcoR2004
 
 // Build the decompressed content of the Section Page Map.
 // Each entry: std::int32_t id (RL) + std::uint32_t size (RL).  All IDs are positive
@@ -892,7 +1228,8 @@ bool dwgWriter18::finalize() {
     // ALCOCAD_R2004_EXTRA = somma di 1 Template, 2 ObjFreeSpace,
     // 4 SummaryInfo, 8 Preview, 16 RevHistory.
     const char* alcoExtraEnv = std::getenv("ALCOCAD_R2004_EXTRA");
-    const int alcoExtra = alcoExtraEnv != nullptr ? std::atoi(alcoExtraEnv) : 0;
+    const bool alcoLegacy = std::getenv("ALCOCAD_R2004_LEGACY") != nullptr;
+    const int alcoExtra = alcoExtraEnv != nullptr ? std::atoi(alcoExtraEnv) : (alcoLegacy ? 0 : 31);
     const auto putLE32 = [](std::vector<std::uint8_t>& v, std::uint32_t x) {
         for (int i = 0; i < 4; ++i) v.push_back(static_cast<std::uint8_t>((x >> (8 * i)) & 0xffu));
     };
@@ -960,6 +1297,16 @@ bool dwgWriter18::finalize() {
         if (!appendDataSection("AcDb:Template", templateData,
                                static_cast<std::uint32_t>(sizeof(templateData))))
             return false;
+    }
+
+    if (!alcoLegacy && m_version != DRW::AC1021) {
+        std::vector<alcoR2004::Section> secs;
+        for (const DataSectionDesc& d : sectionDescs) secs.push_back({d.name, &d.data});
+        std::vector<std::uint8_t> file;
+        if (!alcoR2004::build(m_version, secs, file))
+            return false;
+        m_stream->write(reinterpret_cast<const char*>(file.data()), static_cast<std::streamsize>(file.size()));
+        return m_stream->good();
     }
 
     // The section map and physical stream have different normative orders.
