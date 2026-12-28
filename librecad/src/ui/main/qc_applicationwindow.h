@@ -36,6 +36,7 @@
 
 #include <QHash>
 #include <QMap>
+#include <functional>
 #include <QSet>
 #include <QStringList>
 
@@ -147,6 +148,10 @@ class QC_ApplicationWindow : public LC_MDIApplicationWindow {
     QString lastCommandName() const;
     /** ALCOCAD: mostra la tavolozza Proprietà (Ctrl+1). */
     void showPropertiesPalette();
+    /// ALCOCAD: tavolozza Riferimenti esterni (XRIF); attach = comando ALLEGA.
+    void showXrefPalette(bool attach = false);
+    void alcoToggleCleanScreen() { if (m_alcoCleanScreen) m_alcoCleanScreen(); }
+    std::function<void()> m_alcoCleanScreen;
     QMenu* createGraphicViewContentMenu(const QMouseEvent* event, QG_GraphicView* view, RS_Entity* entity, const RS_Vector& pos) const;
     void disableUIForAbsentDrawing();
     void relayAction(QAction* q_action);

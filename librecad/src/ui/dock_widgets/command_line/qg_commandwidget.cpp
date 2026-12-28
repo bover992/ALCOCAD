@@ -188,7 +188,7 @@ void QG_CommandWidget::updateDynamicInput() {
     } else {
         text = prompt;
     }
-    const bool show = overView && !text.isEmpty() && QApplication::activeWindow() != nullptr
+    const bool show = LC_GET_ONE_BOOL("Widgets", "DynamicInput", true) && overView && !text.isEmpty() && QApplication::activeWindow() != nullptr
                       && QApplication::activePopupWidget() == nullptr;
     if (!show) {
         if (m_dynInput->isVisible()) m_dynInput->hide();

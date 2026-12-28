@@ -336,6 +336,7 @@ set (SHARED_INCLUDES
      librecad/src/ui/dialogs/settings/shortcuts
      librecad/src/ui/dock_widgets
      librecad/src/ui/dock_widgets/block_widget
+     librecad/src/ui/dock_widgets/xref
      librecad/src/ui/dock_widgets/cad
      librecad/src/ui/dock_widgets/command_line
      librecad/src/ui/dock_widgets/entity_info
@@ -2062,6 +2063,8 @@ set (SHARED_SOURCES
      librecad/src/ui/main/qc_applicationwindow.h
     librecad/src/ui/main/lc_layouttabbar.cpp
     librecad/src/ui/main/lc_layouttabbar.h
+    librecad/src/ui/dock_widgets/xref/lc_xrefpalette.cpp
+    librecad/src/ui/dock_widgets/xref/lc_xrefpalette.h
      librecad/src/ui/main/qc_mdiwindow.cpp
      librecad/src/ui/main/qc_mdiwindow.h
      librecad/src/ui/main/release_check/lc_releasechecker.cpp

@@ -20,6 +20,8 @@
  Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  ******************************************************************************/
 #include "lc_acadstatusbar.h"
+#include "lc_layouttabbar.h"
+#include <QTabBar>
 #include <QToolBar>
 #include "lc_applicationwindowinitializer.h"
 
@@ -109,6 +111,19 @@ void LC_ApplicationWindowInitializer::initSnapManager() const {
     // degli snap resta (serve al funzionamento) ma nascosta.
     auto* acadStatus = new LC_AcadStatusBar(m_appWin->m_actionGroupManager.get(),
                                             m_appWin->m_snapManager.get(), m_appWin);
+    {
+        QC_ApplicationWindow* app = m_appWin;
+        acadStatus->cleanScreen = [app]() { app->alcoToggleCleanScreen(); };
+        acadStatus->toggleModel = [app]() {
+            // Come il pulsante MODELLO/CARTA: passa dal modello al primo layout e viceversa.
+            if (auto* bar = app->findChild<LC_LayoutTabBar*>()) {
+                if (auto* tabs = bar->findChild<QTabBar*>()) {
+                    if (tabs->count() > 1)
+                        tabs->setCurrentIndex(tabs->currentIndex() == 0 ? 1 : 0);
+                }
+            }
+        };
+    }
     auto* statusTb = new QToolBar(QObject::tr("Barra di stato AutoCAD"), m_appWin);
     statusTb->setObjectName("acad_status_toolbar");
     statusTb->setMovable(false);

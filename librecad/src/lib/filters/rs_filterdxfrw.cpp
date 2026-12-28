@@ -5006,8 +5006,16 @@ void RS_FilterDXFRW::addBlock(const DRW_Block &data) {
       const bool isXref = (data.flags & 0x0c) != 0;
       if (isXref) {
         m_xrefBlockNames.insert(name);
+        // ALCOCAD: il blocco resta un riferimento esterno (si riscrive come
+        // tale, senza copiarne il contenuto nel disegno).
+        block->setXref(QString::fromUtf8(data.xrefPath.c_str()),
+                       (data.flags & 0x08) != 0);
+        block->setXrefStatus(2);
         if (!data.xrefPath.empty()) {
-          embedXref(block, QString::fromUtf8(data.xrefPath.c_str()), name);
+          if (embedXref(block, QString::fromUtf8(data.xrefPath.c_str()), name))
+            block->setXrefStatus(1);
+          block->setXrefResolvedPath(
+              resolveXrefPath(QString::fromUtf8(data.xrefPath.c_str())));
         }
       }
     } else {
@@ -5042,6 +5050,33 @@ void RS_FilterDXFRW::addBlock(const DRW_Block &data) {
     m_graphic->dwgAdvancedMetadata().addSpaceBlockRecord(
         static_cast<std::uint32_t>(data.parentHandle), data.name);
   }
+}
+
+// ALCOCAD: ricarica (o carica per la prima volta) un riferimento esterno nel
+// disegno host. Usato dalla tavolozza Riferimenti esterni e da ALLEGA.
+bool RS_FilterDXFRW::reloadXref(RS_Graphic *host, RS_Block *block,
+                                const QString &hostFile) {
+  if (host == nullptr || block == nullptr || !block->isXref())
+    return false;
+  block->clear();
+  // Blocchi annidati del file esterno: si ricreano dal file.
+  RS_BlockList *bl = host->getBlockList();
+  const QString prefix = block->getName() + "|";
+  for (int i = bl->count() - 1; i >= 0; --i) {
+    RS_Block *b = bl->at(i);
+    if (b != nullptr && b->isXrefDependent() && b->getName().startsWith(prefix))
+      bl->remove(b);
+  }
+  RS_FilterDXFRW f;
+  f.m_graphic = host;
+  f.m_file = hostFile;
+  const QString resolved = f.resolveXrefPath(block->xrefPath());
+  block->setXrefResolvedPath(resolved);
+  const bool ok = !resolved.isEmpty() &&
+                  f.embedXref(block, block->xrefPath(), block->getName());
+  block->setXrefStatus(ok ? 1 : 2);
+  host->updateInserts();
+  return ok;
 }
 
 QString RS_FilterDXFRW::resolveXrefPath(const QString &xrefPath) const {
@@ -5256,6 +5291,7 @@ bool RS_FilterDXFRW::embedXref(RS_Block *block, const QString &xrefPath,
 
       auto nsBlock = std::make_unique<RS_Block>(
           m_graphic, RS_BlockData(nsName, extBk->getBasePoint(), false));
+      nsBlock->setXrefDependent(true);
       for (auto *e : *extBk) {
         if (auto *cloned = cloneAndRedirect(e, nsBlock.get())) {
           nsBlock->addEntity(cloned);
@@ -11799,6 +11835,37 @@ bool RS_FilterDXFRW::fileExport(RS_Graphic &g, const QString &file,
   const bool isDwgType = type == RS2::FormatDWG || type == RS2::FormatDWG2004 ||
                          type == RS2::FormatDWG2007 || type == RS2::FormatDWG2010 ||
                          type == RS2::FormatDWG2013 || type == RS2::FormatDWG2018;
+  // ALCOCAD: durante il salvataggio i riferimenti esterni restano vuoti e i
+  // blocchi annidati che vengono dal file esterno non esistono (come in
+  // AutoCAD, che salva solo il collegamento); dopo si rimette tutto.
+  struct XrefHider {
+    struct Saved { RS_Block *block; std::vector<RS_Entity *> entities; };
+    std::vector<Saved> saved;
+    std::vector<RS_Block *> dependents;
+    explicit XrefHider(RS_Graphic &g) {
+      for (unsigned i = 0; i < g.countBlocks(); ++i) {
+        RS_Block *b = g.blockAt(i);
+        if (b == nullptr || b->isDeleted()) continue;
+        if (b->isXrefDependent()) {
+          b->setFlag(RS2::FlagDeleted);
+          dependents.push_back(b);
+        } else if (b->isXref() && b->count() > 0) {
+          Saved s{b, {}};
+          for (RS_Entity *e : *b) s.entities.push_back(e);
+          const bool owner = b->isOwner();
+          b->setOwner(false);
+          b->clear();
+          b->setOwner(owner);
+          saved.push_back(std::move(s));
+        }
+      }
+    }
+    ~XrefHider() {
+      for (RS_Block *b : dependents) b->delFlag(RS2::FlagDeleted);
+      for (Saved &s : saved)
+        for (RS_Entity *e : s.entities) s.block->addEntity(e);
+    }
+  } xrefHider(g);
   // ALCOCAD: gli inserimenti di blocchi anonimi senza definizione non si
   // vedono nemmeno in AutoCAD e il DWG li rifiuta: si lasciano fuori.
   std::vector<RS_Entity *> hiddenOrphans;
@@ -13649,6 +13716,10 @@ void RS_FilterDXFRW::writeBlocks() {
       RS_Block *blk = definition.block;
       DRW_Coord bp{blk->getBasePoint().x, blk->getBasePoint().y,
                    blk->getBasePoint().z};
+      if (blk->isXref())
+        m_dwgW->setDwgBlockXref(blk->getName().toUtf8().constData(),
+                                QDir::toNativeSeparators(blk->xrefPath()).toUtf8().constData(),
+                                blk->isXrefOverlay());
       const std::uint32_t handle = m_dwgW->defineBlock(
           blk->getName().toUtf8().constData(), bp, blk->getInsertionUnits());
       if (handle == 0) {
@@ -13739,6 +13810,14 @@ void RS_FilterDXFRW::writeBlocks() {
         rollbackBlockPhase();
         return;
       }
+      if (blk->isXref()) {
+        // Riferimento esterno: il blocco resta vuoto, come in AutoCAD.
+        if (!m_dwgW->endBlockContent() || m_writeFailed) {
+          rollbackBlockPhase();
+          return;
+        }
+        continue;
+      }
       std::set<RS_Entity *> consumed;
       reconstructPolylineSidecars(blk, consumed);
       if (m_writeFailed) {
@@ -13801,7 +13880,7 @@ void RS_FilterDXFRW::writeBlocks() {
   // next write "normal" blocks
   for (unsigned i = 0; i < m_graphic->countBlocks(); i++) {
     const RS_Block *blk = m_graphic->blockAt(i);
-    if (!blk->isDeleted()) {
+    if (!blk->isDeleted() && !blk->isXrefDependent()) {
       RS_DEBUG->print("writing block: %s",
                       (const char *)blk->getName().toLocal8Bit());
 
@@ -13810,6 +13889,13 @@ void RS_FilterDXFRW::writeBlocks() {
       block.basePoint.x = blk->getBasePoint().x;
       block.basePoint.y = blk->getBasePoint().y;
       block.basePoint.z = blk->getBasePoint().z;
+      if (blk->isXref()) {
+        // ALCOCAD: riferimento esterno, scritto vuoto con il percorso.
+        block.flags = 4 | (blk->isXrefOverlay() ? 8 : 0);
+        block.xrefPath = QDir::toNativeSeparators(blk->xrefPath()).toUtf8().toStdString();
+        noteDxfWrite(m_dxfW->writeBlock(&block));
+        continue;
+      }
       noteDxfWrite(m_dxfW->writeBlock(&block));
       for (RS_Entity *e :
            lc::LC_ContainerTraverser{*blk, RS2::ResolveNone}.entities()) {
@@ -16471,7 +16557,7 @@ bool RS_FilterDXFRW::prepareDwgExportAdmissionPlan() {
              DwgExportAdmissionReason::InvalidBlockDefinition, 0, index, {});
       continue;
     }
-    if (block->isDeleted())
+    if (block->isDeleted() || block->isXrefDependent())
       continue;
     const std::string name =
         normalizeDwgTableName(block->getName().toUtf8().toStdString());
@@ -20489,6 +20575,16 @@ void RS_FilterDXFRW::writeLayers() {
   for (unsigned int i = 0; i < ll->count(); i++) {
     lay.reset();
     RS_Layer *l = ll->at(i);
+    {
+      // ALCOCAD: i layer "XRIF|layer" del file esterno non si salvano
+      // (li ricrea il caricamento del riferimento, come in AutoCAD).
+      const int bar = l->getName().indexOf(QLatin1Char('|'));
+      if (bar > 0) {
+        const RS_Block *xb = m_graphic->findBlock(l->getName().left(bar));
+        if (xb != nullptr && xb->isXref())
+          continue;
+      }
+    }
     RS_Pen pen = l->getPen();
     lay.name = l->getName().toUtf8().data();
     lay.color = LC_ColorNumbers::colorToNumber(pen.getColor(), &exact_rgb);

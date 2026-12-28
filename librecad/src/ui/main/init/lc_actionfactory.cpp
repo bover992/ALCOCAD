@@ -917,61 +917,37 @@ void LC_ActionFactory::setDefaultShortcuts(QMap<QString, QAction*>& map, const L
         commandLineShortcuts << QKeySequence(Qt::Key_Space);
     }
 
+    // ALCOCAD: tasti predefiniti di AutoCAD LT 2027 (tolti quelli di LibreCAD
+    // che in AutoCAD fanno altro, es. Ctrl+F, Ctrl+K, Ctrl+I, Home/Fine, F5).
     std::vector<LC_ShortcutInfo> shortcutsList = {
-        {"ModifyRevertDirection", QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_R)},
-        {"ModifyDuplicate",QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_D)},
-        {"OrderBottom", QKeySequence(Qt::Key_End)},
-        {"OrderLower", QKeySequence(Qt::Key_PageDown)},
-        {"OrderRaise", QKeySequence(Qt::Key_PageUp)},
-        {"OrderTop", QKeySequence(Qt::Key_Home)},
-        {"SelectAll", QKeySequence::SelectAll},
-        // RVT April 29, 2011 - Added esc key to de-select all entities
-        {"DeselectAll", QKeySequence(Qt::CTRL | Qt::Key_K)},
-        {"EditUndo", QKeySequence::Undo},
+        {"SelectAll", QKeySequence(Qt::CTRL | Qt::Key_A)},
+        {"EditUndo", QKeySequence(Qt::CTRL | Qt::Key_Z)},
         {"EditRedo", QKeySequence(Qt::CTRL | Qt::Key_Y)},
-        // ALCOCAD: come AutoCAD, Ctrl+C/Ctrl+X senza punto base, Ctrl+Maiusc+C con punto base.
-        {"EditCutQuick", QKeySequence::Cut},
-        {"EditCut", QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_X)},
-        {"EditCopyQuick", QKeySequence::Copy},
+        // Ctrl+C/Ctrl+X senza punto base, Ctrl+Maiusc+C con punto base.
+        {"EditCutQuick", QKeySequence(Qt::CTRL | Qt::Key_X)},
+        {"EditCopyQuick", QKeySequence(Qt::CTRL | Qt::Key_C)},
         {"EditCopy", QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_C)},
-        {"EditPaste", QKeySequence::Paste},
+        {"EditPaste", QKeySequence(Qt::CTRL | Qt::Key_V)},
         {"EditPasteTransform", QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_V)},
-        {"ZoomIn", QKeySequence::ZoomIn},
-        {"ZoomOut", QKeySequence::ZoomOut},
-        {"ZoomAuto", QKeySequence(Qt::CTRL | Qt::Key_F)},
-        {"ZoomRedraw", QKeySequence::Refresh},
-        {"OptionsDrawing", QKeySequence::Preferences},
-        {"FileClose", QKeySequence::Close},
-        {"FileCloseAll", QKeySequence("Shift+" + QKeySequence(QKeySequence::Close).toString())},
-        // ALCOCAD: F7 griglia, F9 snap alla griglia, come in AutoCAD.
         {"ViewGrid", QKeySequence(Qt::Key_F7)},
         {"SnapGrid", QKeySequence(Qt::Key_F9)},
-        // todo - it's better to replace to something different.... ctrl+d is rather for duplicate
-        {"ViewStatusBar", QKeySequence(Qt::CTRL | Qt::Key_I)},
-        {"ModifyDeleteQuick",QKeySequence::Delete  /*QList<QKeySequence>() << QKeySequence::Delete << QKeySequence(Qt::Key_Backspace)*/},
-        {"FileNew", QKeySequence::New},
-        {"FileOpen", QKeySequence::Open},
-        {"FileSave", QKeySequence::Save},
-        {"FileSaveAs", QKeySequence::SaveAs},
-        {"FilePrint", QKeySequence::Print},
-        {"FileQuit", QKeySequence::Quit},
-        {"FocusCommand", QKeySequence(Qt::CTRL | Qt::Key_M)},
-        // commandLineShortcuts}, // fixme - restore shortcuts for focus command line!!!
-#if defined(Q_OS_LINUX)
-        {"Fullscreen", QKeySequence("F11")},
-#else
-        {"Fullscreen", QKeySequence::FullScreen},
-        {"ExclusiveSnapMode", QKeySequence(Qt::ALT | Qt::Key_X)},
-#endif
-        {"SnapAngle", QKeySequence(Qt::Key_F10)}, // ALCOCAD: F10 puntamento polare come AutoCAD
-        // ALCOCAD: tasti rapidi dell'utente (da acadlt.cuix di AutoCAD LT).
+        {"SnapAngle", QKeySequence(Qt::Key_F10)},
+        {"RestrictOrthogonal", QKeySequence(Qt::Key_F8)},
+        {"ModifyDeleteQuick", QKeySequence::Delete},
+        {"FileNew", QKeySequence(Qt::CTRL | Qt::Key_N)},
+        {"FileOpen", QKeySequence(Qt::CTRL | Qt::Key_O)},
+        {"FileSave", QKeySequence(Qt::CTRL | Qt::Key_S)},
+        {"FileSaveAs", QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S)},
+        {"FilePrint", QKeySequence(Qt::CTRL | Qt::Key_P)},
+        {"FileQuit", QKeySequence(Qt::CTRL | Qt::Key_Q)},
+        {"FileClose", QKeySequence(Qt::CTRL | Qt::Key_F4)},
+        // Tasti rapidi dell'utente (da acadlt.cuix di AutoCAD LT).
         {"ModifyCopyAcad", QKeySequence(Qt::SHIFT | Qt::Key_C)},
         {"ModifyTrim", QKeySequence(Qt::SHIFT | Qt::Key_T)},
         {"ModifyStretch", QKeySequence(Qt::SHIFT | Qt::Key_S)},
         {"ModifyMove", QKeySequence(Qt::SHIFT | Qt::Key_X)},
         {"PenApply", QKeySequence(Qt::SHIFT | Qt::Key_Q)},
-        {"ModifyOffset", QKeySequence(Qt::SHIFT | Qt::Key_Z)},
-        {"RestrictOrthogonal", QKeySequence(Qt::Key_F8)} // Issue #2526: default shortcut for snapping: restriction orthogonal
+        {"ModifyOffset", QKeySequence(Qt::SHIFT | Qt::Key_Z)}
     };
 
     map["FileClose"]->setShortcutContext(Qt::WidgetShortcut);

@@ -1981,6 +1981,7 @@ class RS_FilterDXFRW : public RS_FilterInterface,
   friend class DwgWriteFailureTestAccess;
 #endif
 public:
+  static bool reloadXref(RS_Graphic *host, RS_Block *block, const QString &hostFile);
   /// First libdxfrw version to write DXF hatch angles in degrees (0.6.4).
   static constexpr unsigned kFirstDegreeHatchWriter = LIBDXFRW_VERSION(0, 6, 4);
   /// The standalone libdxfrw fork writes "999 dxfrw 2.0.0" with raw hatch

@@ -1992,6 +1992,7 @@ HEADERS += ui/action_options/lc_action_options_manager.h \
     ui/main/init/lc_menufactory_graphicview.h \
     ui/main/init/lc_toolbarfactory.h \
     ui/main/lc_layouttabbar.h \
+    ui/dock_widgets/xref/lc_xrefpalette.h \
     ui/main/mainwindowx.h \
     ui/main/qc_applicationwindow.h \
     ui/main/qc_mdiwindow.h \
@@ -2286,6 +2287,7 @@ SOURCES +=  ui/action_options/circle/lc_circle_by_arc_options_widget.cpp \
     ui/main/init/lc_menufactory_graphicview.cpp \
     ui/main/init/lc_toolbarfactory.cpp \
     ui/main/lc_layouttabbar.cpp \
+    ui/dock_widgets/xref/lc_xrefpalette.cpp \
     ui/main/mainwindowx.cpp \
     ui/main/qc_applicationwindow.cpp \
     ui/main/qc_mdiwindow.cpp \

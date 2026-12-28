@@ -2352,18 +2352,20 @@ LAYOUT
 AcDbPlotSettings
   1
 
+  2
+none_device
   4
-A3
+ISO_full_bleed_A3_(420.00_x_297.00_MM)
   6
 
  40
-7.5
+0.0
  41
-20.0
+0.0
  42
-7.5
+0.0
  43
-20.0
+0.0
  44
 420.0
  45
@@ -2385,7 +2387,7 @@ A3
 143
 1.0
  70
-1024
+688
  72
 1
  73
@@ -2477,9 +2479,9 @@ AcDbPlotSettings
   1
 
   2
-DWG to PDF.pc3
+none_device
   4
-ezdxf_(420.00_x_297.00_MM)
+ISO_full_bleed_A3_(420.00_x_297.00_MM)
   6
 
  40
@@ -2511,7 +2513,7 @@ ezdxf_(420.00_x_297.00_MM)
 143
 12.0
  70
-672
+688
  72
 1
  73

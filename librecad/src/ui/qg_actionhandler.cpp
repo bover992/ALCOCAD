@@ -285,12 +285,19 @@ bool QG_ActionHandler::command(const QString& cmd) const {
             {"open", "FileOpen"}, {"nuovo", "FileNew"}, {"_new", "FileNew"}, {"_qnew", "FileNew"},
             {"chiudi", "FileClose"}, {"_close", "FileClose"}, {"stampa", "FilePrint"}, {"_plot", "FilePrint"},
             {"plot", "FilePrint"},
-            // Riferimenti esterni: per ora il disegno scelto entra come blocco.
-            {"xrif", "BlocksImport"}, {"_xref", "BlocksImport"}, {"xref", "BlocksImport"},
-            {"xr", "BlocksImport"}, {"allega", "BlocksImport"}, {"_attach", "BlocksImport"},
-            {"xallega", "BlocksImport"}, {"_xattach", "BlocksImport"}, {"xa", "BlocksImport"}};
+            // Riferimenti esterni come AutoCAD: XRIF tavolozza, ALLEGA file.
+            {"xrif", "@xrefpalette"}, {"_xref", "@xrefpalette"}, {"xref", "@xrefpalette"},
+            {"xr", "@xrefpalette"}, {"rifest", "@xrefpalette"}, {"allega", "@xrefattach"},
+            {"_attach", "@xrefattach"}, {"xallega", "@xrefattach"}, {"_xattach", "@xrefattach"},
+            {"xa", "@xrefattach"}};
         if (const auto it = fileCommands.constFind(c); it != fileCommands.constEnd()) {
             if (QC_ApplicationWindow* app = QC_ApplicationWindow::getAppWindow().get()) {
+                if (it.value().startsWith(QLatin1Char('@'))) {
+                    const bool attach = it.value() == QStringLiteral("@xrefattach");
+                    QMetaObject::invokeMethod(app, [app, attach]() { app->showXrefPalette(attach); },
+                                              Qt::QueuedConnection);
+                    return true;
+                }
                 if (QAction* action = app->getAction(it.value())) {
                     QMetaObject::invokeMethod(action, &QAction::trigger, Qt::QueuedConnection);
                     return true;

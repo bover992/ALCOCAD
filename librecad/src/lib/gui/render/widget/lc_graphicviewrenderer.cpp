@@ -246,7 +246,7 @@ void LC_GraphicViewRenderer::doDrawLayerBackground(RS_Painter* painter) {
         painter->setPen(penSaved);
     }
 
-    if (m_absZeroOptions.extendAxisLines) {
+    if (m_absZeroOptions.extendAxisLines && qEnvironmentVariableIsSet("ALCOCAD_OLD_UCSICON")) {
         const double originPointX = m_viewport->toGuiX(0.0);
         const double originPointY = m_viewport->toGuiY(0.0);
         //ucs absolute zero, x and y axis
@@ -742,6 +742,52 @@ void LC_GraphicViewRenderer::setPenForDraftEntity(RS_Painter* painter, const RS_
 void LC_GraphicViewRenderer::drawCoordinateSystems(RS_Painter* painter) {
     double originPointX = m_viewport->toGuiX(0.0);
     double originPointY = m_viewport->toGuiY(0.0);
+    if (!qEnvironmentVariableIsSet("ALCOCAD_OLD_UCSICON")) {
+        // ALCOCAD: icona UCS come AutoCAD (UCSICON "Origine"): sull'origine se
+        // visibile, altrimenti nell'angolo in basso a sinistra; nessuna croce.
+        const int margin = 34;
+        const int w = m_viewport->getWidth();
+        const int h = m_viewport->getHeight();
+        const bool visible = originPointX >= margin && originPointX <= w - margin &&
+                             originPointY >= margin && originPointY <= h - margin;
+        const RS_Vector o = visible ? RS_Vector(originPointX, originPointY)
+                                    : RS_Vector(margin, h - margin);
+        const double len = 46.0;
+        const double headL = 9.0, headW = 3.5;
+        RS_Pen penX(RS_Color(214, 62, 62), RS2::Width00, RS2::SolidLine);
+        penX.setScreenWidth(2);
+        RS_Pen penY(RS_Color(92, 176, 72), RS2::Width00, RS2::SolidLine);
+        penY.setScreenWidth(2);
+        const RS_Vector xe(o.x + len, o.y), ye(o.x, o.y - len);
+        painter->setPen(penX);
+        painter->drawLineUISimple(o, xe);
+        painter->drawLineUISimple(xe, RS_Vector(xe.x - headL, xe.y - headW));
+        painter->drawLineUISimple(xe, RS_Vector(xe.x - headL, xe.y + headW));
+        painter->drawLineUISimple(RS_Vector(xe.x - headL, xe.y - headW), RS_Vector(xe.x - headL, xe.y + headW));
+        painter->setPen(penY);
+        painter->drawLineUISimple(o, ye);
+        painter->drawLineUISimple(ye, RS_Vector(ye.x - headW, ye.y + headL));
+        painter->drawLineUISimple(ye, RS_Vector(ye.x + headW, ye.y + headL));
+        painter->drawLineUISimple(RS_Vector(ye.x - headW, ye.y + headL), RS_Vector(ye.x + headW, ye.y + headL));
+        QFont f(QStringLiteral("Arial"), 9);
+        f.setBold(true);
+        painter->setFont(f);
+        QRect br;
+        painter->setPen(penX);
+        painter->drawText(QRect(int(xe.x + 4), int(xe.y - 8), 14, 16), Qt::AlignLeft | Qt::AlignVCenter | Qt::TextDontClip,
+                          QStringLiteral("X"), &br);
+        painter->setPen(penY);
+        painter->drawText(QRect(int(ye.x - 6), int(ye.y - 18), 14, 16), Qt::AlignHCenter | Qt::AlignBottom | Qt::TextDontClip,
+                          QStringLiteral("Y"), &br);
+        // Quadratino sull'origine (WCS).
+        RS_Pen penBox(RS_Color(200, 200, 200), RS2::Width00, RS2::SolidLine);
+        penBox.setScreenWidth(1);
+        painter->setPen(penBox);
+        const double b = 5.0;
+        painter->drawLineUISimple(RS_Vector(o.x, o.y - b), RS_Vector(o.x + b, o.y - b));
+        painter->drawLineUISimple(RS_Vector(o.x + b, o.y - b), RS_Vector(o.x + b, o.y));
+        return;
+    }
     if (!m_absZeroOptions.extendAxisLines) {
         //ucs absolute zero, x and y axis
         m_overlayAbsZero.updateOrigin(originPointX, originPointY);

@@ -29,7 +29,7 @@
 void LC_OverlayRelZeroOptions::loadSettings() {
     LC_GROUP("Appearance");
     {
-        hideRelativeZero = LC_GET_BOOL("hideRelativeZero");
+        hideRelativeZero = LC_GET_BOOL("hideRelativeZero", true); // ALCOCAD: AutoCAD non lo mostra
         relativeZeroRadius = LC_GET_INT("RelZeroMarkerRadius", 5);
     }
     LC_GROUP_GUARD("Colors");

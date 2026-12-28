@@ -38,6 +38,8 @@
 
 #include <QCloseEvent>
 #include <QShortcut>
+#include <QPointer>
+#include <QKeyEvent>
 #include <QApplication>
 #include <QGuiApplication>
 #include <QDockWidget>
@@ -121,6 +123,8 @@
 #include "rs_debug.h"
 #include "rs_fileio.h"
 #include "rs_settings.h"
+#include "lc_xrefpalette.h"
+#include "rs_blocklist.h"
 #include "rs_units.h"
 #include "twostackedlabels.h"
 
@@ -263,6 +267,119 @@ QC_ApplicationWindow::QC_ApplicationWindow() {
         });
     };
     addAcadKey(QKeySequence(Qt::CTRL | Qt::Key_L), QStringLiteral("RestrictOrthogonal"));
+    // ALCOCAD: gli altri tasti predefiniti di AutoCAD LT.
+    addAcadKey(QKeySequence(Qt::CTRL | Qt::Key_G), QStringLiteral("ViewGrid"));      // griglia
+    addAcadKey(QKeySequence(Qt::CTRL | Qt::Key_B), QStringLiteral("SnapGrid"));      // snap
+    addAcadKey(QKeySequence(Qt::CTRL | Qt::Key_U), QStringLiteral("SnapAngle"));     // polare
+    {
+        const auto sendKey = [this](const QKeySequence& key, int qtKey) {
+            auto* sc = new QShortcut(key, this);
+            sc->setContext(Qt::ApplicationShortcut);
+            connect(sc, &QShortcut::activated, this, [qtKey]() {
+                QWidget* w = QApplication::focusWidget();
+                if (w == nullptr) return;
+                QKeyEvent press(QEvent::KeyPress, qtKey, Qt::NoModifier);
+                QKeyEvent release(QEvent::KeyRelease, qtKey, Qt::NoModifier);
+                QApplication::sendEvent(w, &press);
+                QApplication::sendEvent(w, &release);
+            });
+        };
+        sendKey(QKeySequence(Qt::CTRL | Qt::Key_J), Qt::Key_Return);       // Invio
+        sendKey(QKeySequence(Qt::CTRL | Qt::Key_M), Qt::Key_Return);       // Invio
+        sendKey(QKeySequence(Qt::CTRL | Qt::Key_BracketLeft), Qt::Key_Escape); // Annulla
+    }
+    {
+        // Ctrl+F: osnap come F3.
+        auto* sc = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_F), this);
+        sc->setContext(Qt::ApplicationShortcut);
+        connect(sc, &QShortcut::activated, this, [this]() {
+            if (m_snapManager == nullptr) return;
+            const bool off = m_snapManager->toggleTemporarySnapFree();
+            if (RS_DIALOGFACTORY != nullptr)
+                RS_DIALOGFACTORY->commandMessage(off ? tr("<Osnap disattivato>") : tr("<Osnap attivato>"));
+        });
+    }
+    {
+        // F5 / Ctrl+E: piano isometrico successivo (sinistro, superiore, destro).
+        const auto cycleIso = [this]() {
+            static int iso = 0;
+            static const char* const names[] = {"ViewGridIsoLeft", "ViewGridIsoTop", "ViewGridIsoRight"};
+            static const char* const labels[] = {"<Isopiano sinistro>", "<Isopiano superiore>", "<Isopiano destro>"};
+            iso = (iso + 1) % 3;
+            if (QAction* a = getAction(QString::fromLatin1(names[iso]))) a->trigger();
+            if (RS_DIALOGFACTORY != nullptr) RS_DIALOGFACTORY->commandMessage(tr(labels[iso]));
+        };
+        for (const QKeySequence& key : {QKeySequence(Qt::Key_F5), QKeySequence(Qt::CTRL | Qt::Key_E)}) {
+            auto* sc = new QShortcut(key, this);
+            sc->setContext(Qt::ApplicationShortcut);
+            connect(sc, &QShortcut::activated, this, cycleIso);
+        }
+    }
+    {
+        // F12: input dinamico vicino al cursore.
+        auto* sc = new QShortcut(QKeySequence(Qt::Key_F12), this);
+        sc->setContext(Qt::ApplicationShortcut);
+        connect(sc, &QShortcut::activated, this, [this]() {
+            const bool on = !LC_GET_ONE_BOOL("Widgets", "DynamicInput", true);
+            LC_SET_ONE("Widgets", "DynamicInput", on);
+            if (RS_DIALOGFACTORY != nullptr)
+                RS_DIALOGFACTORY->commandMessage(on ? tr("<Input dinamico attivato>") : tr("<Input dinamico disattivato>"));
+        });
+    }
+    {
+        // F2: cronologia della riga di comando ingrandita / normale.
+        auto* sc = new QShortcut(QKeySequence(Qt::Key_F2), this);
+        sc->setContext(Qt::ApplicationShortcut);
+        connect(sc, &QShortcut::activated, this, [this]() {
+            auto* dock = findChild<QDockWidget*>(QStringLiteral("command_dockwidget"));
+            if (dock == nullptr) return;
+            if (dock->isHidden()) { dock->show(); }
+            static bool big = false;
+            big = !big;
+            resizeDocks({dock}, {big ? height() / 2 : 110}, Qt::Vertical);
+        });
+    }
+    {
+        // Ctrl+0 schermo pulito, Ctrl+Maiusc+H nascondi tavolozze.
+        const auto toggleDocks = [this](bool includeRibbon) {
+            static QList<QPointer<QWidget>> hidden;
+            if (!hidden.isEmpty()) {
+                for (const auto& w : hidden) if (w) w->show();
+                hidden.clear();
+                return;
+            }
+            for (QDockWidget* d : findChildren<QDockWidget*>()) {
+                if (d->isVisible() && d->objectName() != QStringLiteral("command_dockwidget")) {
+                    hidden << d; d->hide();
+                }
+            }
+            if (includeRibbon) {
+                for (QToolBar* t : findChildren<QToolBar*>()) {
+                    if (t->isVisible() && t->objectName() != QStringLiteral("acad_status_toolbar")) { hidden << t; t->hide(); }
+                }
+            }
+        };
+        auto* clean = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_0), this);
+        clean->setContext(Qt::ApplicationShortcut);
+        m_alcoCleanScreen = [toggleDocks]() { toggleDocks(true); };
+        connect(clean, &QShortcut::activated, this, [toggleDocks]() { toggleDocks(true); });
+        auto* pal = new QShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_H), this);
+        pal->setContext(Qt::ApplicationShortcut);
+        connect(pal, &QShortcut::activated, this, [toggleDocks]() { toggleDocks(false); });
+    }
+    {
+        // Ctrl+Tab / Ctrl+Maiusc+Tab: disegno successivo / precedente.
+        auto* next = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Tab), this);
+        next->setContext(Qt::ApplicationShortcut);
+        connect(next, &QShortcut::activated, this, [this]() {
+            if (auto* mdi = findChild<QMdiArea*>()) mdi->activateNextSubWindow();
+        });
+        auto* prev = new QShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Backtab), this);
+        prev->setContext(Qt::ApplicationShortcut);
+        connect(prev, &QShortcut::activated, this, [this]() {
+            if (auto* mdi = findChild<QMdiArea*>()) mdi->activatePreviousSubWindow();
+        });
+    }
     {
         // Ctrl+1: tavolozza Proprietà; Ctrl+9: riga di comando (come AutoCAD).
         const auto toggleDock = [this](const QKeySequence& key, const QString& dockName) {
@@ -278,6 +395,10 @@ QC_ApplicationWindow::QC_ApplicationWindow() {
             });
         };
         toggleDock(QKeySequence(Qt::CTRL | Qt::Key_9), QStringLiteral("command_dockwidget"));
+        // Ctrl+2 DesignCenter (libreria), Ctrl+3 tavolozze (blocchi).
+        toggleDock(QKeySequence(Qt::CTRL | Qt::Key_2), QStringLiteral("library_dockwidget"));
+        toggleDock(QKeySequence(Qt::CTRL | Qt::Key_3), QStringLiteral("block_dockwidget"));
+
         auto* sc = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_1), this);
         sc->setContext(Qt::ApplicationShortcut);
         connect(sc, &QShortcut::activated, this, [this]() {
@@ -3221,4 +3342,57 @@ void QC_ApplicationWindow::fireCurrentActionIconChanged(QAction* actionIcon) {
 void QC_ApplicationWindow::fireWorkspacesChanged() {
     const bool hasWorkspaces = m_workspacesInvoker->hasWorkspaces();
     emit workspacesChanged(hasWorkspaces);
+}
+
+
+// ALCOCAD: tavolozza "Riferimenti esterni" (XRIF) e comando ALLEGA.
+void QC_ApplicationWindow::showXrefPalette(bool attach) {
+    auto* dock = findChild<QDockWidget*>(QStringLiteral("xref_dockwidget"));
+    LC_XrefPalette* palette = nullptr;
+    if (dock == nullptr) {
+        dock = new QDockWidget(tr("Riferimenti esterni"), this);
+        dock->setObjectName(QStringLiteral("xref_dockwidget"));
+        palette = new LC_XrefPalette(dock);
+        palette->setObjectName(QStringLiteral("xref_palette"));
+        palette->currentGraphic = [this]() -> RS_Graphic* {
+            QC_MDIWindow* w = getCurrentMDIWindow();
+            return w != nullptr ? w->getGraphic() : nullptr;
+        };
+        palette->redraw = [this]() {
+            if (RS_GraphicView* v = getCurrentGraphicView()) v->redraw(RS2::RedrawAll);
+        };
+        palette->message = [](const QString& m) {
+            if (RS_DIALOGFACTORY != nullptr) RS_DIALOGFACTORY->commandMessage(m);
+        };
+        palette->openFile = [this](const QString& f) { openFile(f); };
+        palette->insertBlock = [this](RS_Block* b) {
+            QC_MDIWindow* w = getCurrentMDIWindow();
+            RS_Graphic* g = w != nullptr ? w->getGraphic() : nullptr;
+            if (g == nullptr || b == nullptr) return;
+            g->getBlockList()->activate(b);
+            if (QAction* a = getAction(QStringLiteral("BlocksInsert"))) a->trigger();
+        };
+        dock->setWidget(palette);
+        addDockWidget(Qt::RightDockWidgetArea, dock);
+        if (auto* props = findChild<QDockWidget*>(QStringLiteral("property_sheet"))) {
+            if (dockWidgetArea(props) == Qt::RightDockWidgetArea && props->isVisible())
+                tabifyDockWidget(props, dock);
+        }
+        resizeDocks({dock}, {440}, Qt::Horizontal);
+        // Elenco aggiornato al cambio di disegno e dopo i caricamenti.
+        auto* timer = new QTimer(palette);
+        timer->setInterval(1500);
+        connect(timer, &QTimer::timeout, palette, [palette, dock]() {
+            if (dock->isVisible()) palette->refresh();
+        });
+        timer->start();
+    } else {
+        palette = dock->findChild<LC_XrefPalette*>(QStringLiteral("xref_palette"));
+    }
+    dock->show();
+    dock->raise();
+    if (palette != nullptr) {
+        palette->refresh();
+        if (attach) palette->attachDwg();
+    }
 }

@@ -7211,7 +7211,7 @@ bool dxfRW::writeBlock(DRW_Block *bk){
         currHandle = previousHandle;
         return false;
     }
-    writer->writeString(1, "");
+    writer->writeUtf8String(1, bk->xrefPath);
 
     if (writer->hasWriteError()) {
         writingBlock = wasWritingBlock;

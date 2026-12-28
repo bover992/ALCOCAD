@@ -1205,6 +1205,19 @@ bool dwgWriter15::emitBlockRecord(std::uint32_t handle,
         m_objectHandles.reset();
     }
 
+    // ALCOCAD: riferimento esterno?
+    std::string xrefPath;
+    bool isXref = false, xrefOverlay = false;
+    {
+        std::string key = name;
+        for (char& c : key) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        const auto xr = m_dwgXrefBlocks.find(key);
+        if (xr != m_dwgXrefBlocks.end()) {
+            isXref = true;
+            xrefPath = xr->second.first;
+            xrefOverlay = xr->second.second;
+        }
+    }
     strBuf->putVariableText(m_version, name);
     if (m_version > DRW::AC1018) {
         // R2007 derives is_xref_ref from the table-record form and stores
@@ -1218,14 +1231,14 @@ bool dwgWriter15::emitBlockRecord(std::uint32_t handle,
     }
     body.putBit(0);                        // anon (*U bit)
     body.putBit(0);                        // attdefs
-    body.putBit(0);                        // xref
-    body.putBit(0);                        // overlaid xref
-    body.putBit(0);                        // R2000+ loaded-xref
-    if (m_version > DRW::AC1015) {
+    body.putBit(isXref ? 1 : 0);           // xref
+    body.putBit(xrefOverlay ? 1 : 0);      // overlaid xref
+    body.putBit(isXref ? 1 : 0);           // R2000+ loaded-xref
+    if (m_version > DRW::AC1015 && !isXref) {   // assente per gli XRIF
         body.putBitLong(static_cast<std::int32_t>(entityHandles.size()));
     }
     body.put3BitDouble(basePoint);         // basePoint 3BD
-    strBuf->putVariableText(m_version, std::string{});  // xrefPath empty
+    strBuf->putVariableText(m_version, xrefPath);       // xrefPath (ALCOCAD)
     for (std::size_t index = 0; index < insertHandles.size(); ++index) {
         body.putRawChar8(1);               // one RC marker per INSERT
     }
@@ -1243,7 +1256,9 @@ bool dwgWriter15::emitBlockRecord(std::uint32_t handle,
     hdlBuf->putHandle(makeHardOwner(0));                              // XDic null
     hdlBuf->putHandle(makeHardPointer(0));                            // NullH
     hdlBuf->putHandle(makeHardOwner(blockHandle));                    // BLOCK entity
-    if (m_version <= DRW::AC1015) {
+    if (isXref) {
+        // XRIF: nessun elenco di entita' (ne' primo/ultimo, ne' owned).
+    } else if (m_version <= DRW::AC1015) {
         const auto topLevel = [this](std::uint32_t handle) {
             const auto patch = std::find_if(
                 m_entityLinkPatches.cbegin(), m_entityLinkPatches.cend(),

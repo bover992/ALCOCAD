@@ -15,6 +15,7 @@
 #define DWGWRITER_H
 
 #include <algorithm>
+#include <cctype>
 #include <cstddef>
 #include <fstream>
 #include <limits>
@@ -1495,6 +1496,13 @@ public:
         const std::string&, std::uint32_t) {
         return false;
     }
+    /// ALCOCAD: blocco da scrivere come riferimento esterno (XRIF).
+    void setDwgBlockXref(const std::string& name, const std::string& path, bool overlay) {
+        std::string key = name;
+        for (char& c : key) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        m_dwgXrefBlocks[key] = std::make_pair(path, overlay);
+    }
+    std::map<std::string, std::pair<std::string, bool>> m_dwgXrefBlocks;
     /// ALCOCAD: handle da riportare nell'intestazione (CMATERIAL, CMLSTYLE).
     void setDwgHeaderHandleHint(const std::string& name, std::uint32_t handle) {
         if (m_header != nullptr && handle != 0)

@@ -303,6 +303,7 @@ public:
     bool registerDwgNamedObjectDictionaryEntry(
         const std::string& name, std::uint32_t childHandle);
     void setDwgHeaderHandleHint(const std::string& name, std::uint32_t handle);
+    void setDwgBlockXref(const std::string& name, const std::string& path, bool overlay);
 
     /// Copy the physical Named Objects Dictionary receipt after the deferred
     /// OBJECTS-table phase has committed.

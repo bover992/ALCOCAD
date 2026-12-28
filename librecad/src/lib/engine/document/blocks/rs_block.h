@@ -53,6 +53,12 @@ struct RS_BlockData {
     int insUnits {0};                  //!< BLOCK_RECORD insertion units
     std::vector<std::uint8_t> previewData; //!< BLOCK_RECORD preview image bytes
     bool frozen{false}; //!< Frozen flag
+    // ALCOCAD: riferimento esterno (XRIF) come in AutoCAD.
+    QString xrefPath;          //!< percorso salvato del file esterno (vuoto = blocco normale)
+    QString xrefResolved;      //!< percorso trovato sul disco
+    bool xrefOverlay{false};   //!< Sovrapponi invece di Allega
+    int xrefStatus{0};         //!< 0 n/d, 1 caricato, 2 non trovato, 3 non caricato, 4 da ricaricare
+    bool xrefDependent{false}; //!< blocco annidato che viene dal file esterno ("X|nome")
     // fixme - sand - rework?
     mutable bool visibleInBlockList{true}; //!< Visible in block list
     mutable bool selectedInBlockList{false}; //!< selected in block list
@@ -101,6 +107,17 @@ public:
     RS_Vector getBasePoint() const {
         return m_data.basePoint;
     }
+
+    bool isXref() const { return !m_data.xrefPath.isEmpty(); }
+    const QString& xrefPath() const { return m_data.xrefPath; }
+    void setXref(const QString& path, bool overlay) { m_data.xrefPath = path; m_data.xrefOverlay = overlay; }
+    bool isXrefOverlay() const { return m_data.xrefOverlay; }
+    const QString& xrefResolvedPath() const { return m_data.xrefResolved; }
+    void setXrefResolvedPath(const QString& p) { m_data.xrefResolved = p; }
+    int xrefStatus() const { return m_data.xrefStatus; }
+    void setXrefStatus(int s) { m_data.xrefStatus = s; }
+    bool isXrefDependent() const { return m_data.xrefDependent; }
+    void setXrefDependent(bool d) { m_data.xrefDependent = d; }
 
     int getInsertionUnits() const {return m_data.insUnits;}
     void setInsertionUnits(int units) {m_data.insUnits = units;}

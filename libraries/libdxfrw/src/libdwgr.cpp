@@ -906,6 +906,11 @@ bool dwgRW::getEmittedDwgTableControlHandles(
         && writer->getEmittedDwgTableControlHandles(handles);
 }
 
+void dwgRW::setDwgBlockXref(const std::string& name, const std::string& path, bool overlay) {
+    if (writer != nullptr)
+        writer->setDwgBlockXref(name, path, overlay);
+}
+
 void dwgRW::setDwgHeaderHandleHint(const std::string& name, std::uint32_t handle) {
     if (writer != nullptr)
         writer->setDwgHeaderHandleHint(name, handle);

@@ -571,6 +571,13 @@ int main(int argc, char** argv) {
         LC_SET_ONE("Geometry", "StateOfWidgets", QString());
         LC_SET_ONE("ALCOCAD", "DefaultsVersion", 9);
     }
+    if (LC_GET_ONE_INT("ALCOCAD", "DefaultsVersion", 0) < 10) {
+        // Come AutoCAD: niente indicatore dello "zero relativo", input
+        // dinamico acceso.
+        LC_SET_ONE("Appearance", "hideRelativeZero", true);
+        LC_SET_ONE("Widgets", "DynamicInput", true);
+        LC_SET_ONE("ALCOCAD", "DefaultsVersion", 10);
+    }
 
 #ifdef Q_OS_WIN
     if (LC_GET_ONE_STR("Paths", "Template", "").trimmed().isEmpty()

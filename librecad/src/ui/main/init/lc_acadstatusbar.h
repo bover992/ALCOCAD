@@ -3,16 +3,21 @@
 ** This file is part of ALCOCAD, based on LibreCAD.
 ** Licensed under the GNU General Public License version 2.
 **
-** Pulsanti della barra di stato come in AutoCAD: MODELLO, griglia, snap,
-** orto, polare, osnap, spessore linea.
+** Barra di stato come in AutoCAD LT 2027: MODELLO, griglia, snap, input
+** dinamico, orto, polare, isodraft, puntamento, osnap 2D, spessore linea,
+** trasparenza, ciclo di selezione, scala annotativa, area di lavoro,
+** unita', isola oggetti, pulisci schermo e personalizzazione.
 **
 ****************************************************************************/
 #ifndef LC_ACADSTATUSBAR_H
 #define LC_ACADSTATUSBAR_H
 
+#include <functional>
+#include <QMap>
 #include <QWidget>
 
 class QAction;
+class QMenu;
 class QToolButton;
 class LC_ActionGroupManager;
 class LC_SnapManager;
@@ -23,11 +28,24 @@ public:
     LC_AcadStatusBar(LC_ActionGroupManager* agm, LC_SnapManager* snapManager, QWidget* parent);
     void refreshOsnap();
 
+    std::function<void()> cleanScreen;   ///< Ctrl+0
+    std::function<void()> toggleModel;   ///< MODELLO / CARTA
+
 private:
-    QToolButton* addToggle(const QString& actionName, const QString& iconKind, const QString& tip);
+    QToolButton* addButton(const QString& id, const QString& iconKind, const QString& tip, bool checkable);
+    QToolButton* addToggle(const QString& id, const QString& actionName, const QString& iconKind, const QString& tip);
+    void addMenuAction(QMenu* menu, const QString& actionName, const QString& text);
+    void applyVisibility();
+    void refreshStates();
     LC_ActionGroupManager* m_agm = nullptr;
     LC_SnapManager* m_snapManager = nullptr;
     QToolButton* m_osnap = nullptr;
+    QToolButton* m_model = nullptr;
+    QToolButton* m_dyn = nullptr;
+    QToolButton* m_lweight = nullptr;
+    QToolButton* m_iso = nullptr;
+    QMap<QString, QToolButton*> m_buttons;   ///< per la personalizzazione
+    QMap<QString, QString> m_titles;
 };
 
 #endif
