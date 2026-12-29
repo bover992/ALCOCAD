@@ -588,7 +588,7 @@ bool dwgWriter15::emitControlObject(
     body.putBitShort(0);  // extDataSize
     body.putBitLong(0);   // numReactors
     if (m_version > DRW::AC1015) {
-        body.putBit(0);   // xDictFlag=0 (R2004+)
+        body.putBit(1);   // ALCOCAD: nessun dizionario esteso (R2004+)
     }
     if (m_version > DRW::AC1024) {
         body.putBit(0);   // Have binary data (AC1027+)
@@ -606,16 +606,15 @@ bool dwgWriter15::emitControlObject(
     if (typeCode == DRW::DwgDimStyleControlObjectType) {
         body.putRawChar8(0);
     }
-    if (m_version > DRW::AC1018) {
-        body.putBit(0);   // stringBit = 0: no strings in control objects (R2007+)
-    }
+    // ALCOCAD: il bit "ha testi" lo aggiunge finishObject (R2007+).
     dwgBufferW *hdlBuf = &body;
     if (m_version > DRW::AC1014) {
         m_objectHandles.reset();
         hdlBuf = &m_objectHandles;
     }
     hdlBuf->putHandle(makeSoftPointer(0));
-    hdlBuf->putHandle(makeHardOwner(0));  // XDic null
+    if (m_version <= DRW::AC1015)
+        hdlBuf->putHandle(makeHardOwner(0));  // XDic null
     for (std::uint32_t child : childHandles)
         hdlBuf->putHandle(makeSoftOwner(child));
 
@@ -649,8 +648,6 @@ bool dwgWriter15::emitControlObject(
         return false;
     if (typeCode == DRW::DwgDimStyleControlObjectType)
         body.putRawChar8(0);
-    if (m_version > DRW::AC1018)
-        body.putBit(0);
     dwgBufferW *hdlBuf = &body;
     if (m_version > DRW::AC1014) {
         m_objectHandles.reset();
@@ -1102,22 +1099,21 @@ bool dwgWriter15::emitDeferredBlockControl() {
     body.putBitShort(0);  // extDataSize
     body.putBitLong(0);   // numReactors
     if (m_version > DRW::AC1015) {
-        body.putBit(0);   // xDictFlag=0 (R2004+)
+        body.putBit(1);   // ALCOCAD: nessun dizionario esteso (come AutoCAD)
     }
     if (m_version > DRW::AC1024) {
         body.putBit(0);   // Have binary data (AC1027+)
     }
     body.putBitLong(static_cast<std::int32_t>(m_userBlocks.size()));
-    if (m_version > DRW::AC1018) {
-        body.putBit(0);   // stringBit = 0 (R2007+)
-    }
+
     dwgBufferW *hdlBuf = &body;
     if (m_version > DRW::AC1014) {
         m_objectHandles.reset();
         hdlBuf = &m_objectHandles;
     }
     hdlBuf->putHandle(makeSoftPointer(0)); // NullH (typed soft pointer)
-    hdlBuf->putHandle(makeHardOwner(0));  // XDic null
+    if (m_version <= DRW::AC1015)
+        hdlBuf->putHandle(makeHardOwner(0));  // XDic null
     for (std::size_t index = 0; index < children.size(); ++index) {
         const std::uint32_t handle = children[index];
         const bool isModelOrPaperSpace = index >= m_userBlocks.size();
@@ -1198,7 +1194,7 @@ bool dwgWriter15::emitBlockRecord(std::uint32_t handle,
     body.putBitShort(0);                   // extDataSize
     body.putBitLong(0);                    // numReactors
     if (m_version > DRW::AC1015) {
-        body.putBit(0);                    // xDictFlag=0 (R2004+)
+        body.putBit(1);                    // ALCOCAD: nessun dizionario esteso
     }
     if (m_version > DRW::AC1024) {
         body.putBit(0);                    // Have binary data (AC1027+)
@@ -1257,13 +1253,14 @@ bool dwgWriter15::emitBlockRecord(std::uint32_t handle,
     body.putBitLong(0);                    // prevData BL = 0
     if (m_version > DRW::AC1018) {
         body.putBitShort(static_cast<std::uint16_t>(insUnits));
-        body.putBit(0);                    // canExplode B (R2007+)
+        body.putBit(1);                    // ALCOCAD: esplodibile, come AutoCAD
         body.putRawChar8(0);               // bkScaling RC (R2007+)
     }
 
     // Handle stream.
     hdlBuf->putHandle(makeSoftPointer(reservedHandle::BLOCK_CONTROL)); // parent
-    hdlBuf->putHandle(makeHardOwner(0));                              // XDic null
+    if (m_version <= DRW::AC1015)
+        hdlBuf->putHandle(makeHardOwner(0));                          // XDic null
     hdlBuf->putHandle(makeHardPointer(0));                            // NullH
     hdlBuf->putHandle(makeHardOwner(blockHandle));                    // BLOCK entity
     if (isXref) {
@@ -1439,8 +1436,12 @@ bool prepareDwgCommonObjectState(Object& object, DRW::Version version) {
         || object.extensionDictionaryFlag() > 1)
         return false;
 
-    const std::uint8_t effectiveXDictFlag = version > DRW::AC1015
+    // ALCOCAD: senza dizionario esteso AutoCAD (R2004+) mette il bit
+    // "manca" a 1 e non scrive l'handle nullo.
+    std::uint8_t effectiveXDictFlag = version > DRW::AC1015
         ? object.extensionDictionaryFlag() : 0;
+    if (version > DRW::AC1015 && effectiveXDictFlag == 0 && object.xDictHandle == 0)
+        effectiveXDictFlag = 1;
     object.setDwgCommonObjectState(
         static_cast<std::int32_t>(object.reactorHandles.size()),
         effectiveXDictFlag, object.hasDataStorageBinaryData());
@@ -1595,6 +1596,17 @@ bool dwgWriter15::emitLayerRecord(std::uint32_t handle, const DRW_Layer& lay) {
         layerCopy.lTypeH = makeHardPointer(ltIt->second);
     } else {
         layerCopy.lTypeH = makeHardPointer(reservedHandle::LTYPE_CONTINUOUS);
+    }
+    // ALCOCAD: come AutoCAD ogni layer punta allo stile di stampa "Normal" e
+    // al materiale "Global".
+    if (m_header != nullptr) {
+        const auto& hints = m_header->m_dwgDictHandles;
+        const auto ps = hints.find("ALCO_PS_NORMAL");
+        if (layerCopy.plotStyleHandle.ref == 0 && ps != hints.end() && ps->second != 0)
+            layerCopy.plotStyleHandle.ref = ps->second;
+        const auto mat = hints.find("ALCO_MAT_GLOBAL");
+        if (layerCopy.materialHandle.ref == 0 && mat != hints.end() && mat->second != 0)
+            layerCopy.materialHandle.ref = mat->second;
     }
     if (!prepareDwgCommonObjectState(layerCopy, m_version))
         return false;
@@ -2636,6 +2648,21 @@ bool dwgWriter15::writeLayout(const DRW_Layout& layout) {
         }
         if (rec != 0)
             m_alcoLayoutByBlockRecord[rec] = object.handle;
+        // Finestra attiva: *Active per il Modello, la finestra dello spazio
+        // carta per il primo layout (come AutoCAD).
+        if (rec == reservedHandle::BLOCK_MODEL_SPACE && object.lastActiveViewportHandle.ref == 0) {
+            object.lastActiveViewportHandle.ref = DRW::DwgActiveVportHandle;
+            object.lastActiveViewportHandle.code = DRW::DwgSoftPointer;
+        } else if (rec == reservedHandle::BLOCK_PAPER_SPACE && !m_alcoPaperViewports.empty()) {
+            if (object.viewportHandles.empty()) {
+                object.viewportHandles.push_back(m_alcoPaperViewports.front());
+                object.viewportCount = 1;
+            }
+            if (object.lastActiveViewportHandle.ref == 0) {
+                object.lastActiveViewportHandle.ref = m_alcoPaperViewports.front();
+                object.lastActiveViewportHandle.code = DRW::DwgSoftPointer;
+            }
+        }
     }
     if (!emitLayoutObject(object.handle, object, appIdRefs, layerRefs)) {
         m_objectEedWriteFailure = !object.extData.empty();
@@ -5048,6 +5075,9 @@ bool dwgWriter15::writeDwgObjects() {
     acadGroup.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
     acadGroup.cloning = 1;
     acadGroup.hardOwner = 0;
+    // ALCOCAD: nessun dizionario esteso (bit "manca" a 1 da R2004).
+    namedObjects.setDwgCommonObjectState(0, m_version > DRW::AC1015 ? 1 : 0, false);
+    acadGroup.setDwgCommonObjectState(0, m_version > DRW::AC1015 ? 1 : 0, false);
     const std::vector<DRW_Entity::PendingHandleRef> noEedRefs;
     if (!emitDictionaryObject(namedObjects.handle, namedObjects, noEedRefs,
                               noEedRefs)

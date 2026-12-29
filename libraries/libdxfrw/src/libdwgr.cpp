@@ -1863,8 +1863,15 @@ bool dwgRW::writeMLeader(DRW_MLeader *ent) {
     return encodeEntityForWrite(ent);
 }
 
+static dwgWriter15 *asWriter15(std::unique_ptr<dwgWriter> &w);
 bool dwgRW::writeViewport(DRW_Viewport *ent) {
-    return encodeEntityForWrite(ent);
+    const bool ok = encodeEntityForWrite(ent);
+    // ALCOCAD: le finestre dello spazio carta vanno elencate nel LAYOUT.
+    if (ok && ent != nullptr && ent->space == DRW::PaperSpace) {
+        if (auto *w = asWriter15(writer); w != nullptr)
+            w->alcoAddPaperViewport(getLastSuccessfulEntityHandle());
+    }
+    return ok;
 }
 
 // Phase 6.1 — SHAPE passthrough (no native LibreCAD entity).

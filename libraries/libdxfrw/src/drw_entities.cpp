@@ -22,6 +22,7 @@
 #include <limits>
 #include <vector>
 #include "drw_entities.h"
+#include "intern/dwg_fixed_handles.h"
 #include "intern/dxfreader.h"
 #include "intern/dxfparserlimits.h"
 #include "intern/dwgbuffer.h"
@@ -4708,7 +4709,8 @@ bool DRW_Entity::encodeDwgCommon(DRW::Version version, dwgBufferW *buf,
     if (version == DRW::AC1015) {
         buf->putBit(m_dwgWriteExplicitLinks ? 0 : 1);
     } else {
-        buf->putBit(0);  // xDictFlag=0 (xdic present; real-or-null handle follows)
+        // ALCOCAD: come AutoCAD, bit "manca" a 1 quando non c'e' dizionario.
+        buf->putBit(xDictHandle == 0 ? 1 : 0);
         if (version > DRW::AC1024) {
             // libreDWG common_entity_data.spec — R2013+ has_ds_data (B). libdxfrw
             // never inlines an ACIS SAB datastore, so emit hasDsData (default 0).
@@ -4746,8 +4748,12 @@ bool DRW_Entity::encodeDwgCommon(DRW::Version version, dwgBufferW *buf,
         std::uint8_t flags = ltFlags;
         if (flags > 3)
             flags = 0;
-        if (flags == 0 && lTypeH.ref != 0)
-            flags = 3;
+        if (flags == 0 && lTypeH.ref != 0) {
+            // ALCOCAD: BYLAYER/BYBLOCK/CONTINUOUS con i codici brevi, come AutoCAD.
+            if (lTypeH.ref == DRW::DwgLtypeByLayerHandle) flags = 0;
+            else if (lTypeH.ref == DRW::DwgLtypeByBlockHandle) flags = 1;
+            else flags = 3;
+        }
         if (flags == 0) {
             const std::string lt = upper(lineType);
             if (lt.empty() || lt == "BYLAYER")
@@ -4852,7 +4858,8 @@ bool DRW_Entity::encodeDwgEntHandle(DRW::Version version, dwgBufferW *buf,
     xDic.ref  = 0;
     xDic.size = 0;
 #endif
-    hb->putHandle(xDic);
+    if (version <= DRW::AC1015 || xDic.ref != 0)
+        hb->putHandle(xDic);
 
     // R2004+ stores the optional AcDbColor reference after the common owner,
     // reactor, and xdictionary handles. Keep this order aligned with the
@@ -22150,7 +22157,7 @@ namespace {
 static void putTypedHandle(dwgBufferW *hb, std::uint32_t ref,
                            std::uint8_t code) {
     dwgHandle h;
-    h.code = ref == 0 ? 0 : code;
+    h.code = code; // ALCOCAD: anche i nulli col loro codice, come AutoCAD
     h.ref  = ref;
     h.ref64 = ref;
     h.size = 0;

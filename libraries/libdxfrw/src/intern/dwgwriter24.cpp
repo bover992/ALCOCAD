@@ -389,7 +389,9 @@ void dwgWriter24::finishObject() {
     }
     const std::uint64_t dataBits = merged.bitCount();
     appendBits(merged, m_objectHandles, m_objectHandles.bitCount());
-    merged.alignToByte();
+    // ALCOCAD: AutoCAD completa l'ultimo byte con bit a 1.
+    while ((merged.bitCount() & 7u) != 0)
+        merged.putBit(1);
     if (!merged.isGood() || merged.size() > static_cast<size_t>(std::numeric_limits<std::int32_t>::max())) {
         m_writeError = true;
         m_objectStrings.reset();

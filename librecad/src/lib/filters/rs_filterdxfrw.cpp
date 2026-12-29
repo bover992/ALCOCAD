@@ -19006,6 +19006,26 @@ void RS_FilterDXFRW::writeDwgClasses() {
         const std::uint32_t out =
             rm != m_dwgWriteHandleRemap.end() ? rm->second : e.handle;
         m_dwgW->registerDwgNamedObjectDictionaryEntry(e.name, out);
+        // ALCOCAD: materiale "Global" e stile di stampa "Normal" per i layer.
+        if (e.name == "ACAD_MATERIAL" || e.name == "ACAD_PLOTSTYLENAME") {
+          const char *want = e.name == "ACAD_MATERIAL" ? "Global" : "Normal";
+          const char *hint = e.name == "ACAD_MATERIAL" ? "ALCO_MAT_GLOBAL" : "ALCO_PS_NORMAL";
+          const auto scan = [&](const auto &list) {
+            for (const auto &sub : list) {
+              if (sub.handle != e.handle)
+                continue;
+              for (const auto &se : sub.entries) {
+                if (QString::fromStdString(se.name).compare(want, Qt::CaseInsensitive) != 0)
+                  continue;
+                const auto srm = m_dwgWriteHandleRemap.find(se.handle);
+                m_dwgW->setDwgHeaderHandleHint(
+                    hint, srm != m_dwgWriteHandleRemap.end() ? srm->second : se.handle);
+              }
+            }
+          };
+          scan(md.dictionaries());
+          scan(md.dictionariesWithDefault());
+        }
         // CMATERIAL = materiale ByLayer, CMLSTYLE = stile multilinea Standard.
         const char *child = e.name == "ACAD_MATERIAL" ? "ByLayer"
                             : e.name == "ACAD_MLINESTYLE" ? "Standard" : nullptr;

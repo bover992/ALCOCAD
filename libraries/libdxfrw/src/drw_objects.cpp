@@ -11,6 +11,8 @@
 **  along with this program.  If not, see <http://www.gnu.org/licenses/>.    **
 ******************************************************************************/
 
+#include <cctype>
+#include <cstdlib>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -6862,8 +6864,13 @@ bool DRW_Dimstyle::encodeDwg(DRW::Version version, dwgBufferW *buf,
     buf->putSBitShort(static_cast<std::int16_t>(dimlwe));
     buf->putBit(0); // flag0, the final bit of the table-record flags field
 
-    hb->putHandle(makeRefW(kDimstyleControl, DRW::DwgSoftPointer));
-    hb->putHandle(makeRefW(0, DRW::DwgSoftPointer));
+    // ALCOCAD: proprietario, reattori e dizionario esteso secondo il flag
+    // (prima l'handle del dizionario era sempre scritto, e con il bit
+    // "manca" a 1 tutti gli handle successivi slittavano).
+    putCommonObjectHandlePrefix(
+        hb, kDimstyleControl, static_cast<std::int32_t>(reactorHandles.size()),
+        version > DRW::AC1015 ? extensionDictionaryFlag() : 0,
+        &reactorHandles, xDictHandle);
     hb->putHandle(makeRefW(0, DRW::DwgHardPointer)); // external-reference block
     hb->putHandle(makeRefW(dimtxstyH.ref, DRW::DwgHardPointer));
     if (version >= DRW::AC1015) {
@@ -15357,8 +15364,24 @@ bool DRW_Dictionary::encodeDwgImpl(DRW::Version version, dwgBufferW *buf,
     } else if (version == DRW::AC1014) {
         buf->putRawChar8(static_cast<std::uint8_t>(hardOwner));
     }
-    for (const auto& e : m_entries) {
-        sb->putVariableText(version, e.m_name);
+    // ALCOCAD: AutoCAD tiene le voci in ordine alfabetico (senza maiuscole/
+    // minuscole) e le cerca per bisezione: un dizionario non ordinato fa
+    // "sparire" voci come il layout Model.
+    std::vector<const decltype(m_entries)::value_type*> sorted;
+    sorted.reserve(m_entries.size());
+    for (const auto& e : m_entries) sorted.push_back(&e);
+    if (std::getenv("ALCOCAD_NO_DICT_SORT") == nullptr) {
+        const auto upper = [](const std::string& v) {
+            std::string r = v;
+            for (char& c : r) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            return r;
+        };
+        std::stable_sort(sorted.begin(), sorted.end(), [&](const auto* a, const auto* b) {
+            return upper(a->m_name) < upper(b->m_name);
+        });
+    }
+    for (const auto* e : sorted) {
+        sb->putVariableText(version, e->m_name);
     }
 
     // Object handle prefix (owner offset + absolute reactors/xdictionary) must
@@ -15366,8 +15389,8 @@ bool DRW_Dictionary::encodeDwgImpl(DRW::Version version, dwgBufferW *buf,
     putCommonObjectHandlePrefix(
         hb, static_cast<std::uint32_t>(parentHandle), numReactors, xDictFlag,
         &reactorHandles, xDictHandle);
-    for (const auto& e : m_entries) {
-        hb->putHandle(makeRefW(e.m_handle, dwgItemHandleCode()));
+    for (const auto* e : sorted) {
+        hb->putHandle(makeRefW(e->m_handle, dwgItemHandleCode()));
     }
     return buf->isGood() && sb->isGood() && hb->isGood();
 }
