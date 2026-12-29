@@ -27,6 +27,8 @@
 
 #include "lc_action_block_insert.h"
 
+#include <QTimer>
+
 #include <memory>
 
 #include "lc_block_insert_options_filler.h"
@@ -49,7 +51,13 @@ LC_ActionBlockInsert::LC_ActionBlockInsert(LC_ActionContext *actionContext)
 
 LC_ActionBlockInsert::~LC_ActionBlockInsert() = default;
 
+LC_ActionBlockInsert::AlcoPreset& LC_ActionBlockInsert::alcoPreset() {
+    static AlcoPreset preset;
+    return preset;
+}
+
 void LC_ActionBlockInsert::doSaveOptions() {
+    if (m_alcoPresetUsed) return; // i valori del riferimento non diventano i predefiniti
     save("Angle", getAngle());
     save("Factor", getFactor());
     save("Columns", getColumns());
@@ -59,7 +67,7 @@ void LC_ActionBlockInsert::doSaveOptions() {
 }
 
 void LC_ActionBlockInsert::doLoadOptions() {
-    const double angle = loadDouble("Angle", 1.0);
+    const double angle = loadDouble("Angle", 0.0);
     setAngle(angle);
     const double factor = loadDouble("Factor", getFactor());
     setFactor(factor);
@@ -103,6 +111,43 @@ void LC_ActionBlockInsert::init(const int status){
             finish();
         }
     }
+    AlcoPreset& pr = alcoPreset();
+    if (pr.active && m_block != nullptr && status == SetTargetPoint) {
+        pr.active = false;
+        m_alcoPresetUsed = true;
+        m_alcoAskScale = pr.askScale;
+        m_alcoAskAngle = pr.askAngle;
+        m_data->scaleFactor = RS_Vector(pr.scaleX, pr.scaleY);
+        m_data->angle = RS_Math::deg2rad(pr.angleDeg);
+        m_data->cols = 1;
+        m_data->rows = 1;
+        if (!pr.pointOnScreen) {
+            const RS_Vector p(pr.px, pr.py);
+            QTimer::singleShot(0, this, [this, p]() {
+                if (getStatus() == SetTargetPoint) onCoordinateEvent(SetTargetPoint, false, p);
+            });
+        }
+    }
+}
+
+void LC_ActionBlockInsert::alcoContinueAfterPoint() {
+    deletePreview();
+    if (m_alcoAskScale) {
+        m_alcoAskScale = false;
+        m_lastStatus = SetTargetPoint;
+        setStatus(SetFactor);
+        return;
+    }
+    if (m_alcoAskAngle) {
+        m_alcoAskAngle = false;
+        m_lastStatus = SetTargetPoint;
+        setStatus(SetAngle);
+        return;
+    }
+    m_alcoAfterPoint = false;
+    trigger();
+    // Come AutoCAD: il riferimento si inserisce una volta e il comando finisce.
+    finish();
 }
 
 void LC_ActionBlockInsert::reset(){}
@@ -175,7 +220,13 @@ void LC_ActionBlockInsert::onMouseRightButtonRelease(const int status, [[maybe_u
 }
 
 void LC_ActionBlockInsert::onCoordinateEvent([[maybe_unused]] int status, [[maybe_unused]] bool isZero, const RS_Vector &pos){
+    if (m_alcoAfterPoint) return;
     m_data->insertionPoint = pos;
+    if (m_alcoPresetUsed) {
+        m_alcoAfterPoint = true;
+        alcoContinueAfterPoint();
+        return;
+    }
     trigger();
 }
 
@@ -217,6 +268,7 @@ bool LC_ActionBlockInsert::doProcessCommand(int status, const QString &command){
             break;
         }
         case SetAngle: {
+            if (m_alcoAfterPoint && command.trimmed().isEmpty()) { accept = true; alcoContinueAfterPoint(); break; }
             bool ok = false;
             const double a = RS_Math::eval(command, &ok);
             if (ok) {
@@ -226,19 +278,25 @@ bool LC_ActionBlockInsert::doProcessCommand(int status, const QString &command){
                 commandMessage(tr("Not a valid expression"));
             }
             updateOptions();
+            if (m_alcoAfterPoint) { if (ok) alcoContinueAfterPoint(); break; }
             setStatus(m_lastStatus);
             break;
         }
         case SetFactor: {
+            if (m_alcoAfterPoint && command.trimmed().isEmpty()) { accept = true; alcoContinueAfterPoint(); break; }
             bool ok = false;
             const double f = RS_Math::eval(command, &ok);
             if (ok) {
-                setFactor(f);
+                if (m_alcoAfterPoint)
+                    m_data->scaleFactor = RS_Vector(f, f);
+                else
+                    setFactor(f);
                 accept = true;
             } else {
                 commandMessage(tr("Not a valid expression"));
             }
             updateOptions();
+            if (m_alcoAfterPoint) { if (ok) alcoContinueAfterPoint(); break; }
             setStatus(m_lastStatus);
             break;
         }
@@ -373,10 +431,10 @@ void LC_ActionBlockInsert::updateActionPrompt(){
             updatePromptTRCancel(tr("Specify reference point"));
             break;
         case SetAngle:
-            updatePrompt(tr("Enter angle:"));
+            updatePrompt(m_alcoAfterPoint ? tr("Specificare angolo di rotazione <0>:") : tr("Enter angle:"));
             break;
         case SetFactor:
-            updatePrompt(tr("Enter factor:"));
+            updatePrompt(m_alcoAfterPoint ? tr("Specificare fattore di scala <1>:") : tr("Enter factor:"));
             break;
         case SetColumns:
             updatePrompt(tr("Enter columns:"));

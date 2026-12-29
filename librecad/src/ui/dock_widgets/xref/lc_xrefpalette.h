@@ -31,6 +31,7 @@ public:
 
 private:
     RS_Block* selectedXref() const;
+    RS_Block* loadXrefFile(RS_Graphic* g, const QString& file, bool overlay, bool& created);
     void reload(RS_Block* block);
     void unload(RS_Block* block);
     void detach(RS_Block* block);

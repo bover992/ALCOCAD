@@ -1,4 +1,26 @@
 // ALCOCAD - tavolozza "Riferimenti esterni" (comando XRIF), come in AutoCAD.
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QDoubleSpinBox>
+#include <QGridLayout>
+#include <QGroupBox>
+#include <QHBoxLayout>
+#include <QLocale>
+#include <QPainter>
+#include <QPushButton>
+#include <QRadioButton>
+#include <QSettings>
+#include <QSignalBlocker>
+#include <QVBoxLayout>
+#include <algorithm>
+#include "lc_action_block_insert.h"
+#include "rs_arc.h"
+#include "rs_circle.h"
+#include "rs_math.h"
+#include "rs_pen.h"
+#include "rs_units.h"
 #include "lc_xrefpalette.h"
 
 #include <QDateTime>
@@ -373,19 +395,107 @@ void LC_XrefPalette::showContextMenu(const QPoint& pos) {
     menu.exec(m_tree->viewport()->mapToGlobal(pos));
 }
 
-void LC_XrefPalette::attachDwg() {
-    RS_Graphic* g = currentGraphic ? currentGraphic() : nullptr;
-    if (g == nullptr) return;
-    const QString file = QFileDialog::getOpenFileName(
-        this, tr("Seleziona file di riferimento"),
-        g->getFilename().isEmpty() ? QString() : QFileInfo(g->getFilename()).absolutePath(),
-        tr("Disegni (*.dwg *.dxf)"));
-    if (file.isEmpty()) return;
-    if (QFileInfo(file).absoluteFilePath() == QFileInfo(g->getFilename()).absoluteFilePath()) {
-        QMessageBox::warning(this, tr("Allega"), tr("Un disegno non puo' fare riferimento a se stesso."));
-        return;
+namespace {
+
+/// Anteprima vettoriale semplice del contenuto di un blocco.
+class AlcoXrefPreview : public QWidget {
+public:
+    explicit AlcoXrefPreview(QWidget* parent) : QWidget(parent) { setMinimumSize(260, 150); }
+    void setBlock(RS_Block* b) {
+        m_block = b;
+        if (b != nullptr) {
+            // I blocchi annidati vanno aggiornati prima di disegnarli.
+            std::function<void(RS_EntityContainer*, int)> upd = [&](RS_EntityContainer* c, int depth) {
+                if (depth > 8) return;
+                for (RS_Entity* e : *c) {
+                    if (e != nullptr && e->rtti() == RS2::EntityInsert) {
+                        auto* ins = static_cast<RS_Insert*>(e);
+                        if (ins->count() == 0) ins->update();
+                        upd(ins, depth + 1);
+                    }
+                }
+            };
+            upd(b, 0);
+            b->calculateBorders();
+        }
+        update();
     }
-    // Nome come in AutoCAD: il nome del file senza estensione.
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);
+        p.fillRect(rect(), QColor(33, 40, 48));
+        if (m_block == nullptr) return;
+        RS_Vector mn = m_block->getMin(), mx = m_block->getMax();
+        if (!mn.valid || !mx.valid || mx.x - mn.x <= 0.0 && mx.y - mn.y <= 0.0) return;
+        const double w = std::max(mx.x - mn.x, 1e-9), h = std::max(mx.y - mn.y, 1e-9);
+        const double sc = std::min((width() - 16) / w, (height() - 16) / h);
+        const double ox = (width() - w * sc) / 2.0, oy = (height() - h * sc) / 2.0;
+        auto map = [&](const RS_Vector& v) {
+            return QPointF(ox + (v.x - mn.x) * sc, height() - (oy + (v.y - mn.y) * sc));
+        };
+        p.setRenderHint(QPainter::Antialiasing, true);
+        int budget = 60000;
+        std::function<void(RS_EntityContainer*, int)> draw = [&](RS_EntityContainer* c, int depth) {
+            if (depth > 8) return;
+            for (RS_Entity* e : *c) {
+                if (--budget < 0) return;
+                if (e == nullptr || !e->isVisible()) continue;
+                RS_Color col = e->getPen(true).getColor();
+                QColor qc = col.isByLayer() || col.isByBlock() ? QColor(220, 220, 220) : col.toQColor();
+                if (qc.lightness() < 60) qc = QColor(220, 220, 220);
+                p.setPen(QPen(qc, 0));
+                switch (e->rtti()) {
+                case RS2::EntityLine:
+                    p.drawLine(map(e->getStartpoint()), map(e->getEndpoint()));
+                    break;
+                case RS2::EntityCircle: {
+                    const auto* ci = static_cast<RS_Circle*>(e);
+                    const double r = ci->getRadius() * sc;
+                    p.drawEllipse(map(ci->getCenter()), r, r);
+                    break;
+                }
+                case RS2::EntityArc: {
+                    const auto* a = static_cast<RS_Arc*>(e);
+                    const double r = a->getRadius() * sc;
+                    const QPointF c0 = map(a->getCenter());
+                    double a1 = RS_Math::rad2deg(a->getAngle1()), a2 = RS_Math::rad2deg(a->getAngle2());
+                    double span = a->isReversed() ? -(a1 - a2) : a2 - a1;
+                    if (!a->isReversed() && span < 0) span += 360.0;
+                    if (a->isReversed() && span > 0) span -= 360.0;
+                    p.drawArc(QRectF(c0.x() - r, c0.y() - r, 2 * r, 2 * r),
+                              int(a1 * 16), int(span * 16));
+                    break;
+                }
+                default:
+                    if (e->isContainer()) {
+                        draw(static_cast<RS_EntityContainer*>(e), depth + 1);
+                    } else if (e->isAtomic()) {
+                        p.drawLine(map(e->getStartpoint()), map(e->getEndpoint()));
+                    }
+                    break;
+                }
+            }
+        };
+        draw(m_block, 0);
+    }
+private:
+    RS_Block* m_block = nullptr;
+};
+
+QDoubleSpinBox* alcoSpin(QWidget* parent, double v, double mn, double mx, int dec) {
+    auto* sp = new QDoubleSpinBox(parent);
+    sp->setRange(mn, mx);
+    sp->setDecimals(dec);
+    sp->setValue(v);
+    sp->setLocale(QLocale::c());
+    sp->setButtonSymbols(QAbstractSpinBox::NoButtons);
+    return sp;
+}
+
+} // namespace
+
+RS_Block* LC_XrefPalette::loadXrefFile(RS_Graphic* g, const QString& file, bool overlay, bool& created) {
+    created = false;
     QString name = QFileInfo(file).completeBaseName();
     RS_Block* existing = g->findBlock(name);
     if (existing != nullptr && !existing->isXref()) {
@@ -394,31 +504,291 @@ void LC_XrefPalette::attachDwg() {
         name += QStringLiteral("_") + QString::number(n);
         existing = nullptr;
     }
-    QStringList types{tr("Allega"), tr("Sovrapponi")};
-    bool okType = false;
-    const QString type = QInputDialog::getItem(this, tr("Allega riferimento esterno"),
-                                               tr("Nome: %1\nTipo di riferimento:").arg(name), types, 0, false, &okType);
-    if (!okType) return;
     RS_Block* block = existing;
     if (block == nullptr) {
         block = new RS_Block(g, RS_BlockData(name, RS_Vector(0.0, 0.0), false));
-        if (!g->addBlock(block)) return;
+        if (!g->addBlock(block)) return nullptr;
+        created = true;
     }
     // Percorso relativo se il disegno corrente e' gia' salvato, come AutoCAD.
     QString stored = file;
     if (!g->getFilename().isEmpty())
         stored = QDir(QFileInfo(g->getFilename()).absolutePath()).relativeFilePath(file);
-    block->setXref(stored, type == types.at(1));
+    block->setXref(stored, overlay);
     if (!RS_FilterDXFRW::reloadXref(g, block, g->getFilename())) {
-        // Prova con il percorso completo.
-        block->setXref(file, type == types.at(1));
+        block->setXref(file, overlay);
         RS_FilterDXFRW::reloadXref(g, block, g->getFilename());
     }
-    refresh();
     if (block->xrefStatus() != 1) {
-        QMessageBox::warning(this, tr("Allega"), tr("Impossibile leggere il file:\n%1").arg(file));
+        if (created) { g->removeBlock(block); }
+        created = false;
+        return nullptr;
+    }
+    return block;
+}
+
+void LC_XrefPalette::attachDwg() {
+    RS_Graphic* g = currentGraphic ? currentGraphic() : nullptr;
+    if (g == nullptr) return;
+    const QString hostDir = g->getFilename().isEmpty() ? QString() : QFileInfo(g->getFilename()).absolutePath();
+    auto pickFile = [this, g, hostDir](QWidget* parent) -> QString {
+        const QString file = QFileDialog::getOpenFileName(
+            parent, tr("Seleziona file di riferimento"), hostDir, tr("Disegni (*.dwg *.dxf)"));
+        if (file.isEmpty()) return QString();
+        if (QFileInfo(file).absoluteFilePath() == QFileInfo(g->getFilename()).absoluteFilePath()) {
+            QMessageBox::warning(parent, tr("Allega"), tr("Un disegno non puo' fare riferimento a se stesso."));
+            return QString();
+        }
+        return file;
+    };
+
+    QString file;
+    RS_Block* preselected = selectedXref();
+    if (preselected == nullptr) {
+        file = pickFile(this);
+        if (file.isEmpty()) return;
+    }
+
+    // ---- Finestra "Attacca riferimento esterno" come AutoCAD ----
+    QDialog dlg(this);
+    dlg.setWindowTitle(tr("Attacca riferimento esterno"));
+    auto* main = new QVBoxLayout(&dlg);
+
+    auto* top = new QHBoxLayout();
+    top->addWidget(new QLabel(tr("Nome:"), &dlg));
+    auto* nameCombo = new QComboBox(&dlg);
+    nameCombo->setMinimumWidth(320);
+    top->addWidget(nameCombo, 1);
+    auto* browse = new QPushButton(tr("Sfoglia..."), &dlg);
+    top->addWidget(browse);
+    top->addStretch(1);
+    main->addLayout(top);
+    auto* pathLabel = new QLabel(&dlg);
+    pathLabel->setStyleSheet(QStringLiteral("color: gray;"));
+    main->addWidget(pathLabel);
+
+    auto* cols = new QHBoxLayout();
+    main->addLayout(cols);
+
+    // Colonna 1: anteprima e tipo
+    auto* c1 = new QVBoxLayout();
+    auto* gbPrev = new QGroupBox(tr("Anteprima"), &dlg);
+    auto* lp = new QVBoxLayout(gbPrev);
+    auto* preview = new AlcoXrefPreview(gbPrev);
+    lp->addWidget(preview);
+    c1->addWidget(gbPrev, 1);
+    auto* gbType = new QGroupBox(tr("Tipo di riferimento"), &dlg);
+    auto* lt = new QHBoxLayout(gbType);
+    auto* rbAttach = new QRadioButton(tr("Attaccato"), gbType);
+    auto* rbOverlay = new QRadioButton(tr("Sovrapposto"), gbType);
+    rbAttach->setChecked(true);
+    lt->addWidget(rbAttach);
+    lt->addWidget(rbOverlay);
+    c1->addWidget(gbType);
+    cols->addLayout(c1, 3);
+
+    // Colonna 2: scala e punto di inserimento
+    auto* c2 = new QVBoxLayout();
+    auto* gbScale = new QGroupBox(tr("Scala"), &dlg);
+    auto* ls = new QGridLayout(gbScale);
+    auto* scaleOnScreen = new QCheckBox(tr("Specifica sullo schermo"), gbScale);
+    ls->addWidget(scaleOnScreen, 0, 0, 1, 2);
+    auto* sx = alcoSpin(gbScale, 1.0, -1e9, 1e9, 4);
+    auto* sy = alcoSpin(gbScale, 1.0, -1e9, 1e9, 4);
+    auto* sz = alcoSpin(gbScale, 1.0, -1e9, 1e9, 4);
+    ls->addWidget(new QLabel(QStringLiteral("X:"), gbScale), 1, 0); ls->addWidget(sx, 1, 1);
+    ls->addWidget(new QLabel(QStringLiteral("Y:"), gbScale), 2, 0); ls->addWidget(sy, 2, 1);
+    ls->addWidget(new QLabel(QStringLiteral("Z:"), gbScale), 3, 0); ls->addWidget(sz, 3, 1);
+    auto* uniform = new QCheckBox(tr("Scala uniforme"), gbScale);
+    ls->addWidget(uniform, 4, 1);
+    c2->addWidget(gbScale);
+    auto* gbPt = new QGroupBox(tr("Punto di inserimento"), &dlg);
+    auto* lpt = new QGridLayout(gbPt);
+    auto* ptOnScreen = new QCheckBox(tr("Specifica sullo schermo"), gbPt);
+    ptOnScreen->setChecked(true);
+    lpt->addWidget(ptOnScreen, 0, 0, 1, 2);
+    auto* px = alcoSpin(gbPt, 0.0, -1e12, 1e12, 4);
+    auto* py = alcoSpin(gbPt, 0.0, -1e12, 1e12, 4);
+    auto* pz = alcoSpin(gbPt, 0.0, -1e12, 1e12, 4);
+    lpt->addWidget(new QLabel(QStringLiteral("X:"), gbPt), 1, 0); lpt->addWidget(px, 1, 1);
+    lpt->addWidget(new QLabel(QStringLiteral("Y:"), gbPt), 2, 0); lpt->addWidget(py, 2, 1);
+    lpt->addWidget(new QLabel(QStringLiteral("Z:"), gbPt), 3, 0); lpt->addWidget(pz, 3, 1);
+    c2->addWidget(gbPt);
+    cols->addLayout(c2, 2);
+
+    // Colonna 3: percorso, rotazione, unita'
+    auto* c3 = new QVBoxLayout();
+    auto* gbPath = new QGroupBox(tr("Tipo di percorso"), &dlg);
+    auto* lpa = new QVBoxLayout(gbPath);
+    auto* pathType = new QComboBox(gbPath);
+    pathType->addItems({tr("Percorso completo"), tr("Percorso relativo"), tr("Nessun percorso")});
+    pathType->setCurrentIndex(g->getFilename().isEmpty() ? 0 : 1);
+    lpa->addWidget(pathType);
+    c3->addWidget(gbPath);
+    auto* gbRot = new QGroupBox(tr("Rotazione"), &dlg);
+    auto* lr = new QGridLayout(gbRot);
+    auto* rotOnScreen = new QCheckBox(tr("Specifica sullo schermo"), gbRot);
+    lr->addWidget(rotOnScreen, 0, 0, 1, 2);
+    auto* ang = alcoSpin(gbRot, 0.0, -360.0, 360.0, 4);
+    lr->addWidget(new QLabel(tr("Angolo:"), gbRot), 1, 0); lr->addWidget(ang, 1, 1);
+    c3->addWidget(gbRot);
+    auto* gbUnit = new QGroupBox(tr("Unità blocco"), &dlg);
+    auto* lu = new QGridLayout(gbUnit);
+    auto* unitVal = new QLabel(gbUnit);
+    auto* factVal = new QLabel(gbUnit);
+    unitVal->setFrameShape(QFrame::StyledPanel);
+    factVal->setFrameShape(QFrame::StyledPanel);
+    lu->addWidget(new QLabel(tr("Unità:"), gbUnit), 0, 0); lu->addWidget(unitVal, 0, 1);
+    lu->addWidget(new QLabel(tr("Fattore:"), gbUnit), 1, 0); lu->addWidget(factVal, 1, 1);
+    c3->addWidget(gbUnit);
+    c3->addStretch(1);
+    cols->addLayout(c3, 2);
+
+    auto* bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
+    main->addWidget(bb);
+    connect(bb, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+    connect(bb, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+
+    // Valori ricordati come in AutoCAD.
+    {
+        QSettings st;
+        st.beginGroup(QStringLiteral("ALCOCAD/XrefAttach"));
+        scaleOnScreen->setChecked(st.value(QStringLiteral("scaleOnScreen"), false).toBool());
+        rotOnScreen->setChecked(st.value(QStringLiteral("rotOnScreen"), false).toBool());
+        ptOnScreen->setChecked(st.value(QStringLiteral("ptOnScreen"), true).toBool());
+        uniform->setChecked(st.value(QStringLiteral("uniform"), false).toBool());
+        if (st.contains(QStringLiteral("pathType")) && !g->getFilename().isEmpty())
+            pathType->setCurrentIndex(st.value(QStringLiteral("pathType")).toInt());
+        st.endGroup();
+    }
+
+    auto syncEnabled = [&]() {
+        const bool sOn = scaleOnScreen->isChecked();
+        sx->setEnabled(!sOn);
+        sy->setEnabled(!sOn && !uniform->isChecked());
+        sz->setEnabled(!sOn && !uniform->isChecked());
+        uniform->setEnabled(!sOn);
+        px->setEnabled(!ptOnScreen->isChecked());
+        py->setEnabled(!ptOnScreen->isChecked());
+        pz->setEnabled(!ptOnScreen->isChecked());
+        ang->setEnabled(!rotOnScreen->isChecked());
+        if (uniform->isChecked()) { sy->setValue(sx->value()); sz->setValue(sx->value()); }
+    };
+    connect(scaleOnScreen, &QCheckBox::toggled, &dlg, syncEnabled);
+    connect(ptOnScreen, &QCheckBox::toggled, &dlg, syncEnabled);
+    connect(rotOnScreen, &QCheckBox::toggled, &dlg, syncEnabled);
+    connect(uniform, &QCheckBox::toggled, &dlg, syncEnabled);
+    connect(sx, &QDoubleSpinBox::valueChanged, &dlg, [&](double v) {
+        if (uniform->isChecked()) { sy->setValue(v); sz->setValue(v); }
+    });
+
+    // Blocchi creati provvisoriamente (tolti se si annulla).
+    QList<RS_Block*> temp;
+    RS_Block* current = nullptr;
+    auto showBlock = [&](RS_Block* b) {
+        current = b;
+        preview->setBlock(b);
+        if (b == nullptr) { pathLabel->clear(); unitVal->clear(); factVal->clear(); return; }
+        pathLabel->setText(tr("Trovato in: %1").arg(b->xrefResolvedPath()));
+        rbOverlay->setChecked(b->isXrefOverlay());
+        rbAttach->setChecked(!b->isXrefOverlay());
+        const RS2::Unit bu = RS_Units::dxfint2unit(b->getInsertionUnits());
+        const RS2::Unit hu = g->getUnit();
+        unitVal->setText(RS_Units::unitToString(bu == RS2::None ? hu : bu));
+        double f = 1.0;
+        if (bu != RS2::None && hu != RS2::None && bu != hu) f = RS_Units::convert(1.0, bu, hu);
+        factVal->setText(QString::number(f, 'g', 8));
+    };
+    auto fillNames = [&]() {
+        const QSignalBlocker blk(nameCombo);
+        nameCombo->clear();
+        for (unsigned i = 0; i < g->countBlocks(); ++i) {
+            RS_Block* b = g->blockAt(i);
+            if (b != nullptr && b->isXref() && !b->isXrefDependent()) nameCombo->addItem(b->getName());
+        }
+        if (current != nullptr) nameCombo->setCurrentText(current->getName());
+    };
+    auto loadFile = [&](const QString& f) -> bool {
+        bool created = false;
+        RS_Block* b = loadXrefFile(g, f, false, created);
+        if (b == nullptr) {
+            QMessageBox::warning(&dlg, tr("Allega"), tr("Impossibile leggere il file:\n%1").arg(f));
+            return false;
+        }
+        if (created) temp.append(b);
+        showBlock(b);
+        fillNames();
+        return true;
+    };
+
+    if (preselected != nullptr) {
+        showBlock(preselected);
+        fillNames();
+    } else if (!loadFile(file)) {
         return;
     }
-    if (message) message(tr("Riferimento \"%1\" allegato. Specificare il punto di inserimento.").arg(name));
+    connect(nameCombo, &QComboBox::currentTextChanged, &dlg, [&](const QString& n) {
+        if (RS_Block* b = g->findBlock(n)) showBlock(b);
+    });
+    connect(browse, &QPushButton::clicked, &dlg, [&]() {
+        const QString f = pickFile(&dlg);
+        if (!f.isEmpty()) loadFile(f);
+    });
+    syncEnabled();
+    dlg.resize(860, 480);
+
+    const bool ok = dlg.exec() == QDialog::Accepted && current != nullptr;
+    // Toglie i blocchi provvisori non scelti.
+    for (RS_Block* b : temp) {
+        if (!ok || b != current) {
+            g->removeBlock(b);
+        }
+    }
+    if (!ok) { refresh(); return; }
+
+    {
+        QSettings st;
+        st.beginGroup(QStringLiteral("ALCOCAD/XrefAttach"));
+        st.setValue(QStringLiteral("scaleOnScreen"), scaleOnScreen->isChecked());
+        st.setValue(QStringLiteral("rotOnScreen"), rotOnScreen->isChecked());
+        st.setValue(QStringLiteral("ptOnScreen"), ptOnScreen->isChecked());
+        st.setValue(QStringLiteral("uniform"), uniform->isChecked());
+        st.setValue(QStringLiteral("pathType"), pathType->currentIndex());
+        st.endGroup();
+    }
+
+    RS_Block* block = current;
+    // Tipo e percorso scelti.
+    const QString resolved = block->xrefResolvedPath().isEmpty() ? block->xrefPath() : block->xrefResolvedPath();
+    QString stored = resolved;
+    if (pathType->currentIndex() == 1 && !g->getFilename().isEmpty())
+        stored = QDir(QFileInfo(g->getFilename()).absolutePath()).relativeFilePath(resolved);
+    else if (pathType->currentIndex() == 2)
+        stored = QFileInfo(resolved).fileName();
+    block->setXref(stored, rbOverlay->isChecked());
+    refresh();
+
+    double fac = 1.0;
+    bool okF = false;
+    fac = factVal->text().toDouble(&okF);
+    if (!okF || fac == 0.0) fac = 1.0;
+
+    LC_ActionBlockInsert::AlcoPreset& pr = LC_ActionBlockInsert::alcoPreset();
+    pr = LC_ActionBlockInsert::AlcoPreset();
+    pr.active = true;
+    pr.scaleX = sx->value() * fac;
+    pr.scaleY = (uniform->isChecked() ? sx->value() : sy->value()) * fac;
+    pr.askScale = scaleOnScreen->isChecked();
+    pr.angleDeg = ang->value();
+    pr.askAngle = rotOnScreen->isChecked();
+    pr.pointOnScreen = ptOnScreen->isChecked();
+    pr.px = px->value();
+    pr.py = py->value();
+    if (message) {
+        message(pr.pointOnScreen
+                    ? tr("Riferimento \"%1\" allegato. Specificare il punto di inserimento.").arg(block->getName())
+                    : tr("Riferimento \"%1\" allegato.").arg(block->getName()));
+    }
     if (insertBlock) insertBlock(block);
+    pr.active = false;
 }

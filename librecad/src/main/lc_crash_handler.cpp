@@ -36,6 +36,8 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#include <shlobj.h>
+#pragma comment(lib, "Shell32.lib")
 #include <DbgHelp.h>
 #ifdef _MSC_VER
 #pragma comment(lib, "DbgHelp.lib")
@@ -67,16 +69,29 @@ LONG WINAPI windowsCrashHandler(EXCEPTION_POINTERS* pExceptionInfo)
     HANDLE hProcess = GetCurrentProcess();
     SymInitialize(hProcess, nullptr, TRUE);
 
+    // ALCOCAD: il rapporto va sul Desktop (in "ALCOCAD prove" se esiste),
+    // perche' la cartella del programma di solito non e' scrivibile.
     char crashFileName[MAX_PATH];
-    GetModuleFileNameA(nullptr, crashFileName, MAX_PATH);
-    strcat_s(crashFileName, MAX_PATH, ".crash.log");
+    char desk[MAX_PATH] = {0};
+    if (SUCCEEDED(SHGetFolderPathA(nullptr, CSIDL_DESKTOPDIRECTORY, nullptr, 0, desk))) {
+        char sub[MAX_PATH];
+        strcpy_s(sub, MAX_PATH, desk);
+        strcat_s(sub, MAX_PATH, "\\ALCOCAD prove");
+        const DWORD attr = GetFileAttributesA(sub);
+        if (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY)) strcpy_s(desk, MAX_PATH, sub);
+        strcpy_s(crashFileName, MAX_PATH, desk);
+        strcat_s(crashFileName, MAX_PATH, "\\ALCOCAD_crash.log");
+    } else {
+        GetModuleFileNameA(nullptr, crashFileName, MAX_PATH);
+        strcat_s(crashFileName, MAX_PATH, ".crash.log");
+    }
 
     FILE* pFile = nullptr;
     fopen_s(&pFile, crashFileName, "w");
 
     if (pFile != nullptr) {
         fprintf(pFile, "=========================================\n");
-        fprintf(pFile, "LibreCAD Crash Report\n");
+        fprintf(pFile, "ALCOCAD Crash Report\n");
         // fprintf(pFile, "Version: %s\n", XSTR(LC_VERSION));
         fprintf(pFile, "=========================================\n\n");
 
@@ -374,7 +389,7 @@ void posixSignalHandler(int sig, siginfo_t* info, [[maybe_unused]] void* context
                   0600);
     if (fd >= 0) {
         writeStr(fd, "=========================================\n"
-                     "LibreCAD Crash Report\n"
+                     "ALCOCAD Crash Report\n"
                      "=========================================\n\n");
 
         writeStr(fd, "Crash Time (epoch s.us): ");

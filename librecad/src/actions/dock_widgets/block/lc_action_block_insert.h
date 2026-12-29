@@ -58,6 +58,19 @@ public:
     void setColumnSpacing(double cs) const;
     double getRowSpacing() const;
     void setRowSpacing(double rs) const;
+
+    /** ALCOCAD: valori scelti nella finestra "Attacca riferimento esterno",
+     *  usati dal prossimo inserimento (una sola volta). */
+    struct AlcoPreset {
+        bool active = false;
+        double scaleX = 1.0, scaleY = 1.0;
+        double angleDeg = 0.0;
+        bool pointOnScreen = true;
+        double px = 0.0, py = 0.0;
+        bool askScale = false;
+        bool askAngle = false;
+    };
+    static AlcoPreset& alcoPreset();
 protected:
     /**
  * Action States.
@@ -77,6 +90,11 @@ protected:
     std::unique_ptr<RS_InsertData> m_data;
     /** Last status before entering option. */
     Status m_lastStatus = SetUndefined;
+    bool m_alcoPresetUsed = false;
+    bool m_alcoAskScale = false;
+    bool m_alcoAskAngle = false;
+    bool m_alcoAfterPoint = false;   ///< punto gia' preso, si chiedono scala/rotazione
+    void alcoContinueAfterPoint();
     RS2::CursorType doGetMouseCursor(int status) override;
     void onMouseLeftButtonRelease(int status, const LC_MouseEvent* e) override;
     void onMouseRightButtonRelease(int status, const LC_MouseEvent* e) override;

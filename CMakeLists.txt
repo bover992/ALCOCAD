@@ -52,6 +52,9 @@ if (MSVC)
     #    add_compile_options(/bigobj)
     #    add_compile_options(/Zi /MT /EHsc /Oy- /Ob0)
     #    add_compile_options(/Zi)
+    # ALCOCAD: simboli di debug (PDB) per avere nomi di funzione nei rapporti di crash.
+    add_compile_options($<$<CONFIG:Release>:/Zi>)
+    add_link_options($<$<CONFIG:Release>:/DEBUG> $<$<CONFIG:Release>:/OPT:REF> $<$<CONFIG:Release>:/OPT:ICF>)
 endif ()
 
 # Suppress WrapVulkanHeaders warning
