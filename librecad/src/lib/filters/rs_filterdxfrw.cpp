@@ -16893,6 +16893,7 @@ bool RS_FilterDXFRW::prepareDwgFieldWritePlan() {
   plan.fieldRecordCount = metadata.fields().size();
   plan.fieldListRecordCount = metadata.fieldLists().size();
 
+  std::set<std::uint32_t> alcoSkippedFields;
   for (std::size_t index = 0; index < metadata.fields().size(); ++index) {
     const auto &record = metadata.fields()[index];
     if (record.replayState !=
@@ -16908,14 +16909,46 @@ bool RS_FilterDXFRW::prepareDwgFieldWritePlan() {
         metadata.authorizeDwgFieldSource(record).status;
     candidate.payload = fieldFromMetadata(record);
     if (!canWriteDwgFieldRecord(metadata, record, candidate.payload,
-                                plan.version) ||
-        !plan.fieldCandidateIndexes
+                                plan.version)) {
+      // ALCOCAD: un campo che non si sa riscrivere si tralascia (il testo
+      // resta col valore gia' calcolato) invece di rinunciare al DWG.
+      RS_DEBUG->print(RS_Debug::D_WARNING,
+                      "ALCOCAD: DWG FIELD 0x%X tralasciato", record.handle);
+      alcoSkippedFields.insert(record.handle);
+      continue;
+    }
+    if (!plan.fieldCandidateIndexes
              .emplace(record.handle, plan.fieldCandidates.size())
              .second) {
       plan.valid = false;
       break;
     }
     plan.fieldCandidates.push_back(std::move(candidate));
+  }
+  if (plan.valid && !alcoSkippedFields.empty()) {
+    bool changed = true;
+    while (changed) {
+      changed = false;
+      for (std::size_t i = 0; i < plan.fieldCandidates.size(); ++i) {
+        const auto &ch = plan.fieldCandidates[i].payload.m_childHandles;
+        const bool bad = std::any_of(ch.cbegin(), ch.cend(), [&](std::uint32_t c) {
+          return alcoSkippedFields.count(c) != 0 ||
+                 (c != DRW::NoHandle && plan.fieldCandidateIndexes.count(c) == 0);
+        });
+        if (bad) {
+          alcoSkippedFields.insert(plan.fieldCandidates[i].sourceHandle);
+          plan.fieldCandidates.erase(plan.fieldCandidates.begin() +
+                                     static_cast<std::ptrdiff_t>(i));
+          changed = true;
+          break;
+        }
+      }
+      if (changed) {
+        plan.fieldCandidateIndexes.clear();
+        for (std::size_t i = 0; i < plan.fieldCandidates.size(); ++i)
+          plan.fieldCandidateIndexes.emplace(plan.fieldCandidates[i].sourceHandle, i);
+      }
+    }
   }
   if (plan.valid) {
     for (auto &candidate : plan.fieldCandidates) {
@@ -16992,8 +17025,9 @@ bool RS_FilterDXFRW::prepareDwgFieldWritePlan() {
       candidate.payload = fieldListFromMetadata(record);
       if (!canWriteDwgFieldListRecord(metadata, record, candidate.payload,
                                       plan.version)) {
-        plan.valid = false;
-        break;
+        RS_DEBUG->print(RS_Debug::D_WARNING,
+                        "ALCOCAD: DWG FIELDLIST 0x%X tralasciato", record.handle);
+        continue;
       }
       // Each member is a soft pointer to a FIELD. A member that resolves to
       // an emitted FIELD candidate is written as such. A member that names
@@ -17045,6 +17079,10 @@ bool RS_FilterDXFRW::prepareDwgFieldWritePlan() {
           continue;
         const auto field = plan.fieldCandidateIndexes.find(fieldHandle);
         if (field == plan.fieldCandidateIndexes.cend()) {
+          if (alcoSkippedFields.count(fieldHandle) != 0) {
+            candidate.memberDropped[ordinal] = true;
+            continue;
+          }
           if (!isDanglingMember(fieldHandle, ordinal)) {
             plan.valid = false;
             break;
@@ -18959,7 +18997,8 @@ void RS_FilterDXFRW::writeDwgClasses() {
         static const std::set<std::string> kHeaderDicts = {
             "ACAD_LAYOUT", "ACAD_PLOTSETTINGS", "ACAD_PLOTSTYLENAME",
             "ACAD_MATERIAL", "ACAD_COLOR", "ACAD_VISUALSTYLE",
-            "ACAD_MLINESTYLE"};
+            "ACAD_MLINESTYLE", "ACAD_SCALELIST", "ACAD_MLEADERSTYLE",
+            "ACAD_TABLESTYLE", "AcDbVariableDictionary"};
         if (kHeaderDicts.count(e.name) == 0 || e.handle == 0 ||
             dictHandles.count(e.handle) == 0)
           continue;
@@ -31476,10 +31515,10 @@ void RS_FilterDXFRW::writeEntity(RS_Entity *e) {
   const bool failedBefore = isDwgWrite && m_writeFailed;
   const std::size_t successfulWritesBefore =
       isDwgWrite ? m_dwgW->getSuccessfulEntityWriteCount() : 0;
-  const auto identityCheckpoint =
-      isDwgWrite ? checkpointDwgWriteIdentity()
-                 : RS_FilterDXFRW_DwgWriteIdentityRegistry::
-                       DwgWriteIdentityCheckpoint{};
+  // ALCOCAD: niente copia completa del registro per ogni entita' (rendeva
+  // il salvataggio DWG quadratico: minuti su disegni grandi). Un errore fa
+  // comunque fallire tutto il salvataggio, quindi non serve ripristinare.
+
 #endif
   switch (e->rtti()) {
   case RS2::EntityPoint:
@@ -31582,14 +31621,14 @@ void RS_FilterDXFRW::writeEntity(RS_Entity *e) {
     if (production == DwgEntityProductionResult::SelfCommittedCompound) {
       if (failedBefore || m_writeFailed ||
           m_dwgW->getSuccessfulEntityWriteCount() <= successfulWritesBefore) {
-        restoreDwgWriteIdentity(identityCheckpoint);
+        /* ALCOCAD: errore fatale, nessun ripristino */
         rollbackDwgEntityWrite(e);
         ALCO_FAIL();
       }
       return;
     }
     if (production == DwgEntityProductionResult::Failed) {
-      restoreDwgWriteIdentity(identityCheckpoint);
+      /* ALCOCAD: errore fatale, nessun ripristino */
       rollbackDwgEntityWrite(e);
       ALCO_FAIL();
       return;
@@ -31601,14 +31640,14 @@ void RS_FilterDXFRW::writeEntity(RS_Entity *e) {
           m_dwgW->getLastSuccessfulEntityHandle();
       if (!recordDwgEntityFrame(outputHandle)) {
         (void)m_dwgW->rollbackLastDwgObjectWrite(false);
-        restoreDwgWriteIdentity(identityCheckpoint);
+        /* ALCOCAD: errore fatale, nessun ripristino */
         rollbackDwgEntityWrite(e);
         ALCO_FAIL();
         return;
       }
       if (!commitDwgEntityWrite(e)) {
         (void)m_dwgW->rollbackLastDwgObjectWrite(false);
-        restoreDwgWriteIdentity(identityCheckpoint);
+        /* ALCOCAD: errore fatale, nessun ripristino */
         rollbackDwgEntityWrite(e);
         RS_DEBUG->print(RS_Debug::D_WARNING, "ALCOFAIL commit entity rtti=%d src=0x%X", (int)e->rtti(), (unsigned)e->sourceHandle());
         ALCO_FAIL();
@@ -31617,7 +31656,7 @@ void RS_FilterDXFRW::writeEntity(RS_Entity *e) {
       if (e->sourceHandle() == 0 &&
           !commitDwgGeneratedEntityWrite(outputHandle)) {
         (void)m_dwgW->rollbackLastDwgObjectWrite(false);
-        restoreDwgWriteIdentity(identityCheckpoint);
+        /* ALCOCAD: errore fatale, nessun ripristino */
         rollbackDwgEntityWrite(e);
         ALCO_FAIL();
         return;
@@ -31627,7 +31666,7 @@ void RS_FilterDXFRW::writeEntity(RS_Entity *e) {
       // reference check latches m_writeFailed. Remove that frame before
       // the next callback can observe it.
       (void)m_dwgW->rollbackLastDwgObjectWrite(false);
-      restoreDwgWriteIdentity(identityCheckpoint);
+      /* ALCOCAD: errore fatale, nessun ripristino */
       rollbackDwgEntityWrite(e);
       ALCO_FAIL();
     } else {

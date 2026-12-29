@@ -645,6 +645,7 @@ private:
     std::vector<std::uint32_t> m_paperSpaceEntityHandles;
     std::vector<std::uint32_t> m_modelSpaceInsertHandles;
     std::vector<std::uint32_t> m_paperSpaceInsertHandles;
+    std::map<std::uint32_t, std::uint32_t> m_alcoLayoutByBlockRecord; // ALCOCAD
 };
 
 #endif // DWGWRITER15_H

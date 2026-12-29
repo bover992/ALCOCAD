@@ -642,7 +642,7 @@ bool dwgWriter15::emitControlObject(
     body.putBitShort(0);   // extDataSize
     body.putBitLong(0);    // numReactors
     if (m_version > DRW::AC1015)
-        body.putBit(0);    // xDictFlag
+        body.putBit(1);    // ALCOCAD: nessun dizionario esteso, come AutoCAD
     if (m_version > DRW::AC1024)
         body.putBit(0);    // Have binary data (AC1027+)
     if (!writeControlEntryCount(body, typeCode, numEntries))
@@ -657,9 +657,19 @@ bool dwgWriter15::emitControlObject(
         hdlBuf = &m_objectHandles;
     }
     hdlBuf->putHandle(makeSoftPointer(0));
-    hdlBuf->putHandle(makeHardOwner(0));
-    for (std::uint32_t child : childHandles)
-        hdlBuf->putHandle(makeSoftOwner(child));
+    if (m_version <= DRW::AC1015)
+        hdlBuf->putHandle(makeHardOwner(0));
+    // ALCOCAD: BYBLOCK/BYLAYER (LTYPE) e *Model_Space/*Paper_Space (BLOCK)
+    // stanno in fondo all'elenco con codice 3, come in AutoCAD.
+    const bool tailHard = typeCode == DRW::DwgLTypeControlObjectType
+        || typeCode == DRW::DwgBlockControlObjectType;
+    for (std::size_t i = 0; i < childHandles.size(); ++i) {
+        const std::uint32_t child = childHandles[i];
+        if (tailHard && i + 2 >= childHandles.size() && i >= numEntries)
+            hdlBuf->putHandle(makeHardOwner(child));
+        else
+            hdlBuf->putHandle(makeSoftOwner(child));
+    }
     finishObject();
     if (objectWriteFailed())
         return false;
@@ -1278,7 +1288,13 @@ bool dwgWriter15::emitBlockRecord(std::uint32_t handle,
     hdlBuf->putHandle(makeHardOwner(endBlockHandle)); // ENDBLK entity
     for (std::uint32_t insertHandle : insertHandles)
         hdlBuf->putHandle(makeSoftPointer(insertHandle));
-    hdlBuf->putHandle(makeHardPointer(0));            // layoutH null
+    {
+        // ALCOCAD: il record del blocco di Modello/Layout indica il suo
+        // LAYOUT, come in AutoCAD (senza, AutoCAD perde i layout).
+        const auto lay = m_alcoLayoutByBlockRecord.find(handle);
+        hdlBuf->putHandle(makeHardPointer(
+            lay != m_alcoLayoutByBlockRecord.end() ? lay->second : 0));
+    }
 
     finishObject();
     if (objectWriteFailed())
@@ -1657,6 +1673,12 @@ bool dwgWriter15::emitAppIdRecord(std::uint32_t handle, const DRW_AppId& ai) {
 }
 
 bool dwgWriter15::emitDimstyleRecord(std::uint32_t handle, const DRW_Dimstyle& ds) {
+    // ALCOCAD: AutoCAD scarta uno stile di quota senza stile di testo.
+    if (ds.dimtxstyH.ref == 0) {
+        DRW_Dimstyle fixed = ds;
+        fixed.dimtxstyH.ref = DRW::DwgStandardTextStyleHandle;
+        return emitTableRecord(handle, fixed, DRW::DwgDimStyleObjectType);
+    }
     return emitTableRecord(handle, ds, DRW::DwgDimStyleObjectType);
 }
 
@@ -2592,6 +2614,28 @@ bool dwgWriter15::writeLayout(const DRW_Layout& layout) {
         object.handle = m_handles.next();
     } else {
         m_handles.reserve(object.handle);
+    }
+    {
+        // ALCOCAD: ogni LAYOUT deve indicare il suo blocco (*Model_Space,
+        // *Paper_Space); i layout creati da DXF a volte non lo hanno.
+        std::uint32_t rec = static_cast<std::uint32_t>(object.paperSpaceBlockRecordHandle.ref);
+        if (rec == 0) {
+            std::string n = object.name;
+            for (auto& c : n) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            bool psUsed = false;
+            for (const auto& kv : m_alcoLayoutByBlockRecord)
+                if (kv.first == reservedHandle::BLOCK_PAPER_SPACE) psUsed = true;
+            if (n == "model")
+                rec = reservedHandle::BLOCK_MODEL_SPACE;
+            else if (!psUsed)
+                rec = reservedHandle::BLOCK_PAPER_SPACE;
+            if (rec != 0) {
+                object.paperSpaceBlockRecordHandle.ref = rec;
+                object.paperSpaceBlockRecordHandle.code = DRW::DwgSoftPointer;
+            }
+        }
+        if (rec != 0)
+            m_alcoLayoutByBlockRecord[rec] = object.handle;
     }
     if (!emitLayoutObject(object.handle, object, appIdRefs, layerRefs)) {
         m_objectEedWriteFailure = !object.extData.empty();
@@ -4780,12 +4824,14 @@ bool dwgWriter15::writeDwgObjects() {
     // --- LTYPE section --- (emitted before LAYER so ltypeMap is populated
     // when emitLayerRecord resolves lineType→handle)
     {
+        // ALCOCAD: ordine di AutoCAD: voci (CONTINUOUS + utente), poi
+        // BYBLOCK e BYLAYER.
         std::vector<std::uint32_t> ltypeChildren = {
-            reservedHandle::LTYPE_BYBLOCK,
-            reservedHandle::LTYPE_BYLAYER,
             reservedHandle::LTYPE_CONTINUOUS
         };
         for (auto& p : m_pendingLTypes) ltypeChildren.push_back(p.first);
+        ltypeChildren.push_back(reservedHandle::LTYPE_BYBLOCK);
+        ltypeChildren.push_back(reservedHandle::LTYPE_BYLAYER);
         // numEntries excludes BYBLOCK/BYLAYER phantoms (reader adds +2)
         if (!emitControlObject(
                 DRW::DwgLTypeControlObjectType, reservedHandle::LTYPE_CONTROL,

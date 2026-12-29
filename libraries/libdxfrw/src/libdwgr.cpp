@@ -1299,11 +1299,12 @@ bool dwgRW::writeImpl(DRW_Interface *interface_, DRW::Version ver, bool bin,
     // of entities/blocks/objects into the object stream between
     // writeDwgObjects (control objects + table records) and
     // writeDwgHandles (object map).
-    bool ok = !m_requiredWriteFailure
-        && writer->prepareDwgClassManifest()
-        && writer->writeFileHeaderStub() &&
-              writer->writeDwgHeader() &&
-              writer->writeDwgClasses();
+    bool ok = !m_requiredWriteFailure;
+    const bool alcoDbg = std::getenv("ALCOCAD_FAILDBG") != nullptr;
+    if (ok && !writer->prepareDwgClassManifest()) { ok = false; if (alcoDbg) std::fprintf(stderr, "ALCOWRFAIL manifest\n"); }
+    if (ok && !writer->writeFileHeaderStub()) { ok = false; if (alcoDbg) std::fprintf(stderr, "ALCOWRFAIL stub\n"); }
+    if (ok && !writer->writeDwgHeader()) { ok = false; if (alcoDbg) std::fprintf(stderr, "ALCOWRFAIL header\n"); }
+    if (ok && !writer->writeDwgClasses()) { ok = false; if (alcoDbg) std::fprintf(stderr, "ALCOWRFAIL classes\n"); }
     if (ok)
         writer->freezeDwgClasses();
     if (ok) {
@@ -1347,9 +1348,13 @@ bool dwgRW::writeImpl(DRW_Interface *interface_, DRW::Version ver, bool bin,
             iface->writeAppId();
         if (m_requiredWriteFailure)
             ok = false;
+        if (!ok && alcoDbg) std::fprintf(stderr, "ALCOWRFAIL before objects\n");
         if (ok)
             ok = writer->writeDwgObjects();
+        if (!ok && alcoDbg) std::fprintf(stderr, "ALCOWRFAIL writeDwgObjects\n");
     }
+    if (!ok && std::getenv("ALCOCAD_FAILDBG") != nullptr)
+        std::fprintf(stderr, "ALCOWRFAIL tables/header req=%d\n", m_requiredWriteFailure);
     if (ok) {
         // Caller-driven object-stream content. writeBlocks fires first so the
         // caller can define and populate user blocks. The object callback
@@ -1357,25 +1362,32 @@ bool dwgRW::writeImpl(DRW_Interface *interface_, DRW::Version ver, bool bin,
         // replay records its handle in the owning block list.
         iface->writeBlocks();
         ok = !m_requiredWriteFailure;
+        if (!ok && std::getenv("ALCOCAD_FAILDBG") != nullptr) std::fprintf(stderr, "ALCOWRFAIL blocks\n");
         if (ok)
             iface->writeEntities();
+        if (ok && m_requiredWriteFailure && std::getenv("ALCOCAD_FAILDBG") != nullptr) std::fprintf(stderr, "ALCOWRFAIL entities\n");
         ok = ok && !m_requiredWriteFailure;
         if (ok)
             iface->writeObjects();
+        if (ok && m_requiredWriteFailure && std::getenv("ALCOCAD_FAILDBG") != nullptr) std::fprintf(stderr, "ALCOWRFAIL objects\n");
         ok = ok && !m_requiredWriteFailure;
         if (ok) {
             const bool filterFinalized = iface->finalizeDwgWrite();
-            ok = filterFinalized && !m_requiredWriteFailure
-                && writer->validateDwgClassInstanceCounts()
-                && writer->validateDwgClassInstanceFrames()
-                && !writer->hasEntityEedWriteFailure()
-                && !writer->hasObjectEedWriteFailure()
-                && writer->emitDeferredBlockControl();
+            const bool dbg = std::getenv("ALCOCAD_FAILDBG") != nullptr;
+            ok = filterFinalized && !m_requiredWriteFailure;
+            if (!ok && dbg) std::fprintf(stderr, "ALCOWRFAIL finalize %d %d\n", filterFinalized, m_requiredWriteFailure);
+            if (ok && !writer->validateDwgClassInstanceCounts()) { ok = false; if (dbg) std::fprintf(stderr, "ALCOWRFAIL classcounts\n"); }
+            if (ok && !writer->validateDwgClassInstanceFrames()) { ok = false; if (dbg) std::fprintf(stderr, "ALCOWRFAIL classframes\n"); }
+            if (ok && writer->hasEntityEedWriteFailure()) { ok = false; if (dbg) std::fprintf(stderr, "ALCOWRFAIL entityeed\n"); }
+            if (ok && writer->hasObjectEedWriteFailure()) { ok = false; if (dbg) std::fprintf(stderr, "ALCOWRFAIL objecteed\n"); }
+            if (ok && !writer->emitDeferredBlockControl()) { ok = false; if (dbg) std::fprintf(stderr, "ALCOWRFAIL blockcontrol\n"); }
         }
         if (ok) {
             const bool structureFinalized = iface->finalizeDwgWriteStructure();
             ok = structureFinalized && !m_requiredWriteFailure
                 && writer->validateDwgNamedObjectDictionaryEntries();
+            if (!ok && std::getenv("ALCOCAD_FAILDBG") != nullptr)
+                std::fprintf(stderr, "ALCOWRFAIL structure %d %d\n", structureFinalized, m_requiredWriteFailure);
         }
     }
     if (ok)
@@ -1383,12 +1395,17 @@ bool dwgRW::writeImpl(DRW_Interface *interface_, DRW::Version ver, bool bin,
     const bool handlesOk = ok && writer->writeDwgHandles();
     const bool secondHeaderOk = handlesOk && writer->writeSecondHeader();
     const bool finalOk = secondHeaderOk && writer->finalize();
+    if (std::getenv("ALCOCAD_FAILDBG") != nullptr)
+        std::fprintf(stderr, "ALCOWR stages ok=%d handles=%d second=%d final=%d\n",
+                     ok, handlesOk, secondHeaderOk, finalOk);
     ok = finalOk;
     m_leftOut = writer->leftOut();
     writer.reset();
-    if (ok && !filestr.fail())
+    if (ok && !filestr.fail()) {
         ok = verifier ? output.commitVerified(verifier, context) : output.commit();
-    else
+        if (!ok && std::getenv("ALCOCAD_FAILDBG") != nullptr)
+            std::fprintf(stderr, "ALCOWRFAIL commit/verify\n");
+    } else
         output.abort();
     if (!ok)
         error = DRW::BAD_OPEN;

@@ -14,6 +14,8 @@
 #ifndef DWGWRITER_H
 #define DWGWRITER_H
 
+#include <cstdlib>
+#include <cstdio>
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
@@ -1401,8 +1403,10 @@ public:
     /// Placeholder entries are derived from this bounded 16-bit class range at
     /// emission time rather than retained in the manifest.
     bool prepareDwgClassManifest() {
-        if (m_dwgClassesFrozen || m_hasDwgClassConflict)
+        if (m_dwgClassesFrozen || m_hasDwgClassConflict) {
+            if (std::getenv("ALCOCAD_FAILDBG")) std::fprintf(stderr, "ALCOMAN frozen=%d conflict=%d\n", m_dwgClassesFrozen, m_hasDwgClassConflict);
             return false;
+        }
         std::set<std::uint16_t> classNumbers;
         for (const DwgClassDefinition& definition : m_dwgClassDefinitions) {
             if (definition.m_instanceCount < 0)
@@ -1415,13 +1419,17 @@ public:
         for (const auto& instance : m_rawClassInstanceHandles) {
             const DwgClassDefinition* definition =
                 findDwgClassDefinition(instance.first);
-            if (definition == nullptr || !isDwgClassEnabled(*definition))
+            if (definition == nullptr || !isDwgClassEnabled(*definition)) {
+                if (std::getenv("ALCOCAD_FAILDBG")) std::fprintf(stderr, "ALCOMAN rawclass %u h=0x%X\n", (unsigned)instance.first, (unsigned)instance.second);
                 return false;
+            }
             const auto owner = m_dwgClassInstanceHandleOwners.find(
                 instance.second);
             if (owner == m_dwgClassInstanceHandleOwners.end()
-                || owner->second != instance.first)
+                || owner->second != instance.first) {
+                if (std::getenv("ALCOCAD_FAILDBG")) std::fprintf(stderr, "ALCOMAN owner %u h=0x%X\n", (unsigned)instance.first, (unsigned)instance.second);
                 return false;
+            }
         }
         m_dwgClassManifest = sortedDwgClassDefinitions();
         m_dwgClassManifestPrepared = true;
