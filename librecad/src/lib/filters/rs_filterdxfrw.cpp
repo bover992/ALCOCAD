@@ -17070,6 +17070,16 @@ bool RS_FilterDXFRW::prepareDwgFieldWritePlan() {
     }
   }
 
+  if (!plan.valid && m_alcoTolerantDwg) {
+    // ALCOCAD: in modalita' tollerante i campi (FIELD) non scrivibili si
+    // tralasciano invece di rinunciare a tutto il salvataggio.
+    RS_DEBUG->print(RS_Debug::D_WARNING,
+                    "ALCOCAD: DWG FIELD objects dropped (tolerant mode)");
+    const DRW::Version v = plan.version;
+    plan = DwgFieldWritePlan();
+    plan.version = v;
+    plan.valid = true;
+  }
   plan.frozen = true;
   m_dwgFieldWritePlan = std::move(plan);
   return m_dwgFieldWritePlan.valid;

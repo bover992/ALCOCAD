@@ -150,6 +150,7 @@ class QC_ApplicationWindow : public LC_MDIApplicationWindow {
     void showPropertiesPalette();
     /// ALCOCAD: tavolozza Riferimenti esterni (XRIF); attach = comando ALLEGA.
     void showXrefPalette(bool attach = false);
+    QDockWidget* ensureXrefDock();
     void alcoToggleCleanScreen() { if (m_alcoCleanScreen) m_alcoCleanScreen(); }
     std::function<void()> m_alcoCleanScreen;
     QMenu* createGraphicViewContentMenu(const QMouseEvent* event, QG_GraphicView* view, RS_Entity* entity, const RS_Vector& pos) const;

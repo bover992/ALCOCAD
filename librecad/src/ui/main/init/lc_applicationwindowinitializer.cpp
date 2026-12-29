@@ -25,6 +25,8 @@
 #include <QToolBar>
 #include "lc_applicationwindowinitializer.h"
 
+#include <QTimer>
+
 #include <QApplication>
 #include <QMdiArea>
 #include <QMdiSubWindow>
@@ -94,10 +96,21 @@ void LC_ApplicationWindowInitializer::initApplication(){
     initPropertySheetWidget();
     initDialogFactory();
     initRecentFilesList();
+    m_appWin->ensureXrefDock(); // ALCOCAD: esiste prima del ripristino della disposizione
     m_appWin->initializeDockLayout();
     m_appWin->initSettings();
     loadCmdWidgetVariablesFile();
     initAutoSaveTimer();
+    {
+        // ALCOCAD: disposizione e impostazioni salvate ogni minuto, cosi'
+        // restano anche se il programma si chiude male.
+        auto* settingsTimer = new QTimer(m_appWin);
+        settingsTimer->setInterval(60000);
+        QObject::connect(settingsTimer, &QTimer::timeout, m_appWin, [win = m_appWin]() {
+            win->storeSettings();
+        });
+        settingsTimer->start();
+    }
     updateCommandsAlias();
     initPlugins();
     m_appWin->showStatusMessage(qApp->applicationName() + " Ready", 2000);

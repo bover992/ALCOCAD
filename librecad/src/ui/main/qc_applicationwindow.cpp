@@ -1992,6 +1992,12 @@ bool QC_ApplicationWindow::newDrawingFromTemplate(const QString& fileName, QC_MD
                 // indicate that loading is completed so we could update default dim style from vars
                 graphic->onLoadingCompleted();
             }
+            // ALCOCAD: la griglia dei nuovi disegni segue l'ultima scelta.
+            if (LC_GET_ONE_BOOL("ALCOCAD", "GridRemembered", false)) {
+                graphic->setGridOn(!LC_GET_ONE_BOOL("Defaults", "GridOffForNewDrawing", false));
+                graphic->setModified(false);
+                updateGrids();
+            }
             emit gridChanged(graphic->isGridOn());
         }
     }
@@ -2692,6 +2698,8 @@ void QC_ApplicationWindow::slotViewGrid(const bool toggle) {
         if (g != nullptr) {
             g->setGridOn(toggle);
             g->getSelection()->fireSelectionChanged();
+            LC_SET_ONE("Defaults", "GridOffForNewDrawing", !toggle);
+            LC_SET_ONE("ALCOCAD", "GridRemembered", true);
         }
     }
     updateGrids();
@@ -3347,6 +3355,18 @@ void QC_ApplicationWindow::fireWorkspacesChanged() {
 
 // ALCOCAD: tavolozza "Riferimenti esterni" (XRIF) e comando ALLEGA.
 void QC_ApplicationWindow::showXrefPalette(bool attach) {
+    QDockWidget* dock = ensureXrefDock();
+    auto* palette = dock->findChild<LC_XrefPalette*>(QStringLiteral("xref_palette"));
+    m_requestedDockVisibility.insert(dock->objectName(), true);
+    dock->show();
+    dock->raise();
+    if (palette != nullptr) {
+        palette->refresh();
+        if (attach) palette->attachDwg();
+    }
+}
+
+QDockWidget* QC_ApplicationWindow::ensureXrefDock() {
     auto* dock = findChild<QDockWidget*>(QStringLiteral("xref_dockwidget"));
     LC_XrefPalette* palette = nullptr;
     if (dock == nullptr) {
@@ -3386,13 +3406,7 @@ void QC_ApplicationWindow::showXrefPalette(bool attach) {
             if (dock->isVisible()) palette->refresh();
         });
         timer->start();
-    } else {
-        palette = dock->findChild<LC_XrefPalette*>(QStringLiteral("xref_palette"));
+        dock->hide();
     }
-    dock->show();
-    dock->raise();
-    if (palette != nullptr) {
-        palette->refresh();
-        if (attach) palette->attachDwg();
-    }
+    return dock;
 }
