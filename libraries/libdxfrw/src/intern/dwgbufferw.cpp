@@ -482,14 +482,11 @@ void dwgBufferW::putUCSText(const std::string& utf8) {
             units.push_back(static_cast<std::uint16_t>(0xDC00 | (cp & 0x3FF)));
         }
     }
-    // The TU length is a 16-bit BS count and includes the terminating zero
-    // code unit for non-empty strings.
-    if (!units.empty()) {
-        if (units.size() > 0xFFFEu) {
-            m_good = false;
-            return;
-        }
-        units.push_back(0);
+    // ALCOCAD: come AutoCAD (verificato su DWG 2018 di AutoCAD LT 2027) la
+    // lunghezza TU conta solo i caratteri, senza zero finale.
+    if (units.size() > 0xFFFFu) {
+        m_good = false;
+        return;
     }
     const size_t n = units.size();
     putBitShort(static_cast<std::uint16_t>(n));
