@@ -222,6 +222,65 @@ static_assert(dwgTypedClassRowsAreWellFormed(),
               "collide and are remapped at registration)");
 
 
+// ALCOCAD: attributi delle classi come li scrive AutoCAD LT 2027 in un DWG 2018
+// (nome applicazione, flag proxy, versione e manutenzione della classe).
+struct AlcoAcadClassAttr { const char* cpp; const char* app; const char* dxf; std::uint16_t proxy; std::int32_t ver; std::int32_t maint; };
+inline const AlcoAcadClassAttr* alcoAcadClassAttr(const std::string& cpp) {
+    static const AlcoAcadClassAttr kRows[] = {
+        {"AcDbArcDimension", "ObjectDBX Classes", "ARC_DIMENSION", 0x401, 25, 20},
+        {"AcDbMLeader", "ACDB_MLEADER_CLASS", "MULTILEADER", 0x401, 33, 427},
+        {"AcDbHelix", "ObjectDBX Classes", "HELIX", 0xfff, 26, 0},
+        {"AcDbPlotSettings", "ObjectDBX Classes", "PLOTSETTINGS", 0x0, 22, 42},
+        {"AcDbMLeaderStyle", "ACDB_MLEADERSTYLE_CLASS", "MLEADERSTYLE", 0xfff, 33, 427},
+        {"AcDbMaterial", "ObjectDBX Classes", "MATERIAL", 0x481, 23, 14},
+        {"AcDbScale", "ObjectDBX Classes", "SCALE", 0x481, 27, 1},
+        {"AcDbDictionaryVar", "ObjectDBX Classes", "DICTIONARYVAR", 0x0, 20, 0},
+        {"AcDbDictionaryWithDefault", "ObjectDBX Classes", "ACDBDICTIONARYWDFLT", 0x0, 22, 42},
+        {"AcDbMPolygon", "AcMPolygonObj15", "MPOLYGON", 0x401, 0, 0},
+        {"AcDbRadialDimensionLarge", "ObjectDBX Classes", "LARGE_RADIAL_DIMENSION", 0x401, 25, 20},
+        {"AcDbSubDMesh", "ObjectDBX Classes", "MESH", 0x0, 29, 0},
+        {"AcDbRText", "EXPRESS", "RTEXT", 0x401, 0, 0},
+        {"AcDbArcAlignedText", "EXPRESS", "ARCALIGNEDTEXT", 0x401, 0, 0},
+        {"AcDbPdfReference", "ObjectDBX Classes", "PDFUNDERLAY", 0xfff, 26, 0},
+        {"AcDbDgnReference", "ObjectDBX Classes", "DGNUNDERLAY", 0x481, 26, 0},
+        {"AcDbDwfReference", "ObjectDBX Classes", "DWFUNDERLAY", 0x481, 26, 0},
+        {"AcDbRasterImageDefReactor", "ISM", "IMAGEDEF_REACTOR", 0x1, 20, 0},
+        {"AcDbPointCloudDef", "ObjectDBX Classes", "POINTCLOUDDEFINITION", 0x401, 0, 0},
+        {"AcDbPointCloudDefEx", "ObjectDBX Classes", "POINTCLOUDDEFINITIONEX", 0x401, 0, 0},
+        {"AcDbPointCloudDefReactor", "ObjectDBX Classes", "POINTCLOUDDEFREACTOR", 0x401, 0, 0},
+        {"AcDbPointCloudDefReactorEx", "ObjectDBX Classes", "POINTCLOUDDEFREACTOREX", 0x401, 0, 0},
+        {"AcDbNavisworksModelDef", "ObjectDBX Classes", "NAVISWORKSMODELDEF", 0x401, 0, 0},
+        {"AcDbPointCloudColorMap", "ObjectDBX Classes", "POINTCLOUDCOLORMAP", 0x401, 0, 0},
+        {"AcDbNavisworksModel", "ACTION", "NAVISWORKSMODEL", 0x401, 0, 0},
+        {"AcDbCamera", "ACAD", "CAMERA", 0x401, 0, 0},
+        {"AcDbSunStudy", "SCENEOE", "SUNSTUDY", 0x401, 0, 0},
+        {"AcDbRenderEntry", "SCENEOE", "RENDERENTRY", 0x400, 33, 427},
+        {"AcDbRenderEnvironment", "SCENEOE", "RENDERENVIRONMENT", 0x400, 33, 427},
+        {"AcDbRenderGlobal", "SCENEOE", "RENDERGLOBAL", 0x400, 33, 427},
+        {"AcDbMotionPath", "SCENEOE", "ACDBMOTIONPATH", 0x0, 27, 0},
+        {"AcDbCurvePath", "SCENEOE", "ACDBCURVEPATH", 0x0, 27, 0},
+        {"AcDbPointPath", "SCENEOE", "ACDBPOINTPATH", 0x0, 27, 0},
+        {"AcDbObjectPtr", "ObjectDBX Classes", "OBJECT_PTR", 0x401, 0, 0},
+        {"AcDbRenderSettings", "SCENEOE", "RENDERSETTINGS", 0x400, 33, 427},
+        {"AcDbMentalRayRenderSettings", "SCENEOE", "MENTALRAYRENDERSETTINGS", 0x400, 33, 427},
+        {"AcDbRapidRTRenderSettings", "ObjectDBX Classes", "RAPIDRTRENDERSETTINGS", 0x400, 33, 427},
+        {"AcDbPartialViewingIndex", "ObjectDBX Classes", "PARTIAL_VIEWING_INDEX", 0x401, 0, 0},
+        {"AcDbVisualStyle", "ObjectDBX Classes", "VISUALSTYLE", 0xfff, 26, 0},
+        {"_3DLINE", "ACTION", "3DLINE", 0x401, 0, 0},
+        {"AcDbColor", "ObjectDBX Classes", "DBCOLOR", 0x0, 23, 14},
+        {"AcDbSection", "ObjectDBX Classes", "SECTIONOBJECT", 0x401, 26, 0},
+        {"AcDbTableStyle", "ObjectDBX Classes", "TABLESTYLE", 0xfff, 25, 20},
+        {"AcDbSectionViewStyle", "ObjectDBX Classes", "ACDBSECTIONVIEWSTYLE", 0x401, 27, 50},
+        {"AcDbDetailViewStyle", "ObjectDBX Classes", "ACDBDETAILVIEWSTYLE", 0x401, 33, 427},
+        {"AcDbSectionManager", "ObjectDBX Classes", "SECTION_MANAGER", 0x400, 26, 0},
+        {"ExAcXREFPanelObject", "EXAC_ESW", "EXACXREFPANELOBJECT", 0x401, 33, 427},
+        {"AcDbImpNonPersistentObjectsCollection", "ObjectDBX Classes", "NPOCOLLECTION", 0x481, 26, 0},
+    };
+    for (const auto& r : kRows)
+        if (cpp == r.cpp) return &r;
+    return nullptr;
+}
+
 class dwgWriter {
 public:
     /// Construct around an output stream and a populated header.
@@ -1880,11 +1939,23 @@ protected:
         return maxClass;
     }
 
-    bool writeDwgClassDefinition(const DwgClassDefinition& definition,
+    bool writeDwgClassDefinition(const DwgClassDefinition& sourceDefinition,
                                  dwgBufferW *dataBuf,
                                  dwgBufferW *stringBuf) const {
         if (dataBuf == nullptr)
             return false;
+        DwgClassDefinition definition = sourceDefinition;
+        if (m_version > DRW::AC1015 && definition.m_dwgVersion == 0
+            && definition.m_maintenanceVersion == 0
+            && std::getenv("ALCOCAD_RAW_CLASSES") == nullptr) {
+            if (const AlcoAcadClassAttr* a = alcoAcadClassAttr(definition.m_className)) {
+                definition.m_appName = a->app;
+                definition.m_recordName = a->dxf;
+                definition.m_proxyFlag = a->proxy;
+                definition.m_dwgVersion = a->ver;
+                definition.m_maintenanceVersion = a->maint;
+            }
+        }
         dwgBufferW *textBuf = stringBuf != nullptr ? stringBuf : dataBuf;
         dataBuf->putBitShort(definition.m_classNum);
         dataBuf->putBitShort(definition.m_proxyFlag);

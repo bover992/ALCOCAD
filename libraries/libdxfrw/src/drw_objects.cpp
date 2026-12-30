@@ -20,6 +20,7 @@
 #include <type_traits>
 #include <vector>
 #include "drw_objects.h"
+#include "intern/alco_visualstyles.inc"
 #include "intern/dxfreader.h"
 #include "intern/dxfparserlimits.h"
 #include "intern/dxfwriter.h"
@@ -24157,6 +24158,43 @@ bool DRW_VisualStyle::encodeDwg(DRW::Version version, dwgBufferW *buf,
     const auto putIsolines = [](dwgBufferW *target, int value) {
         target->putBitLong(value);
     };
+
+    // ALCOCAD: per gli stili predefiniti senza corpo letto da DWG si scrive
+    // la sequenza esatta di AutoCAD (2013+).
+    if ((version >= DRW::AC1027 || version == DRW::AC1018) && !m_bodyDecoded
+        && std::getenv("ALCOCAD_NO_ACAD_VS") == nullptr) {
+        const std::string key = desc.empty() ? name : desc;
+        const AlcoVsStyle* styles = version >= DRW::AC1027 ? kAlcoVsStyles2018 : kAlcoVsStyles2004;
+        const std::size_t nStyles = version >= DRW::AC1027
+            ? sizeof(kAlcoVsStyles2018) / sizeof(kAlcoVsStyles2018[0])
+            : sizeof(kAlcoVsStyles2004) / sizeof(kAlcoVsStyles2004[0]);
+        for (std::size_t si = 0; si < nStyles; ++si) {
+            const AlcoVsStyle& st = styles[si];
+            if (key != st.name)
+                continue;
+            for (int i = 0; i < st.count; ++i) {
+                const AlcoVsTok& t = st.toks[i];
+                switch (t.t) {
+                case 'T': sb->putVariableText(version, std::string(t.s)); break;
+                case 'L': buf->putBitLong(static_cast<std::int32_t>(t.i)); break;
+                case 'S': buf->putBitShort(static_cast<std::uint16_t>(t.i)); break;
+                case 'D': buf->putBitDouble(t.d); break;
+                case 'B': buf->putBit(t.i ? 1 : 0); break;
+                case 'C': buf->putRawChar8(static_cast<std::uint8_t>(t.i)); break;
+                case 'M':
+                    buf->putBitShort(static_cast<std::uint16_t>(t.i));
+                    buf->putBitLong(static_cast<std::int32_t>(t.rgb));
+                    buf->putRawChar8(t.fl);
+                    break;
+                default: break;
+                }
+            }
+            putCommonObjectHandlePrefix(
+                hb, static_cast<std::uint32_t>(parentHandle), reactorCount(),
+                extensionDictionaryFlag(), &reactorHandles, xDictHandle);
+            return buf->isGood() && sb->isGood() && hb->isGood();
+        }
+    }
 
     sb->putVariableText(version, desc);
     buf->putBitLong(type);

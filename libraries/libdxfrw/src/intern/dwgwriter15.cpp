@@ -1643,7 +1643,17 @@ bool dwgWriter15::emitViewRecord(std::uint32_t handle, const DRW_View& view) {
     return emitTableRecord(handle, view, DRW::DwgViewObjectType);
 }
 
-bool dwgWriter15::emitVportRecord(std::uint32_t handle, const DRW_Vport& vp) {
+std::uint32_t dwgWriter15::alcoDefaultVisualStyle() const {
+    if (m_version < DRW::AC1027 || m_header == nullptr) return 0;
+    const auto it = m_header->m_dwgDictHandles.find("ALCO_VS_2DWIREFRAME");
+    return it != m_header->m_dwgDictHandles.end() ? it->second : 0;
+}
+
+bool dwgWriter15::emitVportRecord(std::uint32_t handle, const DRW_Vport& vpIn) {
+    // ALCOCAD: la finestra del Modello usa lo stile "2dWireframe" (AutoCAD).
+    DRW_Vport vpFixed = vpIn;
+    if (vpFixed.visualStyleHandle == 0) vpFixed.visualStyleHandle = alcoDefaultVisualStyle();
+    const DRW_Vport& vp = vpFixed;
     return emitTableRecord(handle, vp, DRW::DwgVPortObjectType);
 }
 

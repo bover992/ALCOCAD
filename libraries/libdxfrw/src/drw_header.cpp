@@ -2754,10 +2754,11 @@ bool DRW_Header::encodeDwg(DRW::Version version, dwgBufferW *buf, dwgBufferW *hB
     }
 
     // -------- Unknown 4 BDs (parseDwg:1789-1792) ----------------------------
-    buf->putBitDouble(0.0);
-    buf->putBitDouble(0.0);
-    buf->putBitDouble(0.0);
-    buf->putBitDouble(0.0);
+    // ALCOCAD: valori fissi che AutoCAD controlla (UXDWG, UXLENI, UXLENO, UXAREA).
+    buf->putBitDouble(412148564080.0);
+    buf->putBitDouble(1.0);
+    buf->putBitDouble(1.0);
+    buf->putBitDouble(1.0);
 
     // -------- 4 CP8 string unknowns (parseDwg:1793-1798) --------------------
     // Gated on `version < AC1021` (2007-).  R2000/R2004 hits this branch.

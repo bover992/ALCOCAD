@@ -19007,9 +19007,12 @@ void RS_FilterDXFRW::writeDwgClasses() {
             rm != m_dwgWriteHandleRemap.end() ? rm->second : e.handle;
         m_dwgW->registerDwgNamedObjectDictionaryEntry(e.name, out);
         // ALCOCAD: materiale "Global" e stile di stampa "Normal" per i layer.
-        if (e.name == "ACAD_MATERIAL" || e.name == "ACAD_PLOTSTYLENAME") {
-          const char *want = e.name == "ACAD_MATERIAL" ? "Global" : "Normal";
-          const char *hint = e.name == "ACAD_MATERIAL" ? "ALCO_MAT_GLOBAL" : "ALCO_PS_NORMAL";
+        if (e.name == "ACAD_MATERIAL" || e.name == "ACAD_PLOTSTYLENAME"
+            || e.name == "ACAD_VISUALSTYLE") {
+          const char *want = e.name == "ACAD_MATERIAL" ? "Global"
+              : e.name == "ACAD_VISUALSTYLE" ? "2dWireframe" : "Normal";
+          const char *hint = e.name == "ACAD_MATERIAL" ? "ALCO_MAT_GLOBAL"
+              : e.name == "ACAD_VISUALSTYLE" ? "ALCO_VS_2DWIREFRAME" : "ALCO_PS_NORMAL";
           const auto scan = [&](const auto &list) {
             for (const auto &sub : list) {
               if (sub.handle != e.handle)

@@ -5609,8 +5609,10 @@ bool DRW_Block::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t b
     if (!isEnd) {
         (strBuf ? strBuf : buf)->putVariableText(version, name);
     }
-    if (version > DRW::AC1018) {
-        buf->putBit(0);  // unknown bit (R2007+: always 0 for our output)
+    // ALCOCAD: AutoCAD 2018 non scrive questo bit (l'oggetto risultava
+    // "letto in modo improprio"); lo teniamo solo per il 2007.
+    if (version == DRW::AC1021) {
+        buf->putBit(0);
     }
     return encodeDwgEntHandle(version, buf, handleBuf);
 }
