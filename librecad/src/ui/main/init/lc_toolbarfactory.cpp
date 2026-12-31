@@ -276,7 +276,8 @@ void LC_ToolbarFactory::createStandardToolbars(){
     for (QComboBox* box : pen->findChildren<QComboBox*>()) {
         box->setFixedHeight(22);
     }
-    ribbon->addWidgetPanel(0, tr("Proprietà oggetto"), pen);
+    pen->setMinimumHeight(74);
+    ribbon->addWidgetPanel(0, tr("Proprietà"), pen);
     // Layer: menu a tendina del layer corrente, come in AutoCAD.
     auto* layerCombo = new LC_AcadLayerCombo(m_appWin);
     m_appWin->m_acadLayerCombo = layerCombo;

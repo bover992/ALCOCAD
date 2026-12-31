@@ -38,7 +38,7 @@ bool LC_ActionModifyDelete::doTriggerModifications(LC_DocumentModificationBatch&
 }
 
 void LC_ActionModifyDelete::updateActionPromptForSelection() {
-    updatePromptTRCancel(tr("Select to delete") + getSelectionCompletionHintMsg(),
+    updatePromptTRCancel(tr("Selezionare oggetti"),
                               MOD_SHIFT_AND_CTRL(tr("Select contour"), tr("Delete immediately after selection")));
 }
 

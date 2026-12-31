@@ -103,6 +103,7 @@
 #include "lc_action_modify_move.h"
 #include "lc_action_modify_move_adjust.h"
 #include "lc_action_modify_move_rotate.h"
+#include "lc_action_acad_edit.h"
 #include "lc_action_modify_offset.h"
 #include "lc_action_modify_order.h"
 #include "lc_action_modify_revert_direction.h"
@@ -746,7 +747,7 @@ namespace InnerFactory{
                 return new LC_ActionModifyEntity(ctx);
             }
             case RS2::ActionModifyTrim: {
-                return new LC_ActionModifyTrim(ctx, false);
+                return new LC_ActionAcadTrim(ctx, false);
             }
             case RS2::ActionModifyTrim2: {
                 return new LC_ActionModifyTrim(ctx, true);
@@ -770,7 +771,10 @@ namespace InnerFactory{
                 return new LC_ActionModifyRound(ctx);
             }
             case RS2::ActionModifyOffset: {
-                return new LC_ActionModifyOffset(ctx);
+                return new LC_ActionAcadOffset(ctx);
+            }
+            case RS2::ActionModifyExtendAcad: {
+                return new LC_ActionAcadTrim(ctx, true);
             }
             case RS2::ActionModifyExplodeText: {
                 return new LC_ActionModifyExplodeText(ctx);

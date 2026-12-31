@@ -413,13 +413,13 @@ void LC_ActionDrawDimBaseline::updateActionPrompt() {
     const int status = getStatus();
     switch (status) {
         case SetExtPoint1:
-            updatePromptTRCancel(tr("Select base linear/aligned dimension"), MOD_CTRL(tr("Select distant extension point")));
+            updatePromptTRCancel(tr("Selezionare quota di base"), MOD_CTRL(tr("Select distant extension point")));
             break;
         case SetExtPoint2:
-            updatePromptTRBack(tr("Specify second extension line origin"), isBaseline() && !m_freeBaselineDistance ? MOD_CTRL(tr("Mirror offset direction")): MOD_NONE);
+            updatePromptTRBack(tr("Specificare l'origine della seconda linea di estensione"), isBaseline() && !m_freeBaselineDistance ? MOD_CTRL(tr("Mirror offset direction")): MOD_NONE);
             break;
         case SetDefPoint:
-            updatePromptTRBack(tr("Specify dimension line location"), MOD_SHIFT_LC(tr("Snap to Adjacent Dim")));
+            updatePromptTRBack(tr("Specificare la posizione della linea di quota"), MOD_SHIFT_LC(tr("Snap to Adjacent Dim")));
             break;
         case SetText:
             updatePrompt(tr("Enter dimension text:"));

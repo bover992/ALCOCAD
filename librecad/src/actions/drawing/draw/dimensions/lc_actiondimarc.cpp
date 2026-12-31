@@ -191,10 +191,10 @@ QStringList LC_ActionDimArc::getAvailableCommands(){
 void LC_ActionDimArc::updateActionPrompt(){
     switch (getStatus()) {
         case SetEntity:
-            updatePromptTRCancel(tr("Select arc entity"));
+            updatePromptTRCancel(tr("Selezionare arco"));
             break;
         case SetPos:
-            updatePromptTRBack(tr("Specify dimension arc location"),MOD_SHIFT_FREE_SNAP);
+            updatePromptTRBack(tr("Specificare posizione della quota di lunghezza arco"),MOD_SHIFT_FREE_SNAP);
             break;
         default:
             updatePrompt();

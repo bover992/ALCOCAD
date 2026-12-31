@@ -13,6 +13,7 @@
 #include <QMenu>
 #include <QPainter>
 #include <QPainterPath>
+#include <QToolBar>
 #include <QToolButton>
 #include <QTimer>
 
@@ -29,7 +30,7 @@ QIcon makeIcon(const QString& kind) {
         pm.fill(Qt::transparent);
         QPainter p(&pm);
         p.setRenderHint(QPainter::Antialiasing, true);
-        const QColor c = on ? QColor(0x4a, 0xb4, 0xf0) : QColor(0xc8, 0xcc, 0xd0);
+        const QColor c = on ? QColor(0xff, 0xff, 0xff) : QColor(0xd2, 0xd6, 0xdb);
         QPen pen(c, 3.0);
         p.setPen(pen);
         if (kind == "grid") {
@@ -195,7 +196,7 @@ LC_AcadStatusBar::LC_AcadStatusBar(LC_ActionGroupManager* agm, LC_SnapManager* s
         polar->setMenu(m);
     }
     // Isodraft.
-    m_iso = addButton("iso", "iso", tr("Isodraft"), true);
+    m_iso = addButton("iso", "iso", tr("Disegno assonometrico"), true);
     m_iso->setPopupMode(QToolButton::MenuButtonPopup);
     {
         auto* m = new QMenu(m_iso);
@@ -216,7 +217,7 @@ LC_AcadStatusBar::LC_AcadStatusBar(LC_ActionGroupManager* agm, LC_SnapManager* s
     m_osnap = addButton("osnap", "osnap", tr("Snap al cursore dei punti di riferimento 2D - F3"), true);
     m_osnap->setPopupMode(QToolButton::MenuButtonPopup);
     auto* menu = new QMenu(m_osnap);
-    const QList<QPair<QString, QString>> modes{{"SnapEnd", tr("Finale")},
+    const QList<QPair<QString, QString>> modes{{"SnapEnd", tr("Punto finale")},
                                                {"SnapMiddle", tr("Punto medio")},
                                                {"SnapCenter", tr("Centro")},
                                                {"SnapIntersection", tr("Intersezione")},
@@ -332,11 +333,21 @@ LC_AcadStatusBar::LC_AcadStatusBar(LC_ActionGroupManager* agm, LC_SnapManager* s
         QAction* a = cm->addAction(it.value());
         a->setCheckable(true);
         const QString id = it.key();
-        a->setChecked(LC_GET_ONE_BOOL("StatusBar", "show_" + id, id != "transp" && id != "cycle" && id != "dyn"));
+        a->setChecked(LC_GET_ONE_BOOL("StatusBar", "show_" + id, !QStringList({"transp", "units", "qprops"}).contains(id)));
         connect(a, &QAction::toggled, this, [this, id](bool on) {
             LC_SET_ONE("StatusBar", "show_" + id, on);
             applyVisibility();
         });
+    }
+    {
+        QAction* a = new QAction(tr("Coordinate"), cm);
+        a->setCheckable(true);
+        a->setChecked(LC_GET_ONE_BOOL("StatusBar", "show_coords", false));
+        connect(a, &QAction::toggled, this, [this](bool on) {
+            LC_SET_ONE("StatusBar", "show_coords", on);
+            refreshStates();
+        });
+        cm->insertAction(cm->actions().value(0), a);
     }
     custom->setMenu(cm);
     layout->addWidget(custom);
@@ -395,12 +406,16 @@ void LC_AcadStatusBar::addMenuAction(QMenu* menu, const QString& actionName, con
 void LC_AcadStatusBar::applyVisibility() {
     for (auto it = m_buttons.cbegin(); it != m_buttons.cend(); ++it) {
         const QString id = it.key();
-        it.value()->setVisible(LC_GET_ONE_BOOL("StatusBar", "show_" + id, id != "transp" && id != "cycle" && id != "dyn"));
+        it.value()->setVisible(LC_GET_ONE_BOOL("StatusBar", "show_" + id, !QStringList({"transp", "units", "qprops"}).contains(id)));
     }
 }
 
 void LC_AcadStatusBar::refreshStates() {
     refreshOsnap();
+    if (QWidget* w = window()->findChild<QToolBar*>(QStringLiteral("TBCoordinates"))) {
+        const bool show = LC_GET_ONE_BOOL("StatusBar", "show_coords", false);
+        if (w->isHidden() == show) w->setVisible(show);
+    }
     if (m_dyn != nullptr) m_dyn->setChecked(LC_GET_ONE_BOOL("Widgets", "DynamicInput", true));
     if (m_lweight != nullptr) {
         QAction* a = m_agm != nullptr ? m_agm->getActionByName(QStringLiteral("ViewLinesDraft")) : nullptr;

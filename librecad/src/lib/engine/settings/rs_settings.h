@@ -86,10 +86,10 @@ public:
     static constexpr auto Y_AXIS_COLOR        = "Green";
     static constexpr auto PREVIEW_REF_COLOR   = "Yellow";
     static constexpr auto PREVIEW_REF_HIGHLIGHT_COLOR = "Green";
-    static constexpr auto OVERLAY_BOX_LINE_INVERTED = "#32ff32";
-    static constexpr auto OVERLAY_BOX_FILL_INVERTED = "#09ff09";
-    static constexpr auto OVERLAY_BOX_LINE = "#3232ff";
-    static constexpr auto OVERLAY_BOX_FILL = "#0909ff";
+    static constexpr auto OVERLAY_BOX_LINE_INVERTED = "#ffffff";
+    static constexpr auto OVERLAY_BOX_FILL_INVERTED = "#0fae3c";
+    static constexpr auto OVERLAY_BOX_LINE = "#ffffff";
+    static constexpr auto OVERLAY_BOX_FILL = "#0a63c8";
 
     static constexpr auto OVERLAY_INFO_CURSOR_ABSOLUTE_POS = "Yellow";
     static constexpr auto OVERLAY_INFO_CURSOR_SNAP = "Cyan";

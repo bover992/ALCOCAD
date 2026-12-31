@@ -244,16 +244,16 @@ void LC_ActionModifyStretch::onCoordinateEvent(const int status,  [[maybe_unused
 void LC_ActionModifyStretch::updateActionPrompt(){
     switch (getStatus()) {
         case SetFirstCorner:
-            updatePromptTRCancel(tr("Specify first corner"));
+            updatePromptTRCancel(tr("Selezionare gli oggetti da stirare con l'opzione Finestra o Poligono: primo angolo"));
             break;
         case SetSecondCorner:
-            updatePromptTRBack(tr("Specify second corner"));
+            updatePromptTRBack(tr("Specificare l'angolo opposto"));
             break;
         case SetReferencePoint:
-            updatePromptTRBack(tr("Specify reference point"), MOD_SHIFT_RELATIVE_ZERO);
+            updatePromptTRBack(tr("Specificare punto base"), MOD_SHIFT_RELATIVE_ZERO);
             break;
         case SetTargetPoint:
-            updatePromptTRBack(tr("Specify target point"), MOD_SHIFT_ANGLE_SNAP);
+            updatePromptTRBack(tr("Specificare secondo punto"), MOD_SHIFT_ANGLE_SNAP);
             break;
         default:
             updatePrompt();

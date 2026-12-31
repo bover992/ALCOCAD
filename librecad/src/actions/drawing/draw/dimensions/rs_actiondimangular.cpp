@@ -219,13 +219,13 @@ QStringList RS_ActionDimAngular::getAvailableCommands(){
 void RS_ActionDimAngular::updateActionPrompt(){
     switch (getStatus()) {
         case SetLine1:
-            updatePromptTRCancel(tr("Select first line"));
+            updatePromptTRCancel(tr("Selezionare la prima linea"));
             break;
         case SetLine2:
-            updatePromptTRCancel(tr("Select second line"));
+            updatePromptTRCancel(tr("Selezionare la seconda linea"));
             break;
         case SetPos:
-            updatePromptTRCancel(tr("Specify dimension arc line location"), MOD_SHIFT_FREE_SNAP);
+            updatePromptTRCancel(tr("Specificare posizione della linea arco di quota"), MOD_SHIFT_FREE_SNAP);
             break;
         case SetText:
             updatePrompt(tr("Enter dimension text:"));

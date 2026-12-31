@@ -243,7 +243,7 @@ QStringList LC_ActionDrawText::getAvailableCommands() {
 void LC_ActionDrawText::updateActionPrompt() {
     switch (getStatus()) {
         case SetPos:
-            updatePromptTRCancel(tr("Specify insertion point"), MOD_SHIFT_RELATIVE_ZERO);
+            updatePromptTRCancel(tr("Specificare punto iniziale del testo"), MOD_SHIFT_RELATIVE_ZERO);
             break;
         case SetSecPos:
             updatePromptTRCancel(tr("Specify second point"), MOD_SHIFT_ANGLE_SNAP);

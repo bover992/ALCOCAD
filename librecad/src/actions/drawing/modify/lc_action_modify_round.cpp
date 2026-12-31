@@ -414,13 +414,13 @@ bool LC_ActionModifyRound::isTrimOn() const{
 void LC_ActionModifyRound::updateActionPrompt(){
     switch (getStatus()) {
         case SetEntity1:
-            updatePromptTRBack(tr("Specify first entity or enter radius <%1>").arg(getRadius()));
+            updatePromptTRBack(tr("Selezionare il primo oggetto o [RAggio/Taglia]"));
             break;
         case SetEntity2:
-            updatePromptTRBack(tr("Specify second entity"));
+            updatePromptTRBack(tr("Selezionare il secondo oggetto o [RAggio]"));
             break;
         case SetRadius:
-            updatePromptTRCancel(tr("Enter radius:"));
+            updatePromptTRCancel(tr("Specificare raggio di raccordo <%1>").arg(QString::number(getRadius(), 'f', 4)));
             break;
         default:
             updatePrompt();

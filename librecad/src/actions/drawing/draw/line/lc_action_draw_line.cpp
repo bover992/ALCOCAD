@@ -223,7 +223,7 @@ bool LC_ActionDrawLine::doProcessCommand(const int status, const QString &comman
                     close();
                     updateActionPrompt();
                     accept = true;
-                } else if (checkCommand("undo", command)) {
+                } else if (checkCommand("undo", command) || command.compare(QStringLiteral("a"), Qt::CaseInsensitive) == 0) {
                     undo();
                     updateActionPrompt();
                     accept = true;
@@ -266,31 +266,31 @@ QStringList LC_ActionDrawLine::getAvailableCommands(){
 void LC_ActionDrawLine::updateActionPrompt(){
     switch (getStatus()) {
         case SetStartpoint:
-            updatePromptTRCancel(tr("Specify first point"), MOD_SHIFT_RELATIVE_ZERO);
+            updatePromptTRCancel(tr("Specificare primo punto"), MOD_SHIFT_RELATIVE_ZERO);
             break;
         case SetEndpoint: {
             QString msg = "";
 
             if (m_actionData->startOffset >= 2) {
-                msg += command("close");
+                msg += tr("CHiudi");
             }
             if (m_actionData->index() + 1 < m_actionData->history.size()) {
                 if (msg.size() > 0) {
                     msg += "/";
                 }
-                msg += command("redo");
+                msg += tr("Ripeti");
             }
             if (m_actionData->historyIndex >= 1) {
                 if (msg.size() > 0) {
                     msg += "/";
                 }
-                msg += command("undo");
+                msg += tr("Annulla");
             }
 
             if (m_actionData->historyIndex >= 1) {
-                updatePromptTRBack(tr("Specify next point or [%1]").arg(msg), MOD_SHIFT_ANGLE_SNAP);
+                updatePromptTRBack(tr("Specificare punto successivo o [%1]").arg(msg), MOD_SHIFT_ANGLE_SNAP);
             } else {
-                updatePromptTRBack(tr("Specify next point"), MOD_SHIFT_ANGLE_SNAP);
+                updatePromptTRBack(tr("Specificare punto successivo"), MOD_SHIFT_ANGLE_SNAP);
             }
             break;
         }

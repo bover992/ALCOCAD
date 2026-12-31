@@ -57,6 +57,7 @@ protected:
      * Circle data defined so far.
      */
     std::unique_ptr<RS_CircleData> m_circleData;
+    bool m_diameter = false; // ALCOCAD: il valore scritto e\' il diametro
     bool doProcessCommand(int status, const QString& command) override;
     void onCoordinateEvent(int status, bool isZero, const RS_Vector& coord) override;
     void updateActionPrompt() override;

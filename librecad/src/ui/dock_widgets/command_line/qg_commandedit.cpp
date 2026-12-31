@@ -110,7 +110,13 @@ bool QG_CommandEdit::event(QEvent* e) {
     // Maiusc+T taglia...) valgono anche quando il cursore e' nella riga di comando.
     if (e != nullptr && e->type() == QEvent::ShortcutOverride && text().isEmpty()) {
         const auto* k = static_cast<QKeyEvent*>(e);
-        if (k->modifiers() == Qt::ShiftModifier && k->key() >= Qt::Key_A && k->key() <= Qt::Key_Z) {
+        // Durante un comando no: "CH" deve restare l'opzione Chiudi.
+        if (!property("acadBusy").toBool() && k->modifiers() == Qt::ShiftModifier && k->key() >= Qt::Key_A && k->key() <= Qt::Key_Z) {
+            e->ignore();
+            return false;
+        }
+        // Lo stesso per Canc e le combinazioni con Ctrl (annulla, copia, incolla...).
+        if (k->key() == Qt::Key_Delete || (k->modifiers() & Qt::ControlModifier)) {
             e->ignore();
             return false;
         }

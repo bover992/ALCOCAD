@@ -243,7 +243,7 @@ void LC_ActionPreSelectionAwareBase::updateActionPrompt() {
     }
     else{
         if (m_inBoxSelectionMode){
-            updatePromptTRBack(tr("Choose second edge"), MOD_SHIFT_AND_CTRL(tr("Select/Deselect entities"), tr("Select Intersecting")));
+            updatePromptTRBack(tr("Specificare l'angolo opposto"), MOD_SHIFT_AND_CTRL(tr("Select/Deselect entities"), tr("Select Intersecting")));
         }
         else {
             updateActionPromptForSelection();

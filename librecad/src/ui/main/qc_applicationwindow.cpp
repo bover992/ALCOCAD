@@ -331,6 +331,10 @@ QC_ApplicationWindow::QC_ApplicationWindow() {
         auto* sc = new QShortcut(QKeySequence(Qt::Key_F2), this);
         sc->setContext(Qt::ApplicationShortcut);
         connect(sc, &QShortcut::activated, this, [this]() {
+            if (m_commandWidget != nullptr && m_commandWidget->isOverlay()) {
+                m_commandWidget->toggleHistory();
+                return;
+            }
             auto* dock = findChild<QDockWidget*>(QStringLiteral("command_dockwidget"));
             if (dock == nullptr) return;
             if (dock->isHidden()) { dock->show(); }
@@ -792,7 +796,8 @@ void QC_ApplicationWindow::applyRequestedDockVisibility() {
             && areaEnabled && !m_autoCollapsedGroups.contains(dockGroupKey(dock));
         // ALCOCAD: la riga di comando resta sempre visibile, come in AutoCAD.
         if (dock->objectName() == QLatin1String("command_dockwidget") && !dock->isFloating()) {
-            visible = true;
+            // Con la riga di comando sul disegno la tavolozza vuota non serve.
+            visible = m_commandWidget == nullptr || !m_commandWidget->isOverlay();
         }
         // ALCOCAD: il gestore layer a sinistra segue solo la scelta dell'utente.
         if (dock->objectName() == QLatin1String("layer_dockwidget") && !dock->isFloating()) {
@@ -1670,7 +1675,7 @@ void QC_ApplicationWindow::slotKillAllActions() {
 void QC_ApplicationWindow::slotFocusCommandLine() {
     // if command widget is not visible - show it first
     auto* cmd_dockwidget = findChild<QDockWidget*>("command_dockwidget");
-    requestDockVisible(cmd_dockwidget);
+    if (!m_commandWidget->isOverlay()) requestDockVisible(cmd_dockwidget);
     m_commandWidget->focusWidget();
 }
 
@@ -1702,6 +1707,11 @@ void QC_ApplicationWindow::slotShowDrawingOptionsUnits() const {
  * in XP).
  */
 void QC_ApplicationWindow::slotFocus() {
+    // ALCOCAD: come in AutoCAD si scrive sempre nella riga di comando.
+    if (m_commandWidget != nullptr && m_commandWidget->isOverlay()) {
+        m_commandWidget->leCommand->setFocus();
+        return;
+    }
     setFocus();
 }
 

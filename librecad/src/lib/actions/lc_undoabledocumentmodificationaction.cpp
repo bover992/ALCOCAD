@@ -27,6 +27,33 @@
 #include "rs_graphic.h"
 #include "rs_preview.h"
 
+namespace {
+/** ALCOCAD: comandi che in AutoCAD si chiudono dopo un solo oggetto. */
+bool endsAfterOne(const RS2::ActionType type) {
+    switch (type) {
+        case RS2::ActionDrawCircleCenterPoint: case RS2::ActionDrawCircleCenterRadius:
+        case RS2::ActionDrawCircle2Points: case RS2::ActionDrawCircle2PointsRadius:
+        case RS2::ActionDrawCircle3Points: case RS2::ActionDrawCircleTan2EntitiesRadius:
+        case RS2::ActionDrawCircleTan3Entities:
+        case RS2::ActionDrawArc: case RS2::ActionDrawArc3P: case RS2::ActionDrawArcAngleLen:
+        case RS2::ActionDrawArc2PAngle: case RS2::ActionDrawArc2PRadius:
+        case RS2::ActionDrawArc2PLength: case RS2::ActionDrawArc2PHeight: case RS2::ActionDrawArcTangential:
+        case RS2::ActionDrawEllipseAxis: case RS2::ActionDrawEllipseArcAxis: case RS2::ActionDrawEllipse4Points:
+        case RS2::ActionDrawRectangle1Point: case RS2::ActionDrawRectangle2Points:
+        case RS2::ActionDrawRectangle3Points: case RS2::ActionDrawLinePolygonCenCor:
+        case RS2::ActionDrawLinePolygonCenTan: case RS2::ActionDrawMText:
+        case RS2::ActionDimLinear: case RS2::ActionDimLinearHor: case RS2::ActionDimLinearVer:
+        case RS2::ActionDimAligned: case RS2::ActionDimRadial: case RS2::ActionDimDiametric:
+        case RS2::ActionDimAngular: case RS2::ActionDimArc: case RS2::ActionDimOrdinate:
+        case RS2::ActionDimLeader: case RS2::ActionModifyRound: case RS2::ActionModifyBevel:
+        case RS2::ActionModifyMirror: case RS2::ActionModifyStretch: case RS2::ActionModifyCut:
+            return true;
+        default:
+            return false;
+    }
+}
+}
+
 void LC_UndoableDocumentModificationAction::doTrigger() {
     const bool result = m_document->undoableModify(m_viewport, [this](LC_DocumentModificationBatch& ctx)->bool {
        const bool success = doTriggerModifications(ctx);
@@ -37,6 +64,11 @@ void LC_UndoableDocumentModificationAction::doTrigger() {
         doTriggerSelections(ctx);
     });
     doTriggerCompletion(result);
+    if (result && endsAfterOne(rtti())) {
+        // Come in AutoCAD il comando finisce; Invio o Spazio lo ripetono.
+        deletePreviewAndHighlights();
+        setStatus(-1);
+    }
 }
 
 void LC_UndoableDocumentModificationAction::previewEntitiesToAdd(LC_DocumentModificationBatch &ctx) const {

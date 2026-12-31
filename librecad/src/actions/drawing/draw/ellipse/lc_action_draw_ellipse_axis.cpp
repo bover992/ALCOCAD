@@ -395,19 +395,19 @@ bool RS_ActionDrawEllipseAxis::doProcessCommand(const int status, const QString&
 void RS_ActionDrawEllipseAxis::updateActionPrompt() {
     switch (getStatus()) {
         case SetCenter:
-            updatePromptTRCancel(tr("Specify ellipse center"), MOD_SHIFT_RELATIVE_ZERO);
+            updatePromptTRCancel(tr("Specificare punto centrale dell'ellisse"), MOD_SHIFT_RELATIVE_ZERO);
             break;
         case SetMajor:
-            updatePromptTRBack(tr("Specify endpoint of major axis"), MOD_SHIFT_ANGLE_SNAP);
+            updatePromptTRBack(tr("Specificare punto finale dell'asse"), MOD_SHIFT_ANGLE_SNAP);
             break;
         case SetMinor:
-            updatePromptTRBack(tr("Specify endpoint or length of minor axis:"));
+            updatePromptTRBack(tr("Specificare distanza per l'altro asse"));
             break;
         case SetAngle1:
-            updatePromptTRBack(tr("Specify start angle"), MOD_SHIFT_ANGLE_SNAP);
+            updatePromptTRBack(tr("Specificare angolo iniziale"), MOD_SHIFT_ANGLE_SNAP);
             break;
         case SetAngle2:
-            updatePromptTRBack(tr("Specify end angle"), MOD_SHIFT_ANGLE_SNAP);
+            updatePromptTRBack(tr("Specificare angolo finale"), MOD_SHIFT_ANGLE_SNAP);
             break;
         default:
             updatePrompt();

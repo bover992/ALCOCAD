@@ -214,14 +214,14 @@ void LC_ActionModifyMove::onCoordinateEvent(const int status, [[maybe_unused]] b
 void LC_ActionModifyMove::updateActionPromptForSelected(const int status) {
     switch (status) {
         case SetReferencePoint:
-            updatePromptTRCancel(tr("Specify reference point"), MOD_SHIFT_RELATIVE_ZERO);
+            updatePromptTRCancel(tr("Specificare punto base"), MOD_SHIFT_RELATIVE_ZERO);
             break;
         case SetTargetPoint:
             if (m_actionData->createCopy) {
-                updatePrompt(tr("Specify target point"), tr("Finish"), MOD_SHIFT_AND_CTRL_ANGLE(tr("Create a Copy")));
+                updatePrompt(tr("Specificare secondo punto"), tr("Finish"), MOD_SHIFT_AND_CTRL_ANGLE(tr("Create a Copy")));
             }
             else {
-                updatePromptTRBack(tr("Specify target point"), MOD_SHIFT_AND_CTRL_ANGLE(tr("Create a Copy")));
+                updatePromptTRBack(tr("Specificare secondo punto"), MOD_SHIFT_AND_CTRL_ANGLE(tr("Create a Copy")));
             }
             break;
         default:
@@ -231,7 +231,7 @@ void LC_ActionModifyMove::updateActionPromptForSelected(const int status) {
 }
 
 void LC_ActionModifyMove::updateActionPromptForSelection() {
-    updatePromptTRCancel(tr("Select to move") + getSelectionCompletionHintMsg(),
+    updatePromptTRCancel(tr("Selezionare oggetti"),
                               MOD_SHIFT_AND_CTRL(tr("Select contour"), tr("Move immediately after selection")));
 }
 

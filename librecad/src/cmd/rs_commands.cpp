@@ -140,7 +140,7 @@ void writeAliasFile(const QString& aliasName,
     }
     for(const auto& [alias, action]: shortCommands) {
         if (actionToMain.count(action) == 1) {
-            ts<<alias<<'\t'<<actionToMain.at(action)<<Qt::endl;
+            if (actionToMain.count(action) == 1) ts<<alias<<'\t'<<actionToMain.at(action)<<Qt::endl;
         }
     }
     LC_LOG<<__func__<<"(): end";
@@ -342,6 +342,8 @@ void RS_Commands::reloadTranslations() {
                 if (action == RS2::ActionNone) {
                     continue;
                 }
+                // Il primo nome del gruppo e' il nome del comando, se non ne ha gia' uno.
+                if (m_actionToCommand.count(action) == 0) m_actionToCommand[action] = alias;
                 if (m_mainCommands.count(alias) == 1) {
                     m_mainCommands[alias] = action;
                 } else {
@@ -464,8 +466,11 @@ std::map<QString, QString> RS_Commands::readAliasFile(const QString& aliasName){
         }
         // Logging aliases changed by the alias file
         const RS2::ActionType actionAlias = commandToAction(alias);
-        if (actionAlias != action &&  actionAlias != RS2::ActionNone) {
-            LC_ERR<<__func__<<"(): "<<QObject::tr("reusing an existing alias: was %1=%2, changed to %1=%3").arg(alias, m_actionToCommand.at(actionAlias), m_actionToCommand[action]);
+        if (actionAlias != action && actionAlias != RS2::ActionNone) {
+            // ALCOCAD: questo file e' scritto in automatico con gli alias di
+            // allora; quelli di AutoCAD e i file .pgp dell'utente valgono di
+            // piu', altrimenti una versione vecchia li cambierebbe per sempre.
+            continue;
         }
         if (alias != m_actionToCommand[action]) {
             aliasList.emplace(alias, cmd);

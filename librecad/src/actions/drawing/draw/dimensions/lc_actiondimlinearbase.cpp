@@ -306,17 +306,17 @@ RS_Vector LC_ActionDimLinearBase::adjustByAdjacentDim(const RS_Vector& mouse, co
 }
 
 void LC_ActionDimLinearBase::updateMouseButtonHintForExtPoint2() {
-    updatePromptTRBack(tr("Specify second extension line origin"), MOD_SHIFT_ANGLE_SNAP);
+    updatePromptTRBack(tr("Specificare l'origine della seconda linea di estensione"), MOD_SHIFT_ANGLE_SNAP);
 }
 
 void LC_ActionDimLinearBase::updateMouseButtonHintForDefPoint() {
-    updatePromptTRBack(tr("Specify dimension line location"), MOD_SHIFT_LC(tr("Snap to Adjacent Dim")));
+    updatePromptTRBack(tr("Specificare la posizione della linea di quota"), MOD_SHIFT_LC(tr("Snap to Adjacent Dim")));
 }
 
 void LC_ActionDimLinearBase::updateActionPrompt(){
     switch (getStatus()) {
         case SetExtPoint1:
-            updatePromptTRCancel(tr("Specify first extension line origin"),MOD_SHIFT_AND_CTRL( MSG_REL_ZERO, "Select Line for origin points"));
+            updatePromptTRCancel(tr("Specificare l'origine della prima linea di estensione"),MOD_SHIFT_AND_CTRL( MSG_REL_ZERO, "Select Line for origin points"));
             break;
         case SetExtPoint2:
             updateMouseButtonHintForExtPoint2();

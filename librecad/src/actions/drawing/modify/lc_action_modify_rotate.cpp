@@ -698,7 +698,7 @@ void LC_ActionModifyRotate::setRefPointAngleAbsolute(const bool val) const {
 }
 
 void LC_ActionModifyRotate::updateActionPromptForSelection() {
-    updatePromptTRCancel(tr("Select to rotate") + getSelectionCompletionHintMsg(),
+    updatePromptTRCancel(tr("Selezionare oggetti"),
                                MOD_SHIFT_AND_CTRL(tr("Select contour"), tr("Rotate immediately after selection")));
 }
 
@@ -708,10 +708,10 @@ void LC_ActionModifyRotate::updateActionPromptForSelected(const int status) {
             updatePromptTRBack(tr("Specify reference point"),MOD_SHIFT_AND_CTRL(MSG_REL_ZERO, tr("Snap to center of selection")));
             break;
         case SetCenterPoint:
-            updatePromptTRBack(tr("Specify rotation center"), MOD_SHIFT_AND_CTRL_ANGLE(tr("Snap to center of selection")));
+            updatePromptTRBack(tr("Specificare punto base"), MOD_SHIFT_AND_CTRL_ANGLE(tr("Snap to center of selection")));
             break;
         case SetTargetPoint:
-            updatePromptTRBack(tr("Specify target point to rotate to"), MOD_SHIFT_ANGLE_SNAP);
+            updatePromptTRBack(tr("Specificare angolo di rotazione"), MOD_SHIFT_ANGLE_SNAP);
             break;
         case SetTargetPoint2ndRotation:
             updatePromptTRBack(tr("Specify target point for rotation around reference point"), MOD_SHIFT_ANGLE_SNAP);

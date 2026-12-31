@@ -410,7 +410,7 @@ void LC_ActionModifyScale::determineScaleFactor(RS_ScaleData& data,
 void LC_ActionModifyScale::updateActionPromptForSelected(const int status) {
     switch (status) {
         case SetReferencePoint:
-            updatePromptTRCancel(tr( "Specify scale center"), MOD_SHIFT_AND_CTRL(MSG_REL_ZERO, tr("Snap to center of selection")));
+            updatePromptTRCancel(tr("Specificare punto base"), MOD_SHIFT_AND_CTRL(MSG_REL_ZERO, tr("Snap to center of selection")));
             break;
             // Find the scale factors to scale the pPoints->sourcePoint to pPoints->targetPoint
         case SetSourcePoint:
@@ -426,7 +426,7 @@ void LC_ActionModifyScale::updateActionPromptForSelected(const int status) {
 }
 
 void LC_ActionModifyScale::updateActionPromptForSelection() {
-    updatePromptTRCancel(tr("Select to scale") + getSelectionCompletionHintMsg(),
+    updatePromptTRCancel(tr("Selezionare oggetti"),
                               MOD_SHIFT_AND_CTRL(tr("Select contour"), tr("Scale immediately after selection")));
 }
 

@@ -48,6 +48,7 @@ RS_Entity* LC_ActionDrawCircleCenterPoint::doTriggerCreateEntity() {
 }
 
 void LC_ActionDrawCircleCenterPoint::doTriggerCompletion([[maybe_unused]] bool success) {
+    m_diameter = false;
     setStatus(SetCenter);
     reset();
 }
@@ -120,12 +121,26 @@ void LC_ActionDrawCircleCenterPoint::onCoordinateEvent(const int status, [[maybe
 
 bool LC_ActionDrawCircleCenterPoint::doProcessCommand(const int status, const QString& command) {
     bool accept = false;
+    const QString option = command.trimmed().toLower();
     switch (status) {
+        case SetCenter:
+            // Le opzioni di CERCHIO di AutoCAD.
+            if (option == "3p" || option == "2p" || option.startsWith("t")) {
+                switchToAction(option == "3p" ? RS2::ActionDrawCircle3Points
+                               : option == "2p" ? RS2::ActionDrawCircle2Points : RS2::ActionDrawCircleTan2EntitiesRadius);
+                return true;
+            }
+            break;
         case SetRadius: {
+            if (option == "d" || option == "diametro") {
+                m_diameter = true;
+                updateActionPrompt();
+                return true;
+            }
             bool ok = false;
             const double r = RS_Math::eval(command, &ok);
             if (ok && r > RS_TOLERANCE) {
-                m_circleData->radius = r;
+                m_circleData->radius = m_diameter ? r / 2.0 : r;
                 accept = true;
                 trigger();
             }
@@ -143,10 +158,10 @@ bool LC_ActionDrawCircleCenterPoint::doProcessCommand(const int status, const QS
 void LC_ActionDrawCircleCenterPoint::updateActionPrompt() {
     switch (getStatus()) {
         case SetCenter:
-            updatePromptTRCancel(tr("Specify center"), MOD_SHIFT_RELATIVE_ZERO);
+            updatePromptTRCancel(tr("Specificare punto centrale del cerchio o [3P/2P/Ttr (tangente tangente raggio)]"), MOD_SHIFT_RELATIVE_ZERO);
             break;
         case SetRadius:
-            updatePromptTRBack(tr("Specify point on circle or enter radius"), isRelativeZeroOffCenter() ? MOD_SHIFT_RELATIVE_ZERO : MOD_NONE);
+            updatePromptTRBack(m_diameter ? tr("Specificare diametro del cerchio") : tr("Specificare raggio del cerchio o [Diametro]"), isRelativeZeroOffCenter() ? MOD_SHIFT_RELATIVE_ZERO : MOD_NONE);
             break;
         default:
             updatePrompt();

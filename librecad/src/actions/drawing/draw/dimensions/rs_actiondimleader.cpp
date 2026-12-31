@@ -179,7 +179,7 @@ bool RS_ActionDimLeader::doProcessCommand([[maybe_unused]] int status, const QSt
 void RS_ActionDimLeader::updateActionPrompt() {
     switch (getStatus()) {
         case SetStartpoint:
-            updatePromptTRCancel(tr("Specify target point"), MOD_SHIFT_RELATIVE_ZERO);
+            updatePromptTRCancel(tr("Specificare posizione della punta della direttrice"), MOD_SHIFT_RELATIVE_ZERO);
             break;
         case SetEndpoint:
             updatePrompt(tr("Specify next point"), tr("Finish"), MOD_SHIFT_ANGLE_SNAP);

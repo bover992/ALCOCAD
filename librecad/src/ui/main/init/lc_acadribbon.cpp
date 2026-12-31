@@ -19,13 +19,126 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 
+#include <QDockWidget>
+#include <QMainWindow>
+#include <QMenu>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QPointer>
+#include <QStyleOption>
+#include <QTimer>
+
+#include "lc_acadicons.h"
 #include "lc_actiongroupmanager.h"
 
 namespace {
-constexpr int BIG_ICON = 36;
-constexpr int SMALL_ICON = 20;
+constexpr int BIG_ICON = 32;
+constexpr int SMALL_ICON = 18;
 constexpr int SMALL_ROWS = 3;
+
+void drawArrow(QPainter& p, const QPointF& c, const QColor& color) {
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setPen(Qt::NoPen);
+    p.setBrush(color);
+    p.drawPolygon(QPolygonF({{c.x() - 3.5, c.y() - 1.8}, {c.x() + 3.5, c.y() - 1.8}, {c.x(), c.y() + 2.2}}));
+    p.restore();
 }
+
+/** Pulsante grande di AutoCAD: meta' alta = comando, meta' bassa (con freccia) = menu. */
+class BigButton : public QToolButton {
+public:
+    using QToolButton::QToolButton;
+    QString label;
+    QMenu* dropMenu{nullptr};
+
+    QSize sizeHint() const override {
+        int w = BIG_ICON + 8;
+        for (const QString& line : label.split('\n')) w = qMax(w, fontMetrics().horizontalAdvance(line) + 8);
+        if (dropMenu != nullptr && label.contains('\n')) w += 12;  // posto per la freccia
+        return {w, BIG_ICON + 6 + 2 * lineHeight() + 6};
+    }
+    QSize minimumSizeHint() const override { return sizeHint(); }
+
+protected:
+    int lineHeight() const { return fontMetrics().height() - 1; }
+    int split() const { return BIG_ICON + 6; }
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);
+        const bool on = isChecked() && defaultAction() == nullptr;  // solo le tavolozze restano accese
+        const bool hot = underMouse() && isEnabled();
+        if (on || hot || isDown()) {
+            p.setPen(on ? QColor(0x4f, 0x9f, 0xdc) : QColor(0x5f, 0x6b, 0x7c));
+            p.setBrush(on ? QColor(0x47, 0x66, 0x84) : QColor(0x4d, 0x58, 0x69));
+            p.drawRect(rect().adjusted(0, 0, -1, -1));
+            if (dropMenu != nullptr && hot) p.drawLine(0, split(), width(), split());
+        }
+        icon().paint(&p, QRect((width() - BIG_ICON) / 2, 4, BIG_ICON, BIG_ICON), Qt::AlignCenter,
+                     isEnabled() ? QIcon::Normal : QIcon::Disabled);
+        p.setPen(isEnabled() ? QColor(0xe8, 0xea, 0xee) : QColor(0x86, 0x8e, 0x9a));
+        const QStringList lines = label.split('\n');
+        int y = split() + 1;
+        for (const QString& line : lines) {
+            p.drawText(QRect(0, y, width(), lineHeight() + 1), Qt::AlignCenter, line);
+            y += lineHeight();
+        }
+        if (dropMenu != nullptr) {
+            // Con due righe di scritta la freccia sta a destra dell'ultima, altrimenti sotto.
+            if (lines.size() < 2) {
+                drawArrow(p, {width() / 2.0, y + 6.0}, QColor(0xe0, 0xe3, 0xe8));
+            } else {
+                drawArrow(p, {width() - 5.0, y - lineHeight() / 2.0}, QColor(0xe0, 0xe3, 0xe8));
+            }
+        }
+    }
+    void mousePressEvent(QMouseEvent* e) override {
+        if (dropMenu != nullptr && e->button() == Qt::LeftButton && e->position().y() > split()) {
+            dropMenu->popup(mapToGlobal(QPoint(0, height())));
+            return;
+        }
+        QToolButton::mousePressEvent(e);
+    }
+};
+}
+
+/** Titolo del pannello: se ci sono altri comandi mostra la freccia e li apre sotto la barra. */
+class LC_AcadPanelTitle : public QWidget {
+public:
+    LC_AcadPanelTitle(const QString& text, QWidget* parent) : QWidget(parent), m_text(text) {
+        setObjectName("AcadRibbonPanelTitle");
+        setFixedHeight(17);
+    }
+    void setExtra(QFrame* popup) {
+        m_popup = popup;
+        update();
+    }
+    QSize sizeHint() const override { return {fontMetrics().horizontalAdvance(m_text) + 26, 17}; }
+    QSize minimumSizeHint() const override { return sizeHint(); }
+
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);
+        if (m_popup != nullptr && underMouse()) p.fillRect(rect(), QColor(0x4d, 0x58, 0x69));
+        p.setPen(QColor(0xd4, 0xd8, 0xde));
+        const int tw = fontMetrics().horizontalAdvance(m_text);
+        const int x = (width() - tw - (m_popup != nullptr ? 12 : 0)) / 2;
+        p.drawText(QRect(x, 0, tw + 2, height()), Qt::AlignLeft | Qt::AlignVCenter, m_text);
+        if (m_popup != nullptr) drawArrow(p, {x + tw + 9.0, height() / 2.0}, QColor(0xd4, 0xd8, 0xde));
+    }
+    void enterEvent(QEnterEvent*) override { update(); }
+    void leaveEvent(QEvent*) override { update(); }
+    void mousePressEvent(QMouseEvent* e) override {
+        if (m_popup == nullptr || e->button() != Qt::LeftButton) return;
+        m_popup->setMinimumWidth(parentWidget()->width());
+        m_popup->adjustSize();
+        m_popup->move(parentWidget()->mapToGlobal(QPoint(0, parentWidget()->height() - height())));
+        m_popup->show();
+    }
+
+private:
+    QString m_text;
+    QPointer<QFrame> m_popup;
+};
 
 LC_AcadRibbon::LC_AcadRibbon(LC_ActionGroupManager* agm, QWidget* parent)
     : QWidget(parent), m_agm(agm) {
@@ -53,13 +166,17 @@ LC_AcadRibbon::LC_AcadRibbon(LC_ActionGroupManager* agm, QWidget* parent)
         m_pages->setVisible(!m_pages->isVisible());
     });
 
+    // Le stesse icone in barra, menu e accesso rapido.
+    for (const QString& name : lc_acad::iconNames()) {
+        if (QAction* a = m_agm->getActionByName(name)) a->setIcon(lc_acad::icon(name));
+    }
+
     build();
-    // Altezza fissa pari alla scheda più alta, più lo spazio per la barra di scorrimento.
     int height = 0;
     for (int i = 0; i < m_pages->count(); ++i) {
         height = qMax(height, pageWidget(i)->sizeHint().height());
     }
-    m_pages->setFixedHeight(height + 14);
+    m_pages->setFixedHeight(height + 2);
     m_tabs->setCurrentIndex(0);
 }
 
@@ -70,9 +187,8 @@ int LC_AcadRibbon::addPage(const QString& title) {
     scroll->setObjectName("AcadRibbonScroll");
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setWidgetResizable(true);
-    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    scroll->horizontalScrollBar()->setFixedHeight(8);
     auto* page = new QWidget(scroll);
     page->setObjectName("AcadRibbonPage");
     auto* row = new QHBoxLayout(page);
@@ -112,109 +228,173 @@ LC_AcadRibbon::Panel LC_AcadRibbon::addPanel(const int page, const QString& titl
     panel.small->setContentsMargins(0, 0, 0, 0);
     panel.content->addLayout(panel.small);
 
-    auto* label = new QLabel(title, panel.frame);
-    label->setObjectName("AcadRibbonPanelTitle");
-    label->setAlignment(Qt::AlignCenter);
-    v->addWidget(label);
+    panel.title = new LC_AcadPanelTitle(title, panel.frame);
+    v->addWidget(panel.title);
 
     // Prima dello stretch finale.
     row->insertWidget(row->count() - 1, panel.frame);
     return panel;
 }
 
-QToolButton* LC_AcadRibbon::makeButton(QWidget* parent, const QString& actionName, const QString& label,
-                                       const QStringList& more) {
-    QAction* action = m_agm->getActionByName(actionName);
-    if (action == nullptr) {
-        return nullptr;
+void LC_AcadRibbon::setupButton(QToolButton* button, const Item& item) {
+    QAction* action = m_agm->getActionByName(item.action);
+    if (action == nullptr) return;
+    // Un'azione sola per volta: due sullo stesso pulsante si annullano a vicenda.
+    if (QAction* old = button->defaultAction()) {
+        disconnect(old, nullptr, button, nullptr);
+        button->removeAction(old);
     }
-    auto* button = new QToolButton(parent);
     button->setDefaultAction(action);
-    button->setAutoRaise(true);
-    button->setFocusPolicy(Qt::NoFocus);
-    QString tip = action->toolTip();
-    if (tip.isEmpty()) {
-        tip = action->text();
-    }
-    button->setToolTip(tip.remove('&'));
-    bool hasMenu = false;
-    for (const QString& name : more) {
-        // ALCOCAD: l'azione principale non va ripetuta nel menu: aggiunta due
-        // volte allo stesso pulsante, il clic la accende e la spegne subito
-        // (il comando Cerchio non partiva).
-        if (name == actionName) {
+    const QIcon own = lc_acad::icon(item.icon.isEmpty() ? item.action : item.icon);
+    const QString label = item.label;
+    const auto apply = [button, own, label]() {
+        QString flat = label;
+        flat.replace('\n', ' ');
+        if (button->text() != flat) button->setText(flat);
+        if (!own.isNull()) button->setIcon(own);
+        if (button->toolTip() != flat) button->setToolTip(flat);
+    };
+    apply();
+    // QToolButton riprende testo e icona dell'azione quando questa cambia.
+    connect(action, &QAction::changed, button, apply);
+}
+
+QMenu* LC_AcadRibbon::makeMenu(QToolButton* button, const Items& menu, const bool relabel) {
+    QMenu* m = nullptr;
+    for (const Item& item : menu) {
+        if (item.action.isEmpty()) {
+            if (m != nullptr) m->addSeparator();
             continue;
         }
-        if (QAction* extra = m_agm->getActionByName(name)) {
-            button->addAction(extra);
-            hasMenu = true;
+        QAction* target = m_agm->getActionByName(item.action);
+        if (target == nullptr) continue;
+        if (m == nullptr) {
+            m = new QMenu(this);
+            m->setObjectName("AcadRibbonMenu");
         }
+        QIcon icon = lc_acad::icon(item.icon.isEmpty() ? item.action : item.icon);
+        QAction* entry = m->addAction(icon.isNull() ? target->icon() : icon, item.label);
+        connect(entry, &QAction::triggered, this, [this, button, item, relabel, target]() {
+            // Come AutoCAD, il pulsante ricorda l'ultima voce usata.
+            if (relabel) setupButton(button, item);
+            QTimer::singleShot(0, target, &QAction::trigger);
+        });
     }
-    if (hasMenu) {
-        button->setPopupMode(QToolButton::MenuButtonPopup);
-    }
-    // Etichetta corta in italiano: AutoCAD mostra "Linea", non "Linea da 2 punti".
-    button->setText(label);
-    // QToolButton riprende il testo dell'azione quando questa cambia: la
-    // scritta del pulsante resta quella breve.
-    QObject::connect(action, &QAction::changed, button, [button, label]() {
-        if (button->text() != label) {
-            button->setText(label);
-        }
-    });
-    return button;
+    return m;
 }
 
 QToolButton* LC_AcadRibbon::bigButton(Panel& panel, const QString& actionName, const QString& label,
-                                      const QStringList& more) {
-    QToolButton* button = makeButton(panel.frame, actionName, label, more);
-    if (button == nullptr) {
-        return nullptr;
-    }
+                                      const Items& menu) {
+    if (m_agm->getActionByName(actionName) == nullptr) return nullptr;
+    auto* button = new BigButton(panel.frame);
     button->setObjectName("AcadRibbonBig");
-    button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
-    button->setIconSize(QSize(BIG_ICON, BIG_ICON));
-    // Minimum: mai più stretto della larghezza naturale, così le etichette non si sovrappongono.
-    button->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Expanding);
-    // Spazio per la scritta intera più la freccia del menu, se c'è.
-    // Etichette su due righe come AutoCAD ("Proprietà\nlayer"): conta la riga più lunga.
-    int textWidth = 0;
-    for (const QString& line : label.split(QLatin1Char('\n'))) {
-        textWidth = qMax(textWidth, button->fontMetrics().horizontalAdvance(line));
-    }
-    textWidth += 10;
-    const int arrow = button->popupMode() == QToolButton::MenuButtonPopup ? 12 : 0;
-    button->setMinimumWidth(qMax(46, textWidth + arrow));
-    // I pulsanti grandi stanno prima della griglia dei piccoli.
+    button->label = label;
+    button->setAutoRaise(true);
+    button->setFocusPolicy(Qt::NoFocus);
+    setupButton(button, {actionName, label});
+    button->dropMenu = makeMenu(button, menu, false);
+    button->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
     panel.content->insertWidget(panel.content->count() - 1, button);
     return button;
 }
 
-QToolButton* LC_AcadRibbon::smallButton(Panel& panel, const QString& actionName, const QString& label,
-                                        const QStringList& more) {
-    QToolButton* button = makeButton(panel.frame, actionName, label, more);
-    if (button == nullptr) {
-        return nullptr;
-    }
-    button->setObjectName("AcadRibbonSmall");
-    button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+void LC_AcadRibbon::placeSmall(Panel& panel, QToolButton* button) {
+    button->setAutoRaise(true);
+    button->setFocusPolicy(Qt::NoFocus);
     button->setIconSize(QSize(SMALL_ICON, SMALL_ICON));
     button->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
-    const int row = panel.smallCount % SMALL_ROWS;
-    const int col = panel.smallCount / SMALL_ROWS;
-    panel.small->addWidget(button, row, col);
+    button->setFixedHeight(24);
+    panel.small->addWidget(button, panel.smallCount % SMALL_ROWS, panel.smallCount / SMALL_ROWS, Qt::AlignLeft);
     ++panel.smallCount;
+}
+
+QToolButton* LC_AcadRibbon::smallButton(Panel& panel, const QString& actionName, const QString& label,
+                                        const Items& menu) {
+    if (m_agm->getActionByName(actionName) == nullptr) return nullptr;
+    auto* button = new QToolButton(panel.frame);
+    button->setObjectName("AcadRibbonSmall");
+    button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    setupButton(button, {actionName, label});
+    if (QMenu* m = makeMenu(button, menu, true)) {
+        button->setPopupMode(QToolButton::MenuButtonPopup);
+        button->setMenu(m);
+    }
+    placeSmall(panel, button);
     return button;
 }
 
 QToolButton* LC_AcadRibbon::iconButton(Panel& panel, const QString& actionName, const QString& label,
-                                       const QStringList& more) {
-    QToolButton* button = smallButton(panel, actionName, label, more);
+                                       const Items& menu) {
+    QToolButton* button = smallButton(panel, actionName, label, menu);
     if (button != nullptr) {
         button->setToolButtonStyle(Qt::ToolButtonIconOnly);
-        button->setToolTip(label);
         button->setObjectName("AcadRibbonIcon");
     }
+    return button;
+}
+
+void LC_AcadRibbon::expandPanel(Panel& panel, const Items& items, const int columns) {
+    auto* popup = new QFrame(this, Qt::Popup);
+    popup->setObjectName("AcadRibbonPopup");
+    auto* grid = new QGridLayout(popup);
+    grid->setContentsMargins(4, 4, 4, 4);
+    grid->setSpacing(2);
+    int n = 0;
+    for (const Item& item : items) {
+        if (m_agm->getActionByName(item.action) == nullptr) continue;
+        auto* b = new QToolButton(popup);
+        b->setObjectName("AcadRibbonIcon");
+        b->setAutoRaise(true);
+        b->setFocusPolicy(Qt::NoFocus);
+        b->setIconSize(QSize(SMALL_ICON, SMALL_ICON));
+        b->setToolButtonStyle(columns <= 2 ? Qt::ToolButtonTextBesideIcon : Qt::ToolButtonIconOnly);
+        setupButton(b, item);
+        connect(b, &QToolButton::clicked, popup, &QWidget::hide);
+        grid->addWidget(b, n / columns, n % columns, Qt::AlignLeft);
+        ++n;
+    }
+    grid->setColumnStretch(columns, 1);
+    popup->hide();
+    if (n > 0) panel.title->setExtra(popup);
+}
+
+QToolButton* LC_AcadRibbon::dockButton(Panel& panel, const QString& dockName, const QString& label,
+                                       const QString& icon, const bool big) {
+    QToolButton* button = nullptr;
+    if (big) {
+        auto* b = new BigButton(panel.frame);
+        b->label = label;
+        b->setObjectName("AcadRibbonBig");
+        b->setAutoRaise(true);
+        b->setFocusPolicy(Qt::NoFocus);
+        b->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
+        panel.content->insertWidget(panel.content->count() - 1, b);
+        button = b;
+    } else {
+        button = new QToolButton(panel.frame);
+        button->setObjectName("AcadRibbonIcon");
+        placeSmall(panel, button);
+    }
+    button->setIcon(lc_acad::icon(icon));
+    button->setCheckable(true);
+    QString flat = label;
+    button->setToolTip(flat.replace('\n', ' '));
+    const auto find = [this, dockName]() { return window()->findChild<QDockWidget*>(dockName); };
+    connect(button, &QToolButton::clicked, this, [this, find](const bool on) {
+        if (QDockWidget* dock = find()) {
+            // La stessa strada del menu: la scelta resta memorizzata.
+            QAction* toggle = dock->toggleViewAction();
+            if (toggle->isChecked() != on) toggle->trigger();
+            if (on) dock->raise();
+        }
+    });
+    // Acceso quando la tavolozza e' aperta, anche se la si chiude dalla sua X.
+    QTimer::singleShot(0, this, [button, find]() {
+        if (QDockWidget* dock = find()) {
+            button->setChecked(!dock->isHidden());
+            QObject::connect(dock->toggleViewAction(), &QAction::toggled, button, &QToolButton::setChecked);
+        }
+    });
     return button;
 }
 
@@ -226,35 +406,75 @@ void LC_AcadRibbon::addWidgetPanel(const int page, const QString& title, QWidget
     widget->setParent(panel.frame);
     // Il menu a tendina dei layer deve restare leggibile, come in AutoCAD.
     widget->setMinimumWidth(qMin(qMax(widget->sizeHint().width(), 150), 180));
-    panel.content->insertWidget(panel.content->count() - 1, widget);
+    if (title == tr("Layer")) {
+        // Come AutoCAD: menu dei layer in alto, due file di comandi sotto.
+        widget->setFixedHeight(22);
+        widget->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        panel.small->addWidget(widget, 0, 0, 1, 6);
+        const Items rows[2] = {
+            {{"LayersToggleView", tr("Disattiva")}, {"EntityLayerHideOthers", tr("Isola")},
+             {"LayersFreezeAll", tr("Congela")}, {"EntityLayerLock", tr("Blocca")},
+             {"EntityLayerActivate", tr("Rendi corrente")}},
+            {{"LayersDefreezeAll", tr("Attiva e scongela tutti i layer")}, {"LayersAdd", tr("Nuovo layer")},
+             {"LayersRemove", tr("Elimina layer")}, {"LayersUnlockAll", tr("Sblocca tutti i layer")},
+             {"SelectLayer", tr("Seleziona per layer")}}};
+        for (int r = 0; r < 2; ++r) {
+            for (int c = 0; c < rows[r].size(); ++c) {
+                auto* b = new QToolButton(panel.frame);
+                b->setObjectName("AcadRibbonIcon");
+                b->setAutoRaise(true);
+                b->setFocusPolicy(Qt::NoFocus);
+                b->setIconSize(QSize(SMALL_ICON, SMALL_ICON));
+                b->setFixedHeight(24);
+                setupButton(b, rows[r][c]);
+                panel.small->addWidget(b, r + 1, c, Qt::AlignLeft);
+            }
+        }
+        panel.small->setColumnStretch(5, 1);
+    } else {
+        panel.content->insertWidget(panel.content->count() - 1, widget);
+    }
     widget->show();
 }
 
 void LC_AcadRibbon::build() {
-    // Schede e pannelli nello stesso ordine e con gli stessi nomi di AutoCAD
-    // LT 2027 ("Disegno e annotazione"). I comandi che ALCOCAD non ha ancora
-    // non compaiono.
+    // Schede, pannelli, ordine, nomi e menu di AutoCAD LT 2027 ("Disegno e
+    // annotazione"), rilevati dal programma. I comandi che ALCOCAD non ha
+    // ancora non compaiono.
+    const Item line{};  // separatore
+    const Items circleMenu{{"DrawCircle", tr("Centro, Raggio")}, line,
+                           {"DrawCircle2P", tr("2 punti")}, {"DrawCircle3P", tr("3 punti")}, line,
+                           {"DrawCircleTan2", tr("Tan, Tan, Raggio")}, {"DrawCircleTan3", tr("Tan, Tan, Tan")}};
+    const Items arcMenu{{"DrawArc3P", tr("3 punti")}, line,
+                        {"DrawArc", tr("Centro, Inizio, Fine")}, {"DrawArcAngleLen", tr("Centro, Inizio, Lunghezza"), "DrawArc"}, line,
+                        {"DrawArc2PAngle", tr("Inizio, Fine, Angolo")}, {"DrawArc2PRadius", tr("Inizio, Fine, Raggio")},
+                        {"DrawArc2PHeight", tr("Inizio, Fine, Altezza")}, {"DrawArc2PLength", tr("Inizio, Fine, Lunghezza")}, line,
+                        {"DrawArcTangential", tr("Continua")}};
+    const Items dimMenu{{"DimLinear", tr("Lineare"), "DimLinearHor"}, {"DimAligned", tr("Allineata")}, {"DimAngular", tr("Angolare")}, line,
+                        {"DimArc", tr("Lunghezza arco")}, {"DimRadial", tr("Raggio")}, {"DimDiametric", tr("Diametro")}, line,
+                        {"DimOrdinate", tr("Coordinata")}};
+    const Items textMenu{{"DrawMText", tr("Testom")}, {"DrawText", tr("Riga singola")}};
+    const Items orderMenu{{"OrderTop", tr("Porta in primo piano")}, {"OrderBottom", tr("Porta in secondo piano")},
+                          {"OrderRaise", tr("Porta sopra gli oggetti")}, {"OrderLower", tr("Porta sotto gli oggetti")}};
     // ---------------- Inizio ----------------
     const int home = addPage(tr("Inizio"));
     {
         Panel p = addPanel(home, tr("Disegna"));
-        bigButton(p, "DrawLine", tr("Linea"), {"DrawLineAngle", "DrawLineHorizontal", "DrawLineVertical",
-                                                "DrawLineParallel", "DrawLineBisector", "DrawLineTangent1",
-                                                "DrawLineTangent2"});
+        bigButton(p, "DrawLine", tr("Linea"));
         bigButton(p, "DrawPolyline", tr("Polilinea"));
-        bigButton(p, "DrawCircle", tr("Cerchio"), {"DrawCircleCR", "DrawCircle2PR", "DrawCircle2P", "DrawCircle3P",
-                                                     "DrawCircleTan2", "DrawCircleTan3"});
-        bigButton(p, "DrawArc3P", tr("Arco"), {"DrawArc", "DrawArcTangential", "DrawArc2PRadius",
-                                               "DrawArc2PAngle", "DrawArc2PHeight", "DrawArc2PLength"});
-        iconButton(p, "DrawLineRectangle", tr("Rettangolo"), {"DrawLineRectangle1Point", "DrawLineRectangle2Points",
-                                                              "DrawLineRectangle3Points", "DrawLinePolygonCenCor",
-                                                              "DrawLinePolygonCenTan", "DrawLinePolygonSideSide"});
-        iconButton(p, "DrawEllipseAxis", tr("Ellisse"), {"DrawEllipseFociPoint", "DrawEllipse4Points",
-                                                         "DrawEllipseCenter3Points", "DrawEllipseArcAxis"});
+        bigButton(p, "DrawCircle", tr("Cerchio"), circleMenu);
+        bigButton(p, "DrawArc3P", tr("Arco"), arcMenu);
+        iconButton(p, "DrawLineRectangle2Points", tr("Rettangolo"),
+                   {{"DrawLineRectangle2Points", tr("Rettangolo")}, {"DrawLinePolygonCenCor", tr("Poligono")}});
+        iconButton(p, "DrawEllipseAxis", tr("Ellisse"),
+                   {{"DrawEllipseAxis", tr("Centro")}, {"DrawEllipse4Points", tr("4 punti")}, line,
+                    {"DrawEllipseArcAxis", tr("Arco ellittico")}});
         iconButton(p, "DrawHatch", tr("Tratteggio"));
-        iconButton(p, "DrawSpline", tr("Spline"), {"DrawSplinePoints"});
-        iconButton(p, "DrawPoint", tr("Punto"), {"DrawSliceDivideLine", "DrawSliceDivideCircle"});
-        iconButton(p, "DrawImage", tr("Immagine"));
+        expandPanel(p, {{"DrawSplinePoints", tr("Spline: punti di adattamento")}, {"DrawSpline", tr("Spline: vertici di controllo")},
+                        {"DrawPoint", tr("Punti multipli")}, {"DrawSliceDivideLine", tr("Dividi")},
+                        {"DrawSliceDivideCircle", tr("Dividi cerchio o arco")}, {"DrawLineFree", tr("Mano libera")},
+                        {"DrawLineParallel", tr("Parallela")}, {"DrawLineBisector", tr("Bisettrice")},
+                        {"DrawLineTangent1", tr("Tangente")}, {"DrawImage", tr("Immagine")}}, 7);
     }
     {
         Panel p = addPanel(home, tr("Edita"));
@@ -264,59 +484,62 @@ void LC_AcadRibbon::build() {
         smallButton(p, "ModifyRotate", tr("Ruota"));
         smallButton(p, "ModifyMirror", tr("Specchio"));
         smallButton(p, "ModifyScale", tr("Scala"));
-        smallButton(p, "ModifyTrim", tr("Taglia"), {"ModifyTrim2", "ModifyTrimBatch", "ModifyTrimAmount"});
-        smallButton(p, "ModifyRound", tr("Raccordo"), {"ModifyBevel"});
+        smallButton(p, "ModifyTrim", tr("Taglia"),
+                    {{"ModifyTrim", tr("Taglia")}, {"ModifyExtendAcad", tr("Estendi"), "ModifyTrim2"}});
+        iconButton(p, "ModifyRound", tr("Raccorda"), {{"ModifyRound", tr("Raccorda")}, {"ModifyBevel", tr("Cima")}});
         smallButton(p, "ModifyDuplicate", tr("Serie"));
         iconButton(p, "ModifyDelete", tr("Cancella"));
-        iconButton(p, "BlocksExplode", tr("Esplodi"), {"ModifyExplodeText"});
+        iconButton(p, "BlocksExplode", tr("Esplodi"));
         iconButton(p, "ModifyOffset", tr("Offset"));
-        iconButton(p, "ModifyCut", tr("Spezza"), {"ModifyBreakDivide", "ModifyLineGap"});
-        iconButton(p, "PolylineSegment", tr("Unisci"), {"ModifyLineJoin"});
-        iconButton(p, "ModifyAlign", tr("Allinea"), {"ModifyAlignOne", "ModifyAlignRef"});
+        expandPanel(p, {{"ModifyTrimAmount", tr("Modifica lunghezza")}, {"PolylineAdd", tr("Edita polilinea: aggiungi vertice")},
+                        {"ModifyAlignRef", tr("Allinea"), "ModifyAlign"}, {"ModifyCut", tr("Spezza")},
+                        {"ModifyBreakDivide", tr("Spezza in corrispondenza del punto")}, {"PolylineSegment", tr("Unisci")},
+                        {"ModifyRevertDirection", tr("Inverti")}, {"ModifyLineGap", tr("Interrompi linea")},
+                        {"ModifyExplodeText", tr("Esplodi testo")}, {"OrderTop", tr("Porta in primo piano")},
+                        {"OrderBottom", tr("Porta in secondo piano")}, {"OrderRaise", tr("Porta sopra gli oggetti")},
+                        {"OrderLower", tr("Porta sotto gli oggetti")}}, 7);
     }
     {
         Panel p = addPanel(home, tr("Annotazione"));
-        bigButton(p, "DrawMText", tr("Testo"), {"DrawText"});
-        bigButton(p, "DimLinear", tr("Quota"), {"DimAligned", "DimAngular", "DimRadial", "DimDiametric",
-                                                "DimArc", "DimOrdinate", "DimBaseline", "DimContinue"});
-        iconButton(p, "DimLinearHor", tr("Lineare"), {"DimLinearVer", "DimAligned"});
+        bigButton(p, "DrawMText", tr("Testo"), textMenu);
+        bigButton(p, "DimLinear", tr("Quota"));
+        if (QToolButton* b = iconButton(p, "DimLinear", tr("Lineare"), dimMenu)) setupButton(b, {"DimLinear", tr("Lineare"), "DimLinearHor"});
         iconButton(p, "DimLeader", tr("Direttrice"));
         iconButton(p, "DimRegenerate", tr("Aggiorna quote"));
+        expandPanel(p, {{"DimPickApply", tr("Applica stile di quota")}, {"DimModify", tr("Modifica quota")}}, 1);
     }
-    // Layer: il menu a tendina dei layer arriva da LC_ToolbarFactory.
     {
         Panel p = addPanel(home, tr("Layer"));
-        bigButton(p, "LayersEdit", tr("Proprietà\nlayer"));
-        iconButton(p, "LayersToggleView", tr("Disattiva layer"));
-        iconButton(p, "LayersFreezeAll", tr("Congela tutti i layer"));
-        iconButton(p, "LayersDefreezeAll", tr("Scongela tutti i layer"));
-        iconButton(p, "LayersLockAll", tr("Blocca tutti i layer"));
-        iconButton(p, "LayersUnlockAll", tr("Sblocca tutti i layer"));
-        iconButton(p, "SelectLayer", tr("Seleziona per layer"));
-        m_widgetSlots.insert(QStringLiteral("Layer"), p);
+        dockButton(p, "layer_dockwidget", tr("Proprietà\nlayer"), "LayerProps", true);
+        m_widgetSlots.insert(tr("Layer"), p);
     }
     {
         Panel p = addPanel(home, tr("Blocco"));
         bigButton(p, "BlocksInsert", tr("Inserisci"));
-        bigButton(p, "BlocksCreate", tr("Crea"));
+        iconButton(p, "BlocksCreate", tr("Crea"));
         iconButton(p, "BlocksEdit", tr("Editor blocchi"));
         iconButton(p, "ModifyAttributes", tr("Edita attributo"));
-        iconButton(p, "BlocksSave", tr("Salva blocco su file"));
+        expandPanel(p, {{"BlocksAttributes", tr("Gestione attributi blocchi")}, {"BlocksSave", tr("Scrivi blocco su file")},
+                        {"BlocksImport", tr("Importa blocco")}}, 5);
     }
     {
         Panel p = addPanel(home, tr("Proprietà"));
         bigButton(p, "PenApply", tr("Corrispondenza\ncon proprietà"));
-        m_widgetSlots.insert(tr("Proprietà oggetto"), p);
+        m_widgetSlots.insert(tr("Proprietà"), p);
     }
     {
         Panel p = addPanel(home, tr("Utilità"));
-        bigButton(p, "InfoDist", tr("Misura"), {"InfoAngle", "InfoArea", "InfoTotalLength", "InfoPoint"});
-        iconButton(p, "SelectAll", tr("Seleziona tutto"));
+        bigButton(p, "InfoDist", tr("Misura"),
+                  {{"InfoDist", tr("Distanza")}, {"InfoAngle", tr("Angolo")}, {"InfoArea", tr("Area")},
+                   {"InfoTotalLength", tr("Lunghezza totale")}, {"InfoPoint", tr("Punto ID")}});
         iconButton(p, "SelectQuick", tr("Selezione rapida"));
+        iconButton(p, "SelectAll", tr("Seleziona tutto"));
+        iconButton(p, "InfoPoint", tr("Punto ID"));
     }
     {
         Panel p = addPanel(home, tr("Appunti"));
-        bigButton(p, "EditPaste", tr("Incolla"), {"EditPasteTransform"});
+        bigButton(p, "EditPaste", tr("Incolla"),
+                  {{"EditPaste", tr("Incolla")}, {"EditPasteTransform", tr("Incolla con trasformazione")}});
         iconButton(p, "EditCutQuick", tr("Taglia"));
         iconButton(p, "EditCopyQuick", tr("Copia negli Appunti"));
         iconButton(p, "EditCopy", tr("Copia con punto base"));
@@ -327,39 +550,39 @@ void LC_AcadRibbon::build() {
         Panel p = addPanel(insert, tr("Blocco"));
         bigButton(p, "BlocksInsert", tr("Inserisci"));
         smallButton(p, "ModifyAttributes", tr("Edita attributo"));
-    }
-    {
-        Panel p = addPanel(insert, tr("Definizione di un blocco"));
-        bigButton(p, "BlocksCreate", tr("Crea\nBlocco"));
-        bigButton(p, "BlocksEdit", tr("Editor\nblocchi"));
-        smallButton(p, "BlocksSave", tr("Salva su file"));
         smallButton(p, "BlocksImport", tr("Importa blocco"));
     }
     {
+        Panel p = addPanel(insert, tr("Definizione di un blocco"));
+        bigButton(p, "BlocksCreate", tr("Crea\nBlocco"),
+                  {{"BlocksCreate", tr("Crea blocco")}, {"BlocksSave", tr("Scrivi blocco")}});
+        bigButton(p, "BlocksAttributes", tr("Gestisci\nAttributi"));
+        bigButton(p, "BlocksEdit", tr("Editor\nblocchi"));
+    }
+    {
         Panel p = addPanel(insert, tr("Riferimento"));
-        bigButton(p, "DrawImage", tr("Allega"));
+        dockButton(p, "xref_dockwidget", tr("Riferimenti\nesterni"), "Xref", true);
+        bigButton(p, "DrawImage", tr("Allega\nimmagine"));
     }
     // ---------------- Annota ----------------
     const int annotate = addPage(tr("Annota"));
     {
         Panel p = addPanel(annotate, tr("Testo"));
-        bigButton(p, "DrawMText", tr("Testo\nmultilinea"), {"DrawText"});
-        smallButton(p, "DrawText", tr("Testo su una riga"));
+        bigButton(p, "DrawMText", tr("Testo\nmultilinea"),
+                  {{"DrawMText", tr("Testo multilinea")}, {"DrawText", tr("Riga singola")}});
+        smallButton(p, "DrawText", tr("Riga singola"));
         smallButton(p, "ModifyExplodeText", tr("Esplodi testo"));
     }
     {
         Panel p = addPanel(annotate, tr("Quote"));
         bigButton(p, "DimLinear", tr("Quota"));
-        smallButton(p, "DimLinearHor", tr("Lineare"), {"DimLinearVer"});
-        smallButton(p, "DimAligned", tr("Allineata"));
-        smallButton(p, "DimAngular", tr("Angolare"));
-        smallButton(p, "DimRadial", tr("Raggio"));
-        smallButton(p, "DimDiametric", tr("Diametro"));
-        smallButton(p, "DimArc", tr("Lunghezza arco"));
-        smallButton(p, "DimOrdinate", tr("Coordinata"));
-        smallButton(p, "DimBaseline", tr("Linea di base"));
-        smallButton(p, "DimContinue", tr("Continua"));
-        iconButton(p, "DimRegenerate", tr("Aggiorna"));
+        if (QToolButton* b = smallButton(p, "DimLinear", tr("Lineare"), dimMenu)) setupButton(b, {"DimLinear", tr("Lineare"), "DimLinearHor"});
+        smallButton(p, "DimContinue", tr("Continua"),
+                    {{"DimContinue", tr("Continua")}, {"DimBaseline", tr("Linea di base")}});
+        smallButton(p, "DimRegenerate", tr("Aggiorna"));
+        smallButton(p, "DimPickApply", tr("Applica stile"));
+        smallButton(p, "DimModify", tr("Modifica quota"));
+        smallButton(p, "DimLinearVer", tr("Verticale"));
     }
     {
         Panel p = addPanel(annotate, tr("Direttrici"));
@@ -374,15 +597,22 @@ void LC_AcadRibbon::build() {
         smallButton(p, "ZoomPrevious", tr("Precedente"));
         smallButton(p, "ZoomPan", tr("Pan"));
         smallButton(p, "ZoomRedraw", tr("Rigenera"));
-        smallButton(p, "ZoomIn", tr("Zoom avanti"));
-        smallButton(p, "ZoomOut", tr("Zoom indietro"));
+        smallButton(p, "ZoomIn", tr("Avvicinamento"));
+        smallButton(p, "ZoomOut", tr("Allontanamento"));
     }
     {
         Panel p = addPanel(view, tr("Viste con nome"));
-        bigButton(p, "ZoomViewSave", tr("Nuova vista"));
+        bigButton(p, "ZoomViewSave", tr("Nuova\nvista"));
         smallButton(p, "ZoomViewRestore1", tr("Vista 1"));
         smallButton(p, "ZoomViewRestore2", tr("Vista 2"));
         smallButton(p, "ZoomViewRestore3", tr("Vista 3"));
+    }
+    {
+        Panel p = addPanel(view, tr("Tavolozze"));
+        dockButton(p, "property_sheet", tr("Proprietà"), "PropertyPalette", true);
+        dockButton(p, "block_dockwidget", tr("Blocchi"), "BlockPalette", true);
+        dockButton(p, "layer_dockwidget", tr("Gestore proprietà\nlayer"), "LayerProps", true);
+        dockButton(p, "xref_dockwidget", tr("Riferimenti\nesterni"), "Xref", true);
     }
     {
         Panel p = addPanel(view, tr("Interfaccia"));
@@ -398,11 +628,8 @@ void LC_AcadRibbon::build() {
         bigButton(p, "OptionsDrawing", tr("Impostazioni\ndisegno"));
     }
     {
-        Panel p = addPanel(manage, tr("Ordine"));
-        smallButton(p, "OrderTop", tr("Porta in primo piano"));
-        smallButton(p, "OrderBottom", tr("Porta in fondo"));
-        smallButton(p, "OrderRaise", tr("Porta avanti"));
-        smallButton(p, "OrderLower", tr("Porta dietro"));
+        Panel p = addPanel(manage, tr("Ordine di visualizzazione"));
+        for (const Item& item : orderMenu) smallButton(p, item.action, item.label);
     }
     // ---------------- Output ----------------
     const int output = addPage(tr("Output"));
@@ -413,8 +640,8 @@ void LC_AcadRibbon::build() {
     }
     {
         Panel p = addPanel(output, tr("Esporta in DWF/PDF"));
-        bigButton(p, "FilePrintPDF", tr("Esporta"));
-        smallButton(p, "FileExport", tr("Esporta immagine"));
+        bigButton(p, "FilePrintPDF", tr("Esporta\nPDF"));
+        bigButton(p, "FileExport", tr("Esporta\nimmagine"));
     }
 }
 

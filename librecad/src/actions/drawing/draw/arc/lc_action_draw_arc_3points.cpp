@@ -230,13 +230,13 @@ QStringList LC_ActionDrawArc3Points::getAvailableCommands() {
 void LC_ActionDrawArc3Points::updateActionPrompt() {
     switch (getStatus()) {
     case SetPoint1:
-        updatePromptTRCancel(tr("Specify startpoint or [center]"), MOD_SHIFT_RELATIVE_ZERO);
+        updatePromptTRCancel(tr("Specificare punto iniziale dell'arco o [Centro]"), MOD_SHIFT_RELATIVE_ZERO);
         break;
     case SetPoint2:
-        updatePromptTRBack(tr("Specify second point"), MOD_SHIFT_ANGLE_SNAP);
+        updatePromptTRBack(tr("Specificare secondo punto dell'arco"), MOD_SHIFT_ANGLE_SNAP);
         break;
     case SetPoint3:
-        updatePromptTRBack(tr("Specify third point"), MOD_SHIFT_AND_CTRL_ANGLE(tr("Second point was endpoint")));
+        updatePromptTRBack(tr("Specificare punto finale dell'arco"), MOD_SHIFT_AND_CTRL_ANGLE(tr("Second point was endpoint")));
         break;
     default:
         updatePrompt();

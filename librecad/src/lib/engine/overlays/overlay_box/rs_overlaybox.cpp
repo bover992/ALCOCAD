@@ -33,7 +33,7 @@
 void LC_OverlayBoxOptions::loadSettings() {
     LC_GROUP("Colors");
     {
-        int overlayTransparency = LC_GET_INT("overlay_box_transparency",90);
+        int overlayTransparency = LC_GET_INT("overlay_box_transparency",110);
         colorBoxLine = RS_Color(LC_GET_STR("overlay_box_line", RS_Settings::OVERLAY_BOX_LINE));
         auto tmp = RS_Color(LC_GET_STR("overlay_box_fill", RS_Settings::OVERLAY_BOX_FILL));
         RS_Color fillColor(tmp.red(), tmp.green(), tmp.blue(), overlayTransparency);

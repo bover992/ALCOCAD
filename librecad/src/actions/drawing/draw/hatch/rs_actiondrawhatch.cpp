@@ -196,7 +196,7 @@ bool RS_ActionDrawHatch::isEntityAllowedToSelect(RS_Entity *ent) const {
 }
 
 void RS_ActionDrawHatch::updateActionPromptForSelection() {
-    updatePromptTRCancel(tr("Select to hatch") + getSelectionCompletionHintMsg(), MOD_CTRL(tr("Hatch immediately after selection")));
+    updatePromptTRCancel(tr("Selezionare oggetti da tratteggiare"), MOD_CTRL(tr("Hatch immediately after selection")));
 }
 
 RS2::CursorType RS_ActionDrawHatch::doGetMouseCursorSelected([[maybe_unused]]int status) {

@@ -44,6 +44,10 @@ public:
         return m_docking;
     }
     void setInput(const QString &cmd) const;
+    /** ALCOCAD: vero se la riga di comando sta sopra il disegno invece che in una tavolozza. */
+    bool isOverlay() const { return m_overlay != nullptr; }
+    /** ALCOCAD: F2, apre e chiude la cronologia sopra la riga di comando. */
+    void toggleHistory();
     void setGraphicView([[maybe_unused]]RS_GraphicView* gview) override {}
 protected:
     QLayout* getTopLevelLayout() const override {return layout();}
@@ -71,7 +75,24 @@ private:
     QG_ActionHandler* m_actionHandler = nullptr;
     QAction* m_keycodeAction = nullptr;
     QAction* m_docking = nullptr;
-    class QLabel* m_dynInput = nullptr;
+    // ALCOCAD: input dinamico (richiesta su fondo grigio, testo digitato su bianco).
+    class QWidget* m_dynInput = nullptr;
+    class QLabel* m_dynPrompt = nullptr;
+    class QLabel* m_dynTyped = nullptr;
+    // ALCOCAD: riga di comando mobile sul disegno, come AutoCAD.
+    class QWidget* m_overlay = nullptr;
+    class QLabel* m_recentView = nullptr;
+    class QFrame* m_bar = nullptr;
+    class QLabel* m_promptIcon = nullptr;
+    mutable QString m_prompt;
+    mutable QString m_promptName;
+    mutable bool m_promptLogged = false;
+    mutable QStringList m_recent;
+    mutable qint64 m_recentTime = 0;
+    int currentCommand(QString& name) const;
+    void renderPrompt() const;
+    void placeOverlay();
+    void setupOverlay();
     class QTimer* m_dynTimer = nullptr;
 };
 

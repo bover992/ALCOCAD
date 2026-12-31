@@ -21,6 +21,8 @@ class QStackedWidget;
 class QTabBar;
 class QToolButton;
 class QHBoxLayout;
+class QLabel;
+class QMenu;
 
 class LC_AcadRibbon : public QWidget {
     Q_OBJECT
@@ -35,17 +37,30 @@ public:
         QHBoxLayout* content{nullptr};
         QGridLayout* small{nullptr};
         int smallCount{0};
+        class LC_AcadPanelTitle* title{nullptr};
+        bool textColumn{false};
     };
+
+    /** Voce di pulsante o di menu: nome dell'azione, etichetta di AutoCAD, icona (vuota = quella dell'azione). */
+    struct Item {
+        QString action;
+        QString label;
+        QString icon{};
+    };
+    using Items = QList<Item>;
 
     int addPage(const QString& title);
     Panel addPanel(int page, const QString& title);
-    QToolButton* bigButton(Panel& panel, const QString& actionName, const QString& label,
-                           const QStringList& more = {});
-    QToolButton* smallButton(Panel& panel, const QString& actionName, const QString& label,
-                             const QStringList& more = {});
-    /** Pulsante piccolo con la sola icona (la descrizione compare passandoci sopra), come in AutoCAD. */
-    QToolButton* iconButton(Panel& panel, const QString& actionName, const QString& label,
-                            const QStringList& more = {});
+    /** Pulsante grande: icona sopra, scritta sotto; con piu' voci la meta' bassa apre il menu. */
+    QToolButton* bigButton(Panel& panel, const QString& actionName, const QString& label, const Items& menu = {});
+    /** Pulsante piccolo con scritta a fianco. */
+    QToolButton* smallButton(Panel& panel, const QString& actionName, const QString& label, const Items& menu = {});
+    /** Pulsante piccolo con la sola icona. */
+    QToolButton* iconButton(Panel& panel, const QString& actionName, const QString& label, const Items& menu = {});
+    /** Pulsanti che compaiono espandendo il pannello dal titolo, come in AutoCAD. */
+    void expandPanel(Panel& panel, const Items& items, int columns);
+    /** Pulsante collegato a una tavolozza: acceso quando e' visibile. */
+    QToolButton* dockButton(Panel& panel, const QString& dockName, const QString& label, const QString& icon, bool big);
 
 protected:
     // ALCOCAD: come AutoCAD, se lo schermo e' stretto i pulsanti piccoli
@@ -57,8 +72,9 @@ private:
     QHash<QString, Panel> m_widgetSlots;
     void build();
     QWidget* pageWidget(int page) const;
-    QToolButton* makeButton(QWidget* parent, const QString& actionName, const QString& label,
-                            const QStringList& more);
+    void setupButton(QToolButton* button, const Item& item);
+    QMenu* makeMenu(QToolButton* button, const Items& menu, bool relabel);
+    void placeSmall(Panel& panel, QToolButton* button);
 
     LC_ActionGroupManager* m_agm{nullptr};
     QTabBar* m_tabs{nullptr};

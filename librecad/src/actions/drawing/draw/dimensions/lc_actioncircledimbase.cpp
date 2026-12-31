@@ -221,10 +221,10 @@ QStringList LC_ActionCircleDimBase::getAvailableCommands() {
 void LC_ActionCircleDimBase::updateActionPrompt() {
     switch (getStatus()) {
         case SetEntity:
-            updatePromptTRCancel(tr("Select arc or circle entity"), m_angleIsFree ? MOD_NONE : MOD_CTRL(tr("Free angle")));
+            updatePromptTRCancel(tr("Selezionare arco o cerchio"), m_angleIsFree ? MOD_NONE : MOD_CTRL(tr("Free angle")));
             break;
         case SetPos:
-            updatePromptTRCancel(tr("Specify dimension line position or enter angle:"), MOD_SHIFT_ANGLE_SNAP);
+            updatePromptTRCancel(tr("Specificare posizione della linea di quota"), MOD_SHIFT_ANGLE_SNAP);
             break;
         case SetText:
             updatePrompt(tr("Enter dimension text:"));

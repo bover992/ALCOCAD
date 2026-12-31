@@ -1038,12 +1038,12 @@ void RS_ActionDefault::updateActionPrompt(){
             break;
         }
         case Neutral: {
-            updatePrompt(tr("Zoom, pan or select entity"), "", MOD_SHIFT_AND_CTRL(tr("Scroll Horizontally / Select Contour"), tr("Pan / Scroll Vertically / Select Child entities")));
+            updatePrompt("", "", MOD_SHIFT_AND_CTRL(tr("Scroll Horizontally / Select Contour"), tr("Pan / Scroll Vertically / Select Child entities")));
             commandPrompt("");
             break;
         }
         case SetCorner2: {
-            updatePromptTRBack(tr("Choose second edge"), MOD_SHIFT_AND_CTRL(tr("Select/Deselect entities"), tr("Select Intersecting")));
+            updatePromptTRBack(tr("Specificare l'angolo opposto"), MOD_SHIFT_AND_CTRL(tr("Select/Deselect entities"), tr("Select Intersecting")));
             break;
         }
         default: {

@@ -379,6 +379,7 @@ void LC_WidgetFactory::createRightSidebar(QG_ActionHandler* actionHandler){
     // ALCOCAD: il gestore dei layer sta a sinistra, come la tavolozza
     // "Gestore proprietà layer" di AutoCAD.
     dock_layer->setWindowTitle(tr("GESTORE PROPRIETÀ LAYER"));
+    dock_layer->setMinimumWidth(230);
     m_appWin->addDockWidget(Qt::LeftDockWidgetArea, dock_layer);
     m_appWin->tabifyDockWidget(dock_layer_tree, dock_quick_info);
     m_appWin->tabifyDockWidget(dock_quick_info, dock_property_sheet);
@@ -556,7 +557,7 @@ void LC_WidgetFactory::initStatusBar() {
     else {
         constexpr QSizePolicy tbPolicy(QSizePolicy::Expanding, QSizePolicy::Minimum);
         const bool showToolbarTooltips = LC_GET_ONE_BOOL("Startup", "ShowToolbarsTooltip", true);
-        createStatusBarToolbar(tbPolicy, m_appWin->m_coordinateWidget, tr("Coordinates"), "TBCoordinates", showToolbarTooltips);
+        createStatusBarToolbar(tbPolicy, m_appWin->m_coordinateWidget, tr("Coordinates"), "TBCoordinates", showToolbarTooltips)->hide(); // ALCOCAD: come AutoCAD, coordinate spente (F2 o Personalizzazione)
         createStatusBarToolbar(tbPolicy, m_appWin->m_relativeZeroCoordinatesWidget, tr("Relative Zero"), "TBRelZero", showToolbarTooltips)->hide(); // ALCOCAD: barra di stato essenziale
         createStatusBarToolbar(tbPolicy, m_appWin->m_mouseWidget, tr("Mouse"), "TBMouse", showToolbarTooltips)->hide(); // ALCOCAD: barra di stato essenziale
         createStatusBarToolbar(tbPolicy, m_appWin->m_selectionWidget, tr("Selection Info"), "TBSelectionInfo", showToolbarTooltips)->hide(); // ALCOCAD: barra di stato essenziale

@@ -752,40 +752,29 @@ void LC_GraphicViewRenderer::drawCoordinateSystems(RS_Painter* painter) {
                              originPointY >= margin && originPointY <= h - margin;
         const RS_Vector o = visible ? RS_Vector(originPointX, originPointY)
                                     : RS_Vector(margin, h - margin);
-        const double len = 46.0;
-        const double headL = 9.0, headW = 3.5;
-        RS_Pen penX(RS_Color(214, 62, 62), RS2::Width00, RS2::SolidLine);
-        penX.setScreenWidth(2);
-        RS_Pen penY(RS_Color(92, 176, 72), RS2::Width00, RS2::SolidLine);
-        penY.setScreenWidth(2);
-        const RS_Vector xe(o.x + len, o.y), ye(o.x, o.y - len);
-        painter->setPen(penX);
-        painter->drawLineUISimple(o, xe);
-        painter->drawLineUISimple(xe, RS_Vector(xe.x - headL, xe.y - headW));
-        painter->drawLineUISimple(xe, RS_Vector(xe.x - headL, xe.y + headW));
-        painter->drawLineUISimple(RS_Vector(xe.x - headL, xe.y - headW), RS_Vector(xe.x - headL, xe.y + headW));
-        painter->setPen(penY);
-        painter->drawLineUISimple(o, ye);
-        painter->drawLineUISimple(ye, RS_Vector(ye.x - headW, ye.y + headL));
-        painter->drawLineUISimple(ye, RS_Vector(ye.x + headW, ye.y + headL));
-        painter->drawLineUISimple(RS_Vector(ye.x - headW, ye.y + headL), RS_Vector(ye.x + headW, ye.y + headL));
-        QFont f(QStringLiteral("Arial"), 9);
-        f.setBold(true);
-        painter->setFont(f);
-        QRect br;
-        painter->setPen(penX);
-        painter->drawText(QRect(int(xe.x + 4), int(xe.y - 8), 14, 16), Qt::AlignLeft | Qt::AlignVCenter | Qt::TextDontClip,
-                          QStringLiteral("X"), &br);
-        painter->setPen(penY);
-        painter->drawText(QRect(int(ye.x - 6), int(ye.y - 18), 14, 16), Qt::AlignHCenter | Qt::AlignBottom | Qt::TextDontClip,
-                          QStringLiteral("Y"), &br);
-        // Quadratino sull'origine (WCS).
-        RS_Pen penBox(RS_Color(200, 200, 200), RS2::Width00, RS2::SolidLine);
-        penBox.setScreenWidth(1);
-        painter->setPen(penBox);
-        const double b = 5.0;
-        painter->drawLineUISimple(RS_Vector(o.x, o.y - b), RS_Vector(o.x + b, o.y - b));
-        painter->drawLineUISimple(RS_Vector(o.x + b, o.y - b), RS_Vector(o.x + b, o.y));
+        const double len = 42.0;
+        // Come AutoCAD LT 2027: tratto sottile, colore dell'interfaccia in
+        // contrasto con lo sfondo, nessuna freccia, quadratino sull'origine.
+        const RS_Color bg = getBackgroundColor();
+        const bool dark = 0.299 * bg.red() + 0.587 * bg.green() + 0.114 * bg.blue() < 128.0;
+        RS_Pen pen(dark ? RS_Color(214, 217, 221) : RS_Color(40, 40, 40), RS2::Width00, RS2::SolidLine);
+        pen.setScreenWidth(1);
+        painter->setPen(pen);
+        const double b = 4.0;
+        painter->drawLineUISimple(RS_Vector(o.x + b, o.y), RS_Vector(o.x + len, o.y));
+        painter->drawLineUISimple(RS_Vector(o.x, o.y - b), RS_Vector(o.x, o.y - len));
+        painter->drawLineUISimple(RS_Vector(o.x - b, o.y - b), RS_Vector(o.x + b, o.y - b));
+        painter->drawLineUISimple(RS_Vector(o.x + b, o.y - b), RS_Vector(o.x + b, o.y + b));
+        painter->drawLineUISimple(RS_Vector(o.x + b, o.y + b), RS_Vector(o.x - b, o.y + b));
+        painter->drawLineUISimple(RS_Vector(o.x - b, o.y + b), RS_Vector(o.x - b, o.y - b));
+        // X e Y tracciate a mano come le lettere dell'icona di AutoCAD.
+        const double x0 = o.x + len + 3.0, y0 = o.y - 11.0, g = 9.0;
+        painter->drawLineUISimple(RS_Vector(x0, y0), RS_Vector(x0 + g, y0 + g));
+        painter->drawLineUISimple(RS_Vector(x0, y0 + g), RS_Vector(x0 + g, y0));
+        const double yx = o.x + 7.0, yy = o.y - len - 13.0;
+        painter->drawLineUISimple(RS_Vector(yx - 4.5, yy), RS_Vector(yx, yy + 5.0));
+        painter->drawLineUISimple(RS_Vector(yx + 4.5, yy), RS_Vector(yx, yy + 5.0));
+        painter->drawLineUISimple(RS_Vector(yx, yy + 5.0), RS_Vector(yx, yy + 10.0));
         return;
     }
     if (!m_absZeroOptions.extendAxisLines) {

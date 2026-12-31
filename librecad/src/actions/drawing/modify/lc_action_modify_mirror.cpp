@@ -248,7 +248,7 @@ void LC_ActionModifyMirror::doPerformTrigger() {
 }
 
 void LC_ActionModifyMirror::updateActionPromptForSelection() {
-    updatePromptTRCancel(tr("Select to mirror") + getSelectionCompletionHintMsg(), MOD_SHIFT_LC(tr("Select contour")));
+    updatePromptTRCancel(tr("Selezionare oggetti"), MOD_SHIFT_LC(tr("Select contour")));
 }
 
 void LC_ActionModifyMirror::updateActionPromptForSelected(const int status) {
@@ -258,12 +258,12 @@ void LC_ActionModifyMirror::updateActionPromptForSelected(const int status) {
                 updatePromptTRCancel(tr("Specify mirror line"), MOD_SHIFT_AND_CTRL(tr("Flip Vertically"), tr("Flip Horizontally")));
             }
             else{
-                updatePromptTRCancel(tr("Specify first point of mirror line"), MOD_SHIFT_RELATIVE_ZERO);
+                updatePromptTRCancel(tr("Specificare primo punto della linea speculare"), MOD_SHIFT_RELATIVE_ZERO);
             }
             break;
         }
         case SetAxisPoint2: {
-            updatePromptTRBack(tr("Specify second point of mirror line"), MOD_SHIFT_ANGLE_SNAP);
+            updatePromptTRBack(tr("Specificare un secondo punto della linea speculare"), MOD_SHIFT_ANGLE_SNAP);
             break;
         }
         default: {

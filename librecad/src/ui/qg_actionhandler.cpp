@@ -213,6 +213,9 @@ bool QG_ActionHandler::command(const QString& cmd) const {
         if (!idle) {
             // ALCOCAD: come in AutoCAD, Invio/Spazio a vuoto durante un comando
             // conferma la selezione oppure chiude il comando tenendo quanto fatto.
+            if (RS_ActionInterface* cur = m_view->getCurrentAction(); cur != nullptr && cur->acadEnter()) {
+                return true;
+            }
             for (int guard = 0; guard < 6 && m_view->hasAction(); ++guard) {
                 RS_ActionInterface* cur = m_view->getCurrentAction();
                 if (cur == nullptr || cur->rtti() == RS2::ActionDefault) {

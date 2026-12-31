@@ -406,16 +406,16 @@ QStringList LC_ActionModifyBevel::getAvailableCommands(){
 void LC_ActionModifyBevel::updateActionPrompt() {
     switch (getStatus()) {
         case SetEntity1:
-            updatePromptTRCancel(tr("Select first entity"));
+            updatePromptTRCancel(tr("Selezionare la prima linea o [Lunghezza1/lunghezza2/Taglia]"));
             break;
         case SetEntity2:
-            updatePromptTRBack(tr("Select second entity"));
+            updatePromptTRBack(tr("Selezionare la seconda linea"));
             break;
         case SetLength1:
-            updatePromptTRBack(tr("Enter length 1:"));
+            updatePromptTRBack(tr("Specificare prima distanza di cimatura"));
             break;
         case SetLength2:
-            updatePromptTRBack(tr("Enter length 2:"));
+            updatePromptTRBack(tr("Specificare seconda distanza di cimatura"));
             break;
         default:
             updatePrompt();

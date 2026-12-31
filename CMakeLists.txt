@@ -723,6 +723,8 @@ set (SHARED_SOURCES
      librecad/src/actions/drawing/modify/lc_action_modify_attributes.h
      librecad/src/actions/drawing/modify/lc_action_modify_bevel.cpp
      librecad/src/actions/drawing/modify/lc_action_modify_bevel.h
+     librecad/src/actions/drawing/modify/lc_action_acad_edit.cpp
+     librecad/src/actions/drawing/modify/lc_action_acad_edit.h
      librecad/src/actions/drawing/modify/lc_action_modify_cut.cpp
      librecad/src/actions/drawing/modify/lc_action_modify_cut.h
      librecad/src/actions/drawing/modify/lc_action_modify_delete.cpp
@@ -2043,6 +2045,8 @@ set (SHARED_SOURCES
      librecad/src/ui/main/init/lc_menufactory_main.cpp
      librecad/src/ui/main/init/lc_menufactory_main.h
      librecad/src/ui/main/init/lc_acadribbon.cpp
+     librecad/src/ui/main/init/lc_acadicons.cpp
+     librecad/src/ui/main/init/lc_acadicons.h
      librecad/src/ui/main/init/lc_acadstatusbar.cpp
      librecad/src/ui/main/init/lc_acadribbon.h
      librecad/src/ui/main/init/lc_acadstatusbar.h

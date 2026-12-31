@@ -775,7 +775,7 @@ void LC_ActionDrawPolyline::updateActionPrompt() {
 
     switch (getStatus()) {
         case SetStartpoint: {
-            updatePromptTRCancel(tr("Specify first point"), MOD_SHIFT_RELATIVE_ZERO);
+            updatePromptTRCancel(tr("Specificare punto iniziale"), MOD_SHIFT_RELATIVE_ZERO);
             break;
         }
         case SetNextPoint: {
@@ -800,15 +800,15 @@ void LC_ActionDrawPolyline::updateMouseButtonHintsForNextPoint() {
 
     const qsizetype size = m_actionData->history.size();
     if (size >= 3) {
-        msg += command("close");
+        msg += tr("CHiudi");
         msg += "/";
     }
 
     if (size >= 2) {
-        msg += command("undo");
-        updatePromptTRBack(tr("Specify next point or [%1]").arg(msg), modifiers);
+        msg += tr("ANnulla");
+        updatePromptTRBack(tr("Specificare punto successivo o [%1]").arg(msg), modifiers);
     } else {
-        updatePromptTRBack(tr("Specify next point"), modifiers);
+        updatePromptTRBack(tr("Specificare punto successivo"), modifiers);
     }
 }
 

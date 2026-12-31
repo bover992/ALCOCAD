@@ -191,7 +191,7 @@ QStringList LC_ActionDrawMText::getAvailableCommands() {
 void LC_ActionDrawMText::updateActionPrompt() {
     switch (getStatus()) {
         case SetPos:
-            updatePromptTRCancel(tr("Specify insertion point"));
+            updatePromptTRCancel(tr("Specificare il primo angolo"));
             break;
         case ShowDialog:
         case SetText:

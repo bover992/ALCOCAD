@@ -83,6 +83,8 @@ public:
     virtual void keyReleaseEvent(QKeyEvent* e);
     virtual void coordinateEvent(RS_CoordinateEvent*);
     virtual void commandEvent(RS_CommandEvent*);
+    /** ALCOCAD: Invio a vuoto; vero se l'azione l'ha usato (es. per accettare il valore tra < >). */
+    virtual bool acadEnter() { return false; }
     virtual QStringList getAvailableCommands();
     virtual void setStatus(int status);
     int getStatus() const;
