@@ -25,6 +25,7 @@
 #include "rs_document.h"
 #include "rs_graphic.h"
 #include "lc_paperspace.h"
+#include "lc_viewportentity.h"
 #include <QColor>
 #include <QRectF>
 #include <QBrush>
@@ -289,11 +290,46 @@ void LC_WidgetViewPortRenderer::drawLayerEntities(RS_Painter* painter) {
     const RS_Color savedBackground = m_colorBackground;
     const RS_Color savedContrast = m_colorBackgroundForContrast;
     bool inLayout = false;
+    QRectF activeFrame;
+    QList<RS_Layer*> hidden;
     if (RS_Graphic* graphic = m_viewport->getGraphic(); graphic != nullptr) {
         if (LC_PaperSpace* paper = graphic->shownPaperSpace(); paper != nullptr) {
             drawPaperSpaceLayout(painter, graphic, paper);
             setBackground(RS_Color(255, 255, 255));
             inLayout = true;
+        }
+        else if (const LC_ViewportEntity* active = graphic->floatingViewport(); active != nullptr) {
+            paper = graphic->paperSpaceOfLayout(graphic->floatingLayoutHandle());
+            const LC_PaperViewport& vp = active->data();
+            const double scale = vp.scale();
+            if (paper != nullptr && scale > 0.0) {
+                // Si lavora sul modello dentro una finestra: attorno si vede il foglio.
+                RS_Vector center = vp.viewCenter;
+                if (vp.source != nullptr) center += RS_Vector(vp.source->viewTarget.x, vp.source->viewTarget.y);
+                const double ox = m_viewport->offsetXExact(), oy = m_viewport->offsetYExact(), f = m_viewport->getFactor().x;
+                const double paperFactor = f / scale;
+                const LC_Rect modelRect = m_renderBoundingClipRect;
+                m_viewport->justSetOffsetAndFactor(ox - (vp.center.x - center.x * scale) * paperFactor,
+                                                   oy - (vp.center.y - center.y * scale) * paperFactor, paperFactor);
+                painter->setViewPort(m_viewport);
+                m_renderBoundingClipRect = prepareBoundingClipRect();
+                drawPaperSpaceLayout(painter, graphic, paper);
+                setBackground(RS_Color(255, 255, 255));
+                painter->setDrawSelectedOnly(false);
+                doSetupBeforeContainerDraw();
+                justDrawEntity(painter, paper->entities());
+                double x1 = 0.0, y1 = 0.0, x2 = 0.0, y2 = 0.0;
+                m_viewport->toUI(vp.paperMin(), x1, y1);
+                m_viewport->toUI(vp.paperMax(), x2, y2);
+                activeFrame = QRectF(QPointF(x1, y1), QPointF(x2, y2)).normalized();
+                m_viewport->justSetOffsetAndFactor(ox, oy, f);
+                painter->setViewPort(m_viewport);
+                m_renderBoundingClipRect = modelRect;
+                painter->QPainter::save();
+                painter->QPainter::setClipRect(activeFrame, Qt::IntersectClip);
+                hidden = freezeViewportLayers(graphic, active);
+                inLayout = true;
+            }
         }
     }
     painter->setDrawSelectedOnly(false);
@@ -307,6 +343,18 @@ void LC_WidgetViewPortRenderer::drawLayerEntities(RS_Painter* painter) {
         for (const auto e: std::as_const(selectedEntities)) {
             painter->drawEntity(e);
         }
+    }
+    for (RS_Layer* layer : std::as_const(hidden)) {
+        layer->freeze(false);
+    }
+    if (!activeFrame.isNull()) {
+        // Come in AutoCAD la finestra attiva ha il bordo spesso.
+        painter->QPainter::restore();
+        painter->QPainter::save();
+        painter->QPainter::setPen(QPen(Qt::black, 3.0));
+        painter->QPainter::setBrush(Qt::NoBrush);
+        painter->QPainter::drawRect(activeFrame);
+        painter->QPainter::restore();
     }
     if (inLayout) {
         setBackground(savedBackground, savedContrast);
@@ -339,7 +387,7 @@ void LC_WidgetViewPortRenderer::drawLayerOverlays(RS_Painter *painter) {
 void LC_WidgetViewPortRenderer::drawPaperSpaceLayout(RS_Painter* painter, RS_Graphic* graphic, LC_PaperSpace* paper) {
     RS_Vector sheetMin;
     RS_Vector sheetMax;
-    graphic->layoutSheetExtents(graphic->shownLayoutHandle(), sheetMin, sheetMax);
+    graphic->layoutSheetExtents(graphic->displayedLayoutHandle(), sheetMin, sheetMax);
 
     const int width = m_viewport->getWidth();
     const int height = m_viewport->getHeight();

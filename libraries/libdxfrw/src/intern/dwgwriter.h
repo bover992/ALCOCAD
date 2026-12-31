@@ -25,6 +25,7 @@
 #include <set>
 #include <string>
 #include <utility>
+#include <memory>
 #include <vector>
 
 #include "../drw_base.h"
@@ -513,6 +514,31 @@ public:
     /// State needed to make a compound entity write atomic. The allocator is
     /// intentionally excluded: failed attempts leave their handles reserved,
     /// so a later write cannot reuse a handle that escaped to the caller.
+    // ALCOCAD: le classi cambiano di rado ma ogni oggetto scritto ne prende una
+    // copia per l'eventuale annullamento: si condividono finche' non cambiano.
+    class AlcoSharedClasses {
+        using Items = std::vector<DwgClassDefinition>;
+        std::shared_ptr<Items> m_items = std::make_shared<Items>();
+    public:
+        AlcoSharedClasses() = default;
+        AlcoSharedClasses& operator=(const Items& items) {
+            m_items = std::make_shared<Items>(items);
+            return *this;
+        }
+        operator const Items&() const { return *m_items; }
+        Items::const_iterator begin() const { return m_items->cbegin(); }
+        Items::const_iterator end() const { return m_items->cend(); }
+        Items::const_iterator cbegin() const { return m_items->cbegin(); }
+        Items::const_iterator cend() const { return m_items->cend(); }
+        std::size_t size() const { return m_items->size(); }
+        bool empty() const { return m_items->empty(); }
+        Items& edit() {
+            if (m_items.use_count() > 1)
+                m_items = std::make_shared<Items>(*m_items);
+            return *m_items;
+        }
+    };
+
     struct CompoundWriteCheckpoint {
         std::size_t bufferSize {0};
         std::size_t objectMapSize {0};
@@ -526,8 +552,8 @@ public:
         // These ledgers are part of the serialized result.  A frame may have
         // updated them before a later owner/reference check rejects the
         // write, so restoring only bytes and vector lengths is insufficient.
-        std::vector<DwgClassDefinition> classDefinitions;
-        std::vector<DwgClassDefinition> classManifest;
+        AlcoSharedClasses classDefinitions;
+        AlcoSharedClasses classManifest;
         std::set<std::pair<std::uint16_t, std::uint32_t>>
             rawClassInstanceHandles;
         std::map<std::uint32_t, std::uint16_t> classInstanceHandleOwners;
@@ -941,7 +967,7 @@ public:
             return;
         m_rawClassInstanceHandles.erase(instance);
         m_dwgClassInstanceHandleOwners.erase(object.m_handle);
-        for (DwgClassDefinition& definition : m_dwgClassDefinitions) {
+        for (DwgClassDefinition& definition : m_dwgClassDefinitions.edit()) {
             if (definition.m_classNum != classNum)
                 continue;
             if (definition.m_instanceCount > 0)
@@ -1872,7 +1898,7 @@ protected:
         }
         if (definition.m_classNum < 500)
             return true;
-        for (auto& existing : m_dwgClassDefinitions) {
+        for (auto& existing : m_dwgClassDefinitions.edit()) {
             if (existing.m_classNum == definition.m_classNum) {
                 if (!sameDwgClassIdentity(existing, definition)) {
                     m_hasDwgClassConflict = true;
@@ -1889,7 +1915,7 @@ protected:
                 return true;
             }
         }
-        m_dwgClassDefinitions.push_back(definition);
+        m_dwgClassDefinitions.edit().push_back(definition);
         return true;
     }
 
@@ -2015,8 +2041,8 @@ protected:
     /// directly.
     HandleAllocator m_handles;
 
-    std::vector<DwgClassDefinition> m_dwgClassDefinitions;
-    std::vector<DwgClassDefinition> m_dwgClassManifest;
+    AlcoSharedClasses m_dwgClassDefinitions;
+    AlcoSharedClasses m_dwgClassManifest;
     std::set<std::pair<std::uint16_t, std::uint32_t>> m_rawClassInstanceHandles;
     std::map<std::uint32_t, std::uint16_t> m_dwgClassInstanceHandleOwners;
     std::set<std::uint32_t> m_dwgClassInstanceEmittedHandles;

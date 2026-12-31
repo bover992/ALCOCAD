@@ -4390,15 +4390,9 @@ bool DRW_Textstyle::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t
 
     bool parsedShapeFile = false;
     bool parsedVerticalText = false;
-    if (version > DRW::AC1018) {
-        if (!readBitWithinBody(buf, version, bodyEnd, parsedShapeFile)
-            || !readBitWithinBody(buf, version, bodyEnd, parsedVerticalText))
-            return fail();
-    } else {
-        if (!readBitWithinBody(buf, version, bodyEnd, parsedVerticalText)
-            || !readBitWithinBody(buf, version, bodyEnd, parsedShapeFile))
-            return fail();
-    }
+    if (!readBitWithinBody(buf, version, bodyEnd, parsedShapeFile)
+        || !readBitWithinBody(buf, version, bodyEnd, parsedVerticalText))
+        return fail();
 
     int parsedHeightFlags = 0;
     if (parsedShapeFile)
@@ -6712,13 +6706,9 @@ bool DRW_Textstyle::encodeDwg(DRW::Version version, dwgBufferW *buf,
 
     sb->putVariableText(version, name);
     putTableEntryXrefFlags(version, *buf, flags);
-    if (version > DRW::AC1018) {
-        buf->putBit(static_cast<std::uint8_t>(flags & 1));
-        buf->putBit(static_cast<std::uint8_t>((flags >> 2) & 1));
-    } else {
-        buf->putBit(static_cast<std::uint8_t>((flags >> 2) & 1));  // vertical
-        buf->putBit(static_cast<std::uint8_t>(flags & 1));          // shape file
-    }
+    // ALCOCAD: prima "file di forme" poi "verticale" in tutte le versioni.
+    buf->putBit(static_cast<std::uint8_t>(flags & 1));
+    buf->putBit(static_cast<std::uint8_t>((flags >> 2) & 1));
     buf->putBitDouble(height);
     buf->putBitDouble(width);
     buf->putBitDouble(oblique);

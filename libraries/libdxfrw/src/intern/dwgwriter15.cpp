@@ -1239,7 +1239,16 @@ bool dwgWriter15::emitBlockRecord(std::uint32_t handle,
             xrefOverlay = xr->second.second;
         }
     }
-    strBuf->putVariableText(m_version, name);
+    // ALCOCAD: nel record AutoCAD scrive solo il prefisso ("*U", "*Paper_Space");
+    // il numero sta nell'entita' BLOCK, altrimenti il controllo segnala errore.
+    std::string recordName = name;
+    if (recordName.size() > 2 && recordName[0] == '*') {
+        while (!recordName.empty() && recordName.back() >= '0' && recordName.back() <= '9')
+            recordName.pop_back();
+        if (recordName.size() < 2)
+            recordName = name;
+    }
+    strBuf->putVariableText(m_version, recordName);
     if (m_version > DRW::AC1018) {
         // R2007 derives is_xref_ref from the table-record form and stores
         // only the BS resolved-state value. The dependent bit is derived

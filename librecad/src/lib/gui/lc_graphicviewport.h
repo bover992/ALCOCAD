@@ -70,6 +70,12 @@ public:
     void setIsoViewType(RS2::IsoGridViewType chType) const;
     RS2::IsoGridViewType getIsoViewType() const;
     void justSetOffsetAndFactor(double ox, double oy, double f);
+    /** ALCOCAD: come sopra, avvisando la vista. */
+    void placeView(double ox, double oy, double f);
+    double offsetXExact() const {return toGuiX(0.0);}
+    double offsetYExact() const {return m_height - toGuiY(0.0);}
+    /** Zoom finestra ed estensioni riempiono la parte dentro i bordi (finestra di layout attiva). */
+    void setZoomInsideBorders(const bool on) { m_zoomInsideBorders = on;}
     void setOffsetAndFactor(int ox, int oy, double f);
     static int toOffset(double v);
     int getOffsetX() const {return static_cast<int>(m_offsetX);}
@@ -260,6 +266,8 @@ protected:
 
     void setOffset(int ox, int oy);
     void setFactor(double f);
+    bool m_zoomInsideBorders = false;
+    bool m_zoomWholeView = false;
 
     void saveView();
     void restoreView(); // fixme - check where it's called

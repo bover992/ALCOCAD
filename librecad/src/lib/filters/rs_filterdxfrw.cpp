@@ -12033,7 +12033,26 @@ bool RS_FilterDXFRW::fileExport(RS_Graphic &g, const QString &file,
       if (paper)
         hide(paper->entities());
   }
-  const bool firstOk = fileExportOnce(g, file, type);
+#ifdef DWGSUPPORT
+  m_dwgWriteSkipCheckpoints =
+      isDwgType && !qEnvironmentVariableIsSet("ALCOCAD_SLOW_DWG");
+  m_dwgWriteCheckpointMissed = false;
+  m_dwgWriteClosingMissed = false;
+#endif
+  bool firstOk = fileExportOnce(g, file, type);
+#ifdef DWGSUPPORT
+  m_dwgWriteSkipCheckpoints = false;
+  if (m_dwgWriteCheckpointMissed || (m_dwgWriteClosingMissed && firstOk)) {
+    if (qEnvironmentVariableIsSet("ALCOCAD_FAILDBG"))
+      fprintf(stderr, "ALCOFAIL riscrittura con copie complete (%d)\n", int(firstOk));
+    RS_FilterDXFRW careful;
+    careful.m_alcoSecondPass = m_alcoSecondPass;
+    firstOk = careful.fileExportOnce(g, file, type);
+    m_writeFailed = careful.m_writeFailed;
+    m_errorCode = careful.m_errorCode;
+    m_layerNameError = careful.m_layerNameError;
+  }
+#endif
   for (RS_Entity *entity : hiddenOrphans)
     entity->delFlag(RS2::FlagDeleted);
   if (firstOk) {
@@ -16413,7 +16432,7 @@ bool RS_FilterDXFRW::commitDwgTableRecordIdentities() {
   if (m_dwgW == nullptr)
     return true;
 
-  const auto checkpoint = checkpointDwgWriteIdentity();
+  const auto checkpoint = checkpointDwgWriteIdentity(true);
   const auto fail = [this, &checkpoint]() {
     restoreDwgWriteIdentity(checkpoint);
     ALCO_FAIL();
@@ -16497,7 +16516,7 @@ bool RS_FilterDXFRW::commitDwgTableControlIdentities() {
   if (m_dwgW == nullptr)
     return true;
 
-  const auto checkpoint = checkpointDwgWriteIdentity();
+  const auto checkpoint = checkpointDwgWriteIdentity(true);
   const auto fail = [this, &checkpoint]() {
     restoreDwgWriteIdentity(checkpoint);
     ALCO_FAIL();
@@ -28935,7 +28954,7 @@ bool RS_FilterDXFRW::finalizeDwgWrite() {
       ALCO_FAIL();
       return false;
     }
-    const auto checkpoint = checkpointDwgWriteIdentity();
+    const auto checkpoint = checkpointDwgWriteIdentity(true);
     const auto fail = [this, &checkpoint]() {
       restoreDwgWriteIdentity(checkpoint);
       ALCO_FAIL();
@@ -28989,7 +29008,7 @@ bool RS_FilterDXFRW::finalizeDwgWriteStructure() {
     return false;
   }
 
-  const auto checkpoint = checkpointDwgWriteIdentity();
+  const auto checkpoint = checkpointDwgWriteIdentity(true);
   const auto fail = [this, &checkpoint](int alcoLine = 0) {
     restoreDwgWriteIdentity(checkpoint);
     if (qEnvironmentVariableIsSet("ALCOCAD_FAILDBG")) RS_DEBUG->print(RS_Debug::D_WARNING, "ALCOFAIL structure line %d", alcoLine);
@@ -35016,6 +35035,44 @@ void RS_FilterDXFRW::getEntityAttributes(DRW_Entity *ent,
   // ent->extData with its own structured override.
   if (entity->hasDrwExtData() && ent->extData.empty()) {
     ent->extData = entity->getDrwExtData();
+#ifdef DWGSUPPORT
+    // ALCOCAD: i dati estesi citano altri oggetti per handle (1005). Quelli
+    // dei blocchi dinamici non servono piu', gli altri si aggiornano.
+    if (m_dwgW != nullptr) {
+      std::vector<std::shared_ptr<DRW_Variant>> cleaned;
+      cleaned.reserve(ent->extData.size());
+      bool skipGroup = false;
+      for (const auto &value : ent->extData) {
+        if (value == nullptr)
+          continue;
+        const bool isText = value->type() == DRW_Variant::STRING &&
+                            value->content.s != nullptr;
+        if (value->code() == 1001)
+          skipGroup = isText && (*value->content.s == "AcDbBlockRepETag" ||
+                                 *value->content.s == "AcDbBlockRepBTag");
+        if (skipGroup)
+          continue;
+        if (value->code() != 1005 || !isText) {
+          cleaned.push_back(value);
+          continue;
+        }
+        bool ok = false;
+        const std::uint32_t source =
+            QString::fromStdString(*value->content.s).toUInt(&ok, 16);
+        std::uint32_t target = 0;
+        DwgWriteSourceKind kind = DwgWriteSourceKind::Object;
+        if (ok && source != 0) {
+          resolveDwgWriteCommonHandle(source, &target, &kind);
+          const auto moved = m_dwgWriteEntityHandleRemap.find(source);
+          if (target == 0 && moved != m_dwgWriteEntityHandleRemap.end())
+            target = moved->second;
+        }
+        cleaned.push_back(std::make_shared<DRW_Variant>(
+            1005, toHexStr(target).toStdString()));
+      }
+      ent->extData = std::move(cleaned);
+    }
+#endif
   }
 }
 

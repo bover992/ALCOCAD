@@ -706,6 +706,10 @@ RS_Vector RS_Insert::doGetNearestRef(const RS_Vector& coord, double* dist) const
 }
 
 void RS_Insert::move(const RS_Vector& offset) {
+    if (offset.valid && offset.x == 0.0 && offset.y == 0.0 && offset.z == 0.0 && count() > 0) {
+        setLastSourceEditStatus(LC_InsertSourceEditStatus::Ok);
+        return;
+    }
     LC_InsertTransform edit;
     if (LC_InsertTransform::translation(offset, edit))
         applySourceEdit(edit, "move");
@@ -716,6 +720,10 @@ void RS_Insert::move(const RS_Vector& offset) {
 }
 
 void RS_Insert::rotate(const RS_Vector& center, double angle) {
+    if (center.valid && angle == 0.0 && count() > 0) {
+        setLastSourceEditStatus(LC_InsertSourceEditStatus::Ok);
+        return;
+    }
     LC_InsertTransform edit;
     if (LC_InsertTransform::rotation(center, angle, edit))
         applySourceEdit(edit, "rotate");
@@ -739,6 +747,10 @@ void RS_Insert::rotate(const RS_Vector& center, const RS_Vector& angleVector) {
 }
 
 void RS_Insert::scale(const RS_Vector& center, const RS_Vector& factor) {
+    if (center.valid && factor.valid && factor.x == 1.0 && factor.y == 1.0 && factor.z == 1.0 && count() > 0) {
+        setLastSourceEditStatus(LC_InsertSourceEditStatus::Ok);
+        return;
+    }
     LC_InsertTransform edit;
     if (LC_InsertTransform::scale(center, factor, edit))
         applySourceEdit(edit, "scale");

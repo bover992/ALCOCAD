@@ -26,6 +26,7 @@
 #include <QScreen>
 
 #include "lc_graphicviewport.h"
+#include "rs_graphic.h"
 #include "lc_linemath.h"
 #include "lc_overlayentitiescontainer.h"
 #include "lc_ref_snap_circle.h"
@@ -801,17 +802,43 @@ void LC_GraphicViewRenderer::drawCoordinateSystems(RS_Painter* painter) {
         // ALCOCAD: icona UCS come AutoCAD (UCSICON "Origine"): sull'origine se
         // visibile, altrimenti nell'angolo in basso a sinistra; nessuna croce.
         const int margin = 34;
-        const int w = m_viewport->getWidth();
-        const int h = m_viewport->getHeight();
-        const bool visible = originPointX >= margin && originPointX <= w - margin &&
-                             originPointY >= margin && originPointY <= h - margin;
+        const RS_Graphic* shown = m_viewport->getGraphic();
+        if (shown != nullptr && shown->shownLayoutHandle() != 0) {
+            // Nello spazio carta AutoCAD mostra la squadra blu nell'angolo.
+            const double x = 18.0, y = m_viewport->getHeight() - 18.0;
+            RS_Pen blue(RS_Color(60, 90, 235), RS2::Width00, RS2::SolidLine);
+            blue.setScreenWidth(1);
+            painter->setPen(blue);
+            const auto seg = [painter](const double x1, const double y1, const double x2, const double y2) {
+                painter->drawLineUISimple(RS_Vector(x1, y1), RS_Vector(x2, y2));
+            };
+            seg(x, y, x, y - 88.0);
+            seg(x, y - 88.0, x + 50.0, y);
+            seg(x + 50.0, y, x, y);
+            seg(x, y - 8.0, x + 8.0, y - 8.0);
+            seg(x + 8.0, y - 8.0, x + 8.0, y);
+            seg(x + 28.0, y - 14.0, x + 38.0, y - 4.0);
+            seg(x + 28.0, y - 4.0, x + 38.0, y - 14.0);
+            seg(x + 3.0, y - 64.0, x + 8.0, y - 58.0);
+            seg(x + 13.0, y - 64.0, x + 8.0, y - 58.0);
+            seg(x + 8.0, y - 58.0, x + 8.0, y - 52.0);
+            return;
+        }
+        // Dentro una finestra di layout l'icona sta nel suo angolo.
+        const bool floating = shown != nullptr && shown->floatingViewport() != nullptr;
+        const double left = floating ? m_viewport->getBorderLeft() - 20 : 0;
+        const double bottom = m_viewport->getHeight() - (floating ? m_viewport->getBorderBottom() - 20 : 0);
+        const double right = m_viewport->getWidth() - (floating ? m_viewport->getBorderRight() : 0);
+        const double top = floating ? m_viewport->getBorderTop() : 0;
+        const bool visible = originPointX >= left + margin && originPointX <= right - margin &&
+                             originPointY >= top + margin && originPointY <= bottom - margin;
         const RS_Vector o = visible ? RS_Vector(originPointX, originPointY)
-                                    : RS_Vector(margin, h - margin);
+                                    : RS_Vector(left + margin, bottom - margin);
         const double len = 42.0;
         // Come AutoCAD LT 2027: tratto sottile, colore dell'interfaccia in
         // contrasto con lo sfondo, nessuna freccia, quadratino sull'origine.
         const RS_Color bg = getBackgroundColor();
-        const bool dark = 0.299 * bg.red() + 0.587 * bg.green() + 0.114 * bg.blue() < 128.0;
+        const bool dark = !floating && 0.299 * bg.red() + 0.587 * bg.green() + 0.114 * bg.blue() < 128.0;
         RS_Pen pen(dark ? RS_Color(214, 217, 221) : RS_Color(40, 40, 40), RS2::Width00, RS2::SolidLine);
         pen.setScreenWidth(1);
         painter->setPen(pen);

@@ -396,7 +396,7 @@ void QG_GraphicView::setMouseCursor(const RS2::CursorType cursorType) {
     m_lastCursorType = cursorType;
     m_cursorOnPaper = false;
     // ALCOCAD: sul foglio bianco dei layout il puntatore e' nero.
-    if (const RS_Graphic* g = getGraphic(); g != nullptr && g->shownLayoutHandle() != 0) {
+    if (const RS_Graphic* g = getGraphic(); g != nullptr && g->displayedLayoutHandle() != 0) {
         m_cursorOnPaper = true;
         const auto black = [](const QCursor& source) {
             QPixmap pixmap = source.pixmap();
@@ -665,6 +665,9 @@ bool QG_GraphicView::invokeContextMenuForMouseEvent(QMouseEvent* e) {
 // ALCOCAD: finestra di layout attiva (doppio clic dentro): rotella e tasto centrale
 // spostano il modello al suo interno, come nello spazio modello mobile di AutoCAD.
 LC_ViewportEntity* QG_GraphicView::activePaperViewport() const {
+    if (const RS_Graphic* g = getGraphic(); g != nullptr && g->floatingViewport() != nullptr) {
+        return g->floatingViewport();
+    }
     RS_Graphic* graphic = m_activePaperViewport != 0 ? getGraphic() : nullptr;
     if (graphic == nullptr || graphic->shownLayoutHandle() == 0) {
         return nullptr;
@@ -677,7 +680,103 @@ LC_ViewportEntity* QG_GraphicView::activePaperViewport() const {
     return nullptr;
 }
 
+QRectF QG_GraphicView::floatingFrame() const {
+    const RS_Graphic* graphic = getGraphic();
+    const LC_ViewportEntity* v = graphic != nullptr ? graphic->floatingViewport() : nullptr;
+    if (v == nullptr) return {};
+    const RS_Vector lo = v->data().paperMin(), hi = v->data().paperMax();
+    const double h = getViewPort()->getHeight();
+    return QRectF(QPointF(lo.x * m_paperFactor + m_paperOffsetX, h - m_paperOffsetY - lo.y * m_paperFactor),
+                  QPointF(hi.x * m_paperFactor + m_paperOffsetX, h - m_paperOffsetY - hi.y * m_paperFactor)).normalized();
+}
+
+bool QG_GraphicView::enterFloatingViewport(LC_ViewportEntity* viewport) {
+    RS_Graphic* graphic = getGraphic();
+    LC_GraphicViewport* view = getViewPort();
+    // Con la vista ruotata si resta sul foglio (rotella e tasto centrale agiscono comunque).
+    if (graphic == nullptr || viewport == nullptr || std::abs(viewport->data().twistAngle) > 1.0e-9 || view->hasUCS()
+        || !(viewport->data().scale() > 0.0)) return false;
+    const std::uint32_t layout = graphic->shownLayoutHandle();
+    m_paperOffsetX = view->offsetXExact();
+    m_paperOffsetY = view->offsetYExact();
+    m_paperFactor = view->getFactor().x;
+    if (!graphic->setShownLayoutHandle(0)) return false;
+    graphic->setFloatingViewport(layout, viewport);
+    placeFloatingView();
+    return true;
+}
+
+// La vista sul modello si ricava da quella del foglio e dalla finestra.
+void QG_GraphicView::placeFloatingView() {
+    const RS_Graphic* graphic = getGraphic();
+    const LC_ViewportEntity* v = graphic != nullptr ? graphic->floatingViewport() : nullptr;
+    if (v == nullptr) return;
+    const LC_PaperViewport& d = v->data();
+    const double s = d.scale();
+    RS_Vector c = d.viewCenter;
+    if (d.source != nullptr) c += RS_Vector(d.source->viewTarget.x, d.source->viewTarget.y);
+    LC_GraphicViewport* view = getViewPort();
+    const QRectF frame = floatingFrame();
+    view->setBorders(static_cast<int>(frame.left()), static_cast<int>(frame.top()),
+                     static_cast<int>(view->getWidth() - frame.right()), static_cast<int>(view->getHeight() - frame.bottom()));
+    view->setZoomInsideBorders(true);
+    m_placingFloating = true;
+    view->placeView(m_paperOffsetX + (d.center.x - c.x * s) * m_paperFactor,
+                    m_paperOffsetY + (d.center.y - c.y * s) * m_paperFactor, m_paperFactor * s);
+    m_placingFloating = false;
+    redraw(RS2::RedrawAll);
+}
+
+// Zoom e pan fatti dentro la finestra diventano la sua vista; se e' bloccata si muove il foglio.
+void QG_GraphicView::onViewportChanged() {
+    RS_Graphic* graphic = getGraphic();
+    LC_ViewportEntity* v = graphic != nullptr ? graphic->floatingViewport() : nullptr;
+    if (v != nullptr && !m_placingFloating) {
+        const LC_GraphicViewport* view = getViewPort();
+        const double ox = view->offsetXExact(), oy = view->offsetYExact(), f = view->getFactor().x;
+        LC_PaperViewport d = v->data();
+        RS_Vector target(0.0, 0.0);
+        if (d.source != nullptr) target = RS_Vector(d.source->viewTarget.x, d.source->viewTarget.y);
+        if (v->isLocked()) {
+            const double s = d.scale();
+            const RS_Vector c = d.viewCenter + target;
+            m_paperFactor = f / s;
+            m_paperOffsetX = ox - (d.center.x - c.x * s) * m_paperFactor;
+            m_paperOffsetY = oy - (d.center.y - c.y * s) * m_paperFactor;
+            const QRectF frame = floatingFrame();
+            getViewPort()->setBorders(static_cast<int>(frame.left()), static_cast<int>(frame.top()),
+                static_cast<int>(view->getWidth() - frame.right()), static_cast<int>(view->getHeight() - frame.bottom()));
+        }
+        else if (f > 0.0) {
+            const double s = f / m_paperFactor;
+            d.viewCenter = RS_Vector((d.center.x - (ox - m_paperOffsetX) / m_paperFactor) / s,
+                                     (d.center.y - (oy - m_paperOffsetY) / m_paperFactor) / s) - target;
+            d.viewHeight = d.height / s;
+            v->setData(d);
+            if (!graphic->isModified()) graphic->setModified(true);
+        }
+    }
+    RS_GraphicView::onViewportChanged();
+    if (v != nullptr) redraw(RS2::RedrawAll);
+}
+
+void QG_GraphicView::leaveFloatingViewport() {
+    RS_Graphic* graphic = getGraphic();
+    if (graphic == nullptr || graphic->floatingViewport() == nullptr) return;
+    getEventHandler()->killAllActions();
+    const std::uint32_t layout = graphic->floatingLayoutHandle();
+    graphic->setFloatingViewport(0, nullptr);
+    LC_GraphicViewport* view = getViewPort();
+    view->setBorders(0, 0, 0, 0);
+    view->setZoomInsideBorders(false);
+    graphic->setShownLayoutHandle(layout);
+    view->placeView(m_paperOffsetX, m_paperOffsetY, m_paperFactor);
+    redraw(RS2::RedrawAll);
+}
+
 bool QG_GraphicView::activatePaperViewport(const bool on, const RS_Vector& at) {
+    const bool wasFloating = getGraphic() != nullptr && getGraphic()->floatingViewport() != nullptr;
+    leaveFloatingViewport();
     LC_ViewportEntity* old = activePaperViewport();
     if (old != nullptr) {
         old->setActive(false);
@@ -699,6 +798,14 @@ bool QG_GraphicView::activatePaperViewport(const bool on, const RS_Vector& at) {
                 found = v;
             }
         }
+    }
+    if (found != nullptr && enterFloatingViewport(found)) {
+        if (RS_DIALOGFACTORY != nullptr) RS_DIALOGFACTORY->commandMessage(tr("Spazio modello."));
+        return true;
+    }
+    if (wasFloating && found == nullptr) {
+        if (RS_DIALOGFACTORY != nullptr) RS_DIALOGFACTORY->commandMessage(tr("Spazio carta."));
+        return true;
     }
     if (found != nullptr) {
         found->setActive(true);
@@ -729,6 +836,12 @@ LC_ViewportEntity* QG_GraphicView::currentPaperViewport() const {
 
 void QG_GraphicView::modifyPaperViewports(const std::function<void(LC_ViewportEntity*)>& change) {
     RS_Graphic* graphic = getGraphic();
+    if (graphic != nullptr && graphic->floatingViewport() != nullptr) {
+        change(graphic->floatingViewport());
+        graphic->setModified(true);
+        placeFloatingView();
+        return;
+    }
     if (graphic == nullptr || graphic->shownLayoutHandle() == 0) return;
     LC_ViewportEntity* active = activePaperViewport();
     QList<LC_ViewportEntity*> targets;
@@ -776,7 +889,30 @@ void QG_GraphicView::paperViewportChanged() {
 
 void QG_GraphicView::mousePressEvent(QMouseEvent* event) {
     m_skipRelease = false;
-    if (event->button() == Qt::MiddleButton && event->modifiers() == Qt::NoModifier) {
+    if (const RS_Graphic* g = getGraphic(); g != nullptr && g->floatingViewport() != nullptr
+        && event->button() == Qt::LeftButton && !floatingFrame().contains(event->position())) {
+        // Fuori dalla finestra attiva: un clic dentro un'altra finestra la attiva, sul foglio non fa nulla.
+        m_skipRelease = true;
+        if (!getEventHandler()->hasAction()) {
+            const RS_Vector at((event->position().x() - m_paperOffsetX) / m_paperFactor,
+                               (getViewPort()->getHeight() - m_paperOffsetY - event->position().y()) / m_paperFactor);
+            if (LC_PaperSpace* paper = g->paperSpaceOfLayout(g->floatingLayoutHandle())) {
+                for (const RS_Entity* e : *paper->entities()) {
+                    if (e->rtti() != lc_acad::EntityPaperViewport || e->isDeleted()) continue;
+                    const LC_PaperViewport& d = static_cast<const LC_ViewportEntity*>(e)->data();
+                    const RS_Vector lo = d.paperMin(), hi = d.paperMax();
+                    if (d.isOn() && at.x > lo.x && at.x < hi.x && at.y > lo.y && at.y < hi.y) {
+                        activatePaperViewport(true, at);
+                        break;
+                    }
+                }
+            }
+        }
+        event->accept();
+        return;
+    }
+    if (event->button() == Qt::MiddleButton && event->modifiers() == Qt::NoModifier
+        && (getGraphic() == nullptr || getGraphic()->floatingViewport() == nullptr)) {
         if (const LC_ViewportEntity* v = activePaperViewport(); v != nullptr && !v->isLocked()) {
             const RS_Vector p = getViewPort()->toWorldFromUi(event->position().x(), event->position().y());
             const RS_Vector lo = v->data().paperMin(), hi = v->data().paperMax();
@@ -802,9 +938,21 @@ void QG_GraphicView::mousePressEvent(QMouseEvent* event) {
 void QG_GraphicView::mouseDoubleClickEvent(QMouseEvent* e) {
     if (e->button() == Qt::LeftButton && e->modifiers() == Qt::NoModifier && !getEventHandler()->hasAction()) {
         const RS_Graphic* graphic = getGraphic();
+        if (graphic != nullptr && graphic->floatingViewport() != nullptr && !floatingFrame().contains(e->position())) {
+            m_skipRelease = true;
+            activatePaperViewport(false, RS_Vector(false));
+            e->accept();
+            return;
+        }
         if (graphic != nullptr && graphic->shownLayoutHandle() != 0) {
             RS_Vector clickPos;
             RS_Entity* under = catchContextEntity(e, clickPos);
+            // Conta solo un oggetto del foglio proprio sotto il puntatore.
+            if (under != nullptr && under->rtti() != lc_acad::EntityPaperViewport) {
+                double distance = RS_MAXDOUBLE;
+                under->getNearestPointOnEntity(clickPos, true, &distance);
+                if (getViewPort()->toGuiDX(distance) > 4.0) under = nullptr;
+            }
             if (under == nullptr || under->rtti() == lc_acad::EntityPaperViewport) {
                 m_skipRelease = true;
                 // Il primo clic aveva cominciato una finestra di selezione: si annulla.
@@ -960,7 +1108,7 @@ void QG_GraphicView::mouseMoveEvent(QMouseEvent* event) {
         event->accept();
         return;
     }
-    if (const RS_Graphic* g = getGraphic(); g != nullptr && (g->shownLayoutHandle() != 0) != m_cursorOnPaper) {
+    if (const RS_Graphic* g = getGraphic(); g != nullptr && (g->displayedLayoutHandle() != 0) != m_cursorOnPaper) {
         setMouseCursor(m_lastCursorType);
     }
     if (m_paperViewportPan) {
@@ -1276,7 +1424,7 @@ void QG_GraphicView::wheelEvent(QWheelEvent* e) {
 
     const QPointF uiEventPosition = e->position();
 
-    if (LC_ViewportEntity* v = activePaperViewport(); v != nullptr && !v->isLocked() && e->angleDelta().y() != 0
+    if (LC_ViewportEntity* v = activePaperViewport(); v != nullptr && getGraphic()->floatingViewport() == nullptr && !v->isLocked() && e->angleDelta().y() != 0
         && e->modifiers() == Qt::NoModifier) {
         const RS_Vector p = getViewPort()->toWorldFromUi(uiEventPosition.x(), uiEventPosition.y());
         const RS_Vector lo = v->data().paperMin(), hi = v->data().paperMax();

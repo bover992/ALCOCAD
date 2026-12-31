@@ -1325,7 +1325,8 @@ bool RS_Graphic::setShownLayoutHandle(std::uint32_t handle) {
         swapEntitiesWith(*m_modelStash);
         swapEntitiesWith(*target->entities());
     }
-    updateInserts();
+    m_floatingLayoutHandle = 0;
+    m_floatingViewport = nullptr;
     calculateBorders();
     return true;
 }

@@ -342,6 +342,16 @@ void LC_GraphicViewport::zoomWindow(RS_Vector v1, RS_Vector v2, const bool keepA
         std::swap(v1.y, v2.y);
     }
 
+    if (m_zoomInsideBorders && !m_zoomWholeView && v2.x - v1.x > 1.0e-6 && v2.y - v1.y > 1.0e-6) {
+        const double w = getWidth() - m_borderLeft - m_borderRight, h = getHeight() - m_borderTop - m_borderBottom;
+        if (w > 1.0 && h > 1.0) {
+            const double f = std::min(w / (v2.x - v1.x), h / (v2.y - v1.y));
+            saveView();
+            placeView(m_borderLeft + 0.5 * w - 0.5 * (v1.x + v2.x) * f, m_borderBottom + 0.5 * h - 0.5 * (v1.y + v2.y) * f, f);
+        }
+        return;
+    }
+
 // Get zoom in X and zoom in Y:
     if (v2.x - v1.x > 1.0e-6) {
         zoomX = getWidth() / (v2.x - v1.x);
@@ -407,7 +417,14 @@ void LC_GraphicViewport::zoomIn(const double f, const RS_Vector &center) {
     }
 
     const auto scaleVector = RS_Vector(1.0 / f, 1.0 / f);
+    m_zoomWholeView = true;
     zoomWindow(zeroCorner.scale(c, scaleVector), rightTopCorner.scale(c, scaleVector));
+    m_zoomWholeView = false;
+}
+
+void LC_GraphicViewport::placeView(const double ox, const double oy, const double f) {
+    justSetOffsetAndFactor(ox, oy, f);
+    fireViewportChanged();
 }
 
 /**

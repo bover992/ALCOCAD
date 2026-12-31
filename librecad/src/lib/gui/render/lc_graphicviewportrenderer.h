@@ -105,6 +105,8 @@ class LC_GraphicViewportRenderer{
     LC_Rect prepareBoundingClipRect() const;
     // ALCOCAD: finestre di un layout che mostrano il modello in scala.
     void drawPaperViewports(RS_Painter* painter, RS_Graphic* graphic, LC_PaperSpace* paper);
+    /** Congela i layer spenti solo in questa finestra; restituisce quelli toccati. */
+    static QList<class RS_Layer*> freezeViewportLayers(RS_Graphic* graphic, const class LC_ViewportEntity* viewport);
     virtual void doRender() = 0;
 
     // painting cached values

@@ -28,6 +28,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <unordered_map>
 #include <vector>
 
 #include "drw_classes.h"
@@ -3526,6 +3527,8 @@ public:
     m_headerFlags = DRW_Header::ExtendedNames;
     m_rawObjects.clear();
     m_dwgFramePublications.clear();
+    m_dwgFramePublicationIndex.clear();
+    m_dwgFramePublicationIndexed = 0;
     m_dwgDictionaryMemberships.clear();
     m_dwgGroupMemberships.clear();
     m_dwgSortEntsMemberships.clear();
@@ -3682,12 +3685,24 @@ public:
   }
 
   void addDwgFramePublication(const DRW_DwgFramePublication &publication) {
-    const auto existing = std::find_if(
-        m_dwgFramePublications.begin(), m_dwgFramePublications.end(),
-        [&publication](const DRW_DwgFramePublication &candidate) {
-          return candidate.m_handle == publication.m_handle;
-        });
+    // ALCOCAD: indice per handle; la ricerca in fila rendeva quadratica
+    // l'apertura dei disegni grandi.
+    if (m_dwgFramePublicationIndexed != m_dwgFramePublications.size()) {
+      m_dwgFramePublicationIndex.clear();
+      for (std::size_t i = 0; i < m_dwgFramePublications.size(); ++i)
+        m_dwgFramePublicationIndex.emplace(m_dwgFramePublications[i].m_handle, i);
+      m_dwgFramePublicationIndexed = m_dwgFramePublications.size();
+    }
+    const auto found = m_dwgFramePublicationIndex.find(publication.m_handle);
+    const auto existing =
+        found == m_dwgFramePublicationIndex.end()
+            ? m_dwgFramePublications.end()
+            : m_dwgFramePublications.begin() +
+                  static_cast<std::ptrdiff_t>(found->second);
     if (existing == m_dwgFramePublications.end()) {
+      m_dwgFramePublicationIndex.emplace(publication.m_handle,
+                                         m_dwgFramePublications.size());
+      ++m_dwgFramePublicationIndexed;
       m_dwgFramePublications.push_back(publication);
       return;
     }
@@ -13421,6 +13436,8 @@ private:
   std::int32_t m_headerFlags = DRW_Header::ExtendedNames;
   std::vector<RawObjectRecord> m_rawObjects;
   std::vector<DRW_DwgFramePublication> m_dwgFramePublications;
+  std::unordered_map<std::uint32_t, std::size_t> m_dwgFramePublicationIndex;
+  std::size_t m_dwgFramePublicationIndexed = 0;
   std::vector<DRW_DwgDictionaryMembership> m_dwgDictionaryMemberships;
   std::vector<DRW_DwgDictionaryWithDefaultMembership>
       m_dwgDictionaryWithDefaultMemberships;

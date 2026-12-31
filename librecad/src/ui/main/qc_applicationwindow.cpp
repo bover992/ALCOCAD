@@ -2607,6 +2607,7 @@ void QC_ApplicationWindow::slotFilePrint() {
 void QC_ApplicationWindow::openPlotDialog(const bool pdf, const bool preview) {
     QC_MDIWindow* w = getCurrentMDIWindow();
     if (w == nullptr) return;
+    w->getGraphicView()->leaveFloatingViewport();
     LC_AcadPlotDialog::run(this, w->getGraphicView(), w->getFileName(), pdf, preview);
 }
 

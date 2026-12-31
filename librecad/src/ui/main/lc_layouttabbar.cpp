@@ -148,7 +148,7 @@ void LC_LayoutTabBar::refreshFromGraphic() {
         return;
     }
     const std::size_t count = m_graphic->layouts().size();
-    const std::uint32_t active = m_graphic->shownLayoutHandle();
+    const std::uint32_t active = m_graphic->displayedLayoutHandle();
     if (count == m_lastLayoutCount && active == m_lastActiveHandle) {
         return;
     }
@@ -170,7 +170,7 @@ void LC_LayoutTabBar::rebuildTabs() {
     }
     const auto& layouts = m_graphic->layouts();
     m_lastLayoutCount = layouts.size();
-    m_lastActiveHandle = m_graphic->shownLayoutHandle();
+    m_lastActiveHandle = m_graphic->displayedLayoutHandle();
 
     // ALCOCAD: come AutoCAD c'e' sempre almeno un layout (Layout1),
     // anche nei disegni nuovi o nei DXF che non ne hanno.
@@ -231,7 +231,7 @@ void LC_LayoutTabBar::rebuildTabs() {
     }
 
     // Highlight the shown layout — find its position in the rebuilt list.
-    const std::uint32_t active = m_graphic->shownLayoutHandle();
+    const std::uint32_t active = m_graphic->displayedLayoutHandle();
     int activeIndex = 0;
     for (std::size_t i = 0; i < m_handlesByIndex.size(); ++i) {
         if (m_handlesByIndex[i] == active) {
@@ -256,5 +256,5 @@ void LC_LayoutTabBar::onTabBarClicked(int index) {
     }
     // ALCOCAD: cambiare scheda mostra il layout senza modificare il disegno.
     emit tabClicked(handle);
-    m_lastActiveHandle = m_graphic->shownLayoutHandle();
+    m_lastActiveHandle = m_graphic->displayedLayoutHandle();
 }

@@ -139,6 +139,17 @@ RS_Entity* RS_Arc::clone() const {
 
 
 void RS_Arc::calculateBorders() {
+    // ALCOCAD: aggiornando un testo gli stessi archi passano di qui piu' volte
+    // senza essere cambiati: se la geometria e' la stessa valgono i conti fatti.
+    const BorderKey key = borderKey();
+    if (m_borderKeyValid && key == m_borderKey) {
+        m_data.startAngleDegrees = m_borderDegrees[0];
+        m_data.otherAngleDegrees = m_borderDegrees[1];
+        m_data.angularLength = m_borderDegrees[2];
+        m_minV = m_borderMin;
+        m_maxV = m_borderMax;
+        return;
+    }
     m_startPoint = m_data.center.relative(m_data.radius, m_data.angle1);
     m_endPoint = m_data.center.relative(m_data.radius, m_data.angle2);
     const LC_Rect rect{m_startPoint, m_endPoint};
@@ -150,16 +161,35 @@ void RS_Arc::calculateBorders() {
 
     const double a1 = isReversed() ? m_data.angle2 : m_data.angle1;
     const double a2 = isReversed() ? m_data.angle1 : m_data.angle2;
-    if (RS_Math::isAngleBetween(0.5 * M_PI, a1, a2, false)) {
+    // ALCOCAD: come quattro RS_Math::isAngleBetween(), con un solo calcolo degli
+    // angoli: i caratteri .lff sono fatti di archi e qui si passa migliaia di volte.
+    constexpr double turn = 2.0 * M_PI;
+    const auto positive = [](const double a) {
+        const double r = std::fmod(a, turn);
+        return r < 0.0 ? r + turn : r;
+    };
+    const double first = positive(a1);
+    double sweep = positive(a2 - a1);
+    if (sweep < RS_TOLERANCE_ANGLE || turn - sweep < RS_TOLERANCE_ANGLE) {
+        sweep = turn;
+    }
+    const auto covers = [first, sweep](const double angle) {
+        double d = angle - first;
+        if (d < 0.0) {
+            d += turn;
+        }
+        return d <= sweep + 0.5 * RS_TOLERANCE_ANGLE || turn - d <= 0.5 * RS_TOLERANCE_ANGLE;
+    };
+    if (covers(0.5 * M_PI)) {
         maxY = m_data.center.y + m_data.radius;
     }
-    if (RS_Math::isAngleBetween(1.5 * M_PI, a1, a2, false)) {
+    if (covers(1.5 * M_PI)) {
         minY = m_data.center.y - m_data.radius;
     }
-    if (RS_Math::isAngleBetween(M_PI, a1, a2, false)) {
+    if (covers(M_PI)) {
         minX = m_data.center.x - m_data.radius;
     }
-    if (RS_Math::isAngleBetween(0., a1, a2, false)) {
+    if (covers(0.)) {
         maxX = m_data.center.x + m_data.radius;
     }
 
@@ -169,6 +199,14 @@ void RS_Arc::calculateBorders() {
 
     updatePaintingInfo();
     updateLength();
+
+    m_borderKey = key;
+    m_borderMin = m_minV;
+    m_borderMax = m_maxV;
+    m_borderDegrees[0] = m_data.startAngleDegrees;
+    m_borderDegrees[1] = m_data.otherAngleDegrees;
+    m_borderDegrees[2] = m_data.angularLength;
+    m_borderKeyValid = m_data.isValid();
 }
 
 void RS_Arc::updatePaintingInfo() {
@@ -715,8 +753,21 @@ void RS_Arc::reverse() {
 }
 
 void RS_Arc::move(const RS_Vector& offset) {
+    // Traslando, angoli e lunghezze non cambiano: si spostano i punti gia' calcolati.
+    const bool current = m_borderKeyValid && borderKey() == m_borderKey;
     m_data.center.move(offset);
-    calculateBorders();
+    if (!current) {
+        calculateBorders();
+        return;
+    }
+    m_startPoint.move(offset);
+    m_endPoint.move(offset);
+    m_middlePoint.move(offset);
+    m_borderMin.move(offset);
+    m_borderMax.move(offset);
+    m_minV = m_borderMin;
+    m_maxV = m_borderMax;
+    m_borderKey = borderKey();
 }
 
 void RS_Arc::rotate(const RS_Vector& center, const double angle) {

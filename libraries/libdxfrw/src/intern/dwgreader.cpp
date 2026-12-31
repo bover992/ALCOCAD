@@ -32,6 +32,22 @@
 #include <type_traits>
 #include <utility>
 
+/// ALCOCAD: come reserve(size + extra), ma crescendo a raddoppio: riservare un
+/// posto alla volta rende la lettura quadratica nel numero degli oggetti.
+template <typename T>
+auto alcoGrow(T &c, std::size_t extra, int) -> decltype(c.capacity(), void()) {
+  const std::size_t need = c.size() + extra;
+  if (need > c.capacity())
+    c.reserve(need > 2u * c.capacity() ? need : 2u * c.capacity());
+}
+template <typename T> void alcoGrow(T &c, std::size_t extra, long) {
+  const std::size_t need = c.size() + extra;
+  const auto room = static_cast<std::size_t>(
+      static_cast<double>(c.bucket_count()) * c.max_load_factor());
+  if (need > room)
+    c.reserve(need > 2u * room ? need : 2u * room);
+}
+
 namespace {
 bool isSpaceBlockRecordName(const std::string &name);
 
@@ -295,7 +311,7 @@ bool dwgReader::DwgBlockJournalOutput::reserve(std::size_t eventCount) {
     return false;
   }
   try {
-    m_events.reserve(m_events.size() + eventCount);
+    alcoGrow(m_events, eventCount, 0);
   } catch (...) {
     return false;
   }
@@ -359,8 +375,8 @@ bool dwgReader::DwgBlockScopeTransaction::reserveAdmissionImpl(
     return false;
   }
   try {
-    m_leases.reserve(m_leases.size() + sourceCount);
-    m_leaseIndexes.reserve(m_leaseIndexes.size() + sourceCount);
+    alcoGrow(m_leases, sourceCount, 0);
+    alcoGrow(m_leaseIndexes, sourceCount, 0);
   } catch (...) {
     return false;
   }
@@ -1059,7 +1075,7 @@ bool dwgReader::deferDetachedDwgSourceFrame(DwgFrameMapLease &lease,
     }
   }
   try {
-    target.reserve(target.size() + 1u);
+    alcoGrow(target, 1u, 0);
   } catch (...) {
     if (storedClassification)
       m_deferredFrameClassifications.erase(lease.object.handle);
@@ -1200,7 +1216,7 @@ bool dwgReader::deferDwgSourceFrame(const DwgSourceFrameLease &lease,
   // Reserve before extracting a source node so allocation failure cannot
   // leave a covered frame detached from both parser maps.
   try {
-    target.reserve(target.size() + 1u);
+    alcoGrow(target, 1u, 0);
   } catch (...) {
     return false;
   }
@@ -4037,7 +4053,7 @@ dwgReader::stagePendingInsert(DRW_Insert &&insert,
           ? 0u
           : orphanIt->second.attributes.size();
   try {
-    m_pendingInsertStates.reserve(m_pendingInsertStates.size() + 1u);
+    alcoGrow(m_pendingInsertStates, 1u, 0);
     pending.entity.attlist.reserve(adoptedAttributeCount);
     pending.attributes.reserve(adoptedAttributeCount);
   } catch (...) {
@@ -4817,8 +4833,8 @@ dwgReader::stagePendingAttribute(std::shared_ptr<DRW_Attrib> attribute,
       return DwgMappedEntityOutcome::Rejected;
     }
     try {
-      pending.entity.attlist.reserve(pending.entity.attlist.size() + 1u);
-      pending.attributes.reserve(pending.attributes.size() + 1u);
+      alcoGrow(pending.entity.attlist, 1u, 0);
+      alcoGrow(pending.attributes, 1u, 0);
     } catch (...) {
       terminalizeInsertGroup(owner, DwgInsertTerminalReason::MalformedGroup);
       return DwgMappedEntityOutcome::Rejected;
@@ -4838,7 +4854,7 @@ dwgReader::stagePendingAttribute(std::shared_ptr<DRW_Attrib> attribute,
   auto orphanIt = m_orphanAttribStates.find(owner);
   if (orphanIt == m_orphanAttribStates.end()) {
     try {
-      m_orphanAttribStates.reserve(m_orphanAttribStates.size() + 1u);
+      alcoGrow(m_orphanAttribStates, 1u, 0);
       orphanIt = m_orphanAttribStates.try_emplace(owner).first;
     } catch (...) {
       terminalizeOrphanAttribOwner(owner);
@@ -4856,8 +4872,7 @@ dwgReader::stagePendingAttribute(std::shared_ptr<DRW_Attrib> attribute,
     return DwgMappedEntityOutcome::Rejected;
   }
   try {
-    orphanIt->second.attributes.reserve(orphanIt->second.attributes.size() +
-                                        1u);
+    alcoGrow(orphanIt->second.attributes, 1u, 0);
   } catch (...) {
     terminalizeOrphanAttribOwner(owner);
     return DwgMappedEntityOutcome::Rejected;
@@ -4905,7 +4920,7 @@ dwgReader::stagePendingSeqEnd(std::uint32_t handle, std::uint32_t owner,
     return disownChild(handle);
   }
   try {
-    m_stagedSeqEnds.reserve(m_stagedSeqEnds.size() + 1u);
+    alcoGrow(m_stagedSeqEnds, 1u, 0);
   } catch (...) {
     if (pendingIt != m_pendingInsertStates.end()) {
       terminalizeInsertGroup(owner, DwgInsertTerminalReason::MalformedGroup);
@@ -5005,7 +5020,7 @@ dwgReader::stagePendingPolyline(DRW_Polyline &&polyline,
     return DwgMappedEntityOutcome::Rejected;
   }
   try {
-    m_pendingPolylineStates.reserve(m_pendingPolylineStates.size() + 1u);
+    alcoGrow(m_pendingPolylineStates, 1u, 0);
   } catch (...) {
     return DwgMappedEntityOutcome::Rejected;
   }
@@ -5426,7 +5441,7 @@ dwgReader::DwgMappedEntityOutcome dwgReader::stagePendingPolylineVertex(
       return DwgMappedEntityOutcome::Rejected;
     }
     try {
-      pending.vertices.reserve(pending.vertices.size() + 1u);
+      alcoGrow(pending.vertices, 1u, 0);
     } catch (...) {
       terminalizePendingPolylineState(owner,
                                       DwgInsertTerminalReason::MalformedGroup);
@@ -5464,8 +5479,7 @@ dwgReader::DwgMappedEntityOutcome dwgReader::stagePendingPolylineVertex(
   auto orphanIt = m_orphanPolylineVertexStates.find(owner);
   if (orphanIt == m_orphanPolylineVertexStates.end()) {
     try {
-      m_orphanPolylineVertexStates.reserve(m_orphanPolylineVertexStates.size() +
-                                           1u);
+      alcoGrow(m_orphanPolylineVertexStates, 1u, 0);
       orphanIt = m_orphanPolylineVertexStates.try_emplace(owner).first;
     } catch (...) {
       return DwgMappedEntityOutcome::Rejected;
@@ -5482,7 +5496,7 @@ dwgReader::DwgMappedEntityOutcome dwgReader::stagePendingPolylineVertex(
     return DwgMappedEntityOutcome::Rejected;
   }
   try {
-    orphanIt->second.vertices.reserve(orphanIt->second.vertices.size() + 1u);
+    alcoGrow(orphanIt->second.vertices, 1u, 0);
   } catch (...) {
     terminalizeOrphanPolylineVertexOwner(owner);
     return DwgMappedEntityOutcome::Rejected;

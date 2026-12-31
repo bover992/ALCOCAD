@@ -305,6 +305,24 @@ private:
     RS_Vector m_startPoint;
     RS_Vector m_endPoint;
 
+    // Geometria per cui valgono i valori calcolati da calculateBorders().
+    struct BorderKey {
+        double cx = 0.0, cy = 0.0, radius = 0.0, angle1 = 0.0, angle2 = 0.0;
+        bool reversed = false;
+        bool operator==(const BorderKey& o) const {
+            return cx == o.cx && cy == o.cy && radius == o.radius && angle1 == o.angle1
+                && angle2 == o.angle2 && reversed == o.reversed;
+        }
+    };
+    BorderKey borderKey() const {
+        return {m_data.center.x, m_data.center.y, m_data.radius, m_data.angle1, m_data.angle2, m_data.reversed};
+    }
+    BorderKey m_borderKey;
+    double m_borderDegrees[3] = {0.0, 0.0, 0.0};
+    RS_Vector m_borderMin;
+    RS_Vector m_borderMax;
+    bool m_borderKeyValid = false;
+
     void updateLength() override;
     void updatePaintingInfo();
     void moveMiddlePoint(const RS_Vector& vector);

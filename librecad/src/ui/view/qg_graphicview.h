@@ -102,6 +102,9 @@ class QG_GraphicView:   public RS_GraphicView,
 public:
     /** ALCOCAD: finestra di layout attiva, o nullptr. */
     class LC_ViewportEntity* activePaperViewport() const;
+    /** Esce dallo spazio modello mobile e rimette il foglio com'era. */
+    void leaveFloatingViewport();
+    void onViewportChanged() override;
     /** Finestra di layout attiva o, se nessuna lo e', la prima selezionata. */
     LC_ViewportEntity* currentPaperViewport() const;
     /** Cambia (annullabile) la finestra attiva o quelle selezionate. */
@@ -225,6 +228,12 @@ private:
     unsigned long long m_activePaperViewport = 0;
     RS2::CursorType m_lastCursorType = RS2::ArrowCursor;
     bool m_cursorOnPaper = false;
+    // Spazio modello mobile: vista del foglio (scostamenti e fattore) sotto la finestra attiva.
+    double m_paperOffsetX = 0.0, m_paperOffsetY = 0.0, m_paperFactor = 1.0;
+    bool m_placingFloating = false;
+    bool enterFloatingViewport(LC_ViewportEntity* viewport);
+    void placeFloatingView();
+    QRectF floatingFrame() const;
     bool m_paperViewportPan = false;
     bool m_skipRelease = false;
     RS_Vector m_paperViewportPoint{0., 0.};

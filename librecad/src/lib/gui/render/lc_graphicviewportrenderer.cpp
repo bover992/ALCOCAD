@@ -309,7 +309,19 @@ void LC_GraphicViewportRenderer::updateAnglesBasis(const RS_Graphic *g) {
 }
 
 // ALCOCAD ---------------------------------------------------------------------
-void LC_GraphicViewportRenderer::drawPaperViewports(RS_Painter* painter, RS_Graphic* graphic, LC_PaperSpace*) {
+QList<RS_Layer*> LC_GraphicViewportRenderer::freezeViewportLayers(RS_Graphic* graphic, const LC_ViewportEntity* viewport) {
+    QList<RS_Layer*> hidden;
+    for (const QString& name : viewport->frozenLayers()) {
+        RS_Layer* layer = graphic->findLayer(name);
+        if (layer != nullptr && !layer->isFrozen()) {
+            layer->freeze(true);
+            hidden << layer;
+        }
+    }
+    return hidden;
+}
+
+void LC_GraphicViewportRenderer::drawPaperViewports(RS_Painter* painter, RS_Graphic* graphic, LC_PaperSpace* paper) {
     QPainter* qpainter = painter;
     const int width = m_viewport->getWidth();
     const int height = m_viewport->getHeight();
@@ -318,8 +330,11 @@ void LC_GraphicViewportRenderer::drawPaperViewports(RS_Painter* painter, RS_Grap
     const double offsetY = m_viewport->getHeight() - m_viewport->toGuiY(0.0);
     const double factor = m_viewport->getFactor().x;
     // Il foglio e' quello mostrato: le sue finestre sono oggetti del disegno.
-    for (const RS_Entity* e : *graphic) {
-        if (e->rtti() != lc_acad::EntityPaperViewport || e->isDeleted()) {
+    // In spazio modello mobile il foglio sta da parte e la finestra attiva si disegna dopo.
+    const RS_EntityContainer& sheet = graphic->shownLayoutHandle() != 0 || paper == nullptr
+        ? static_cast<const RS_EntityContainer&>(*graphic) : *paper->entities();
+    for (const RS_Entity* e : sheet) {
+        if (e->rtti() != lc_acad::EntityPaperViewport || e->isDeleted() || e == graphic->floatingViewport()) {
             continue;
         }
         const auto* entity = static_cast<const LC_ViewportEntity*>(e);
@@ -364,14 +379,7 @@ void LC_GraphicViewportRenderer::drawPaperViewports(RS_Painter* painter, RS_Grap
         m_lastPaintEntityPen = RS_Pen{};
         m_lastPaintEntityPen.setFlags(RS2::FlagInvalid);
         // Layer congelati solo in questa finestra.
-        QList<RS_Layer*> hidden;
-        for (const QString& name : entity->frozenLayers()) {
-            RS_Layer* layer = graphic->findLayer(name);
-            if (layer != nullptr && !layer->isFrozen()) {
-                layer->freeze(true);
-                hidden << layer;
-            }
-        }
+        const QList<RS_Layer*> hidden = freezeViewportLayers(graphic, entity);
         justDrawEntity(painter, model);
         for (RS_Layer* layer : hidden) {
             layer->freeze(false);

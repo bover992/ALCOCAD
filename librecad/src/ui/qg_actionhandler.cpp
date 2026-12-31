@@ -27,6 +27,7 @@
 
 #include <QKeyEvent>
 #include "qg_graphicview.h"
+#include "lc_viewportentity.h"
 #include "rs_actionselectbase.h"
 #include "qg_actionhandler.h"
 #include "lc_acadaliases.h"
@@ -301,7 +302,7 @@ bool QG_ActionHandler::command(const QString& cmd) const {
         if (enter.contains(c) || leave.contains(c)) {
             auto* view = dynamic_cast<QG_GraphicView*>(m_view);
             const RS_Graphic* graphic = view != nullptr ? view->getGraphic() : nullptr;
-            if (graphic != nullptr && graphic->shownLayoutHandle() != 0) {
+            if (graphic != nullptr && graphic->displayedLayoutHandle() != 0) {
                 view->activatePaperViewport(enter.contains(c), RS_Vector(false));
                 return true;
             }
@@ -324,6 +325,10 @@ bool QG_ActionHandler::command(const QString& cmd) const {
         // command for new action:
         const RS2::ActionType type = RS_COMMANDS->cmdToAction(cmd);
         if (type != RS2::ActionNone) {
+            if (type == lc_acad::ActionDrawPaperViewport) {
+                // Le finestre si creano sul foglio, anche partendo da dentro una finestra.
+                if (auto* view = dynamic_cast<QG_GraphicView*>(m_view)) view->leaveFloatingViewport();
+            }
             RS_DEBUG->print("QG_ActionHandler::command: setting current action");
             //special handling, currently needed for snap actions
             if (!m_snapManager->tryToProcessSnapActions(type)) {

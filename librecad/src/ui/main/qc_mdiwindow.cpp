@@ -542,6 +542,7 @@ void QC_MDIWindow::switchLayout(std::uint32_t layoutHandle) {
         return;
     }
     LC_GraphicViewport* viewport = m_graphicView->getViewPort();
+    m_graphicView->leaveFloatingViewport();
     const std::uint32_t current = graphic->shownLayoutHandle();
     if (current == layoutHandle) {
         return;

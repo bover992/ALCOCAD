@@ -329,10 +329,27 @@ protected:
     std::map<std::string, std::uint32_t> ltypeHandleByName;
     std::map<std::string, std::uint32_t> layerHandleByName;
     std::map<std::string, std::uint32_t> textStyleHandleByName;
+    bool skipped = false;
+    bool closing = false;
   };
 
-  DwgWriteIdentityCheckpoint checkpointDwgWriteIdentity() const {
+  // ALCOCAD: copiare questi registri a ogni oggetto scritto rende il
+  // salvataggio quadratico, e serve solo se un oggetto va annullato. Al primo
+  // giro non si copia nulla; se capita un annullamento il file si riscrive
+  // da capo con le copie complete (vedi RS_FilterDXFRW::fileExport).
+  bool m_dwgWriteSkipCheckpoints = false;
+  bool m_dwgWriteCheckpointMissed = false;
+  // Annullamento di un controllo finale: di norma il salvataggio e' gia' fallito.
+  bool m_dwgWriteClosingMissed = false;
+
+  DwgWriteIdentityCheckpoint
+  checkpointDwgWriteIdentity(const bool closing = false) const {
     DwgWriteIdentityCheckpoint checkpoint;
+    if (m_dwgWriteSkipCheckpoints) {
+      checkpoint.skipped = true;
+      checkpoint.closing = closing;
+      return checkpoint;
+    }
     checkpoint.sourceKinds = m_dwgWriteSourceKinds;
     checkpoint.identitiesByOutput = m_dwgWriteIdentityByOutput;
     checkpoint.outputsBySource = m_dwgWriteIdentityOutputsBySource;
@@ -372,6 +389,11 @@ protected:
   }
 
   void restoreDwgWriteIdentity(const DwgWriteIdentityCheckpoint &checkpoint) {
+    if (checkpoint.skipped) {
+      (checkpoint.closing ? m_dwgWriteClosingMissed
+                          : m_dwgWriteCheckpointMissed) = true;
+      return;
+    }
     m_dwgWriteSourceKinds = checkpoint.sourceKinds;
     m_dwgWriteIdentityByOutput = checkpoint.identitiesByOutput;
     m_dwgWriteIdentityOutputsBySource = checkpoint.outputsBySource;

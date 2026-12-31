@@ -46,6 +46,7 @@
 #include "rs_layerlist.h"
 #include "rs_variabledict.h"
 
+class LC_ViewportEntity;
 class RS_Dimension;
 class LC_DimStyleToVariablesMapper;
 class LC_DimStylesList;
@@ -153,6 +154,19 @@ public:
     std::uint32_t enterModelSpaceForIO();
     /** Estensione del foglio del layout in coordinate carta. */
     void layoutSheetExtents(std::uint32_t layoutHandle, RS_Vector& sheetMin, RS_Vector& sheetMax) const;
+    /** Spazio modello mobile: si lavora sul modello attraverso una finestra di @p layout.
+     *  Il disegno contiene il modello; il foglio si vede attorno. nullptr = fine. */
+    void setFloatingViewport(std::uint32_t layout, LC_ViewportEntity* viewport) {
+        m_floatingLayoutHandle = viewport != nullptr ? layout : 0;
+        m_floatingViewport = viewport;
+    }
+    LC_ViewportEntity* floatingViewport() const { return m_floatingViewport; }
+    std::uint32_t floatingLayoutHandle() const { return m_floatingLayoutHandle; }
+    /** Layout che si vede sullo schermo, anche quando si lavora dentro una sua finestra. */
+    std::uint32_t displayedLayoutHandle() const {
+        return m_shownLayoutHandle != 0 ? m_shownLayoutHandle : m_floatingLayoutHandle;
+    }
+    LC_PaperSpace* paperSpaceOfLayout(std::uint32_t layout) const { return paperSpaceForLayout(layout); }
     /** Spazio carta mostrato ora, nullptr se si è nel Modello. */
     LC_PaperSpace* shownPaperSpace() const {
         return m_shownLayoutHandle == 0 ? nullptr : paperSpaceForLayout(m_shownLayoutHandle);
@@ -467,6 +481,8 @@ private:
     std::vector<std::unique_ptr<LC_PaperSpace>> m_paperSpaces;
     std::uint32_t m_shownLayoutHandle = 0;
     std::unique_ptr<RS_EntityContainer> m_modelStash;
+    std::uint32_t m_floatingLayoutHandle = 0;
+    LC_ViewportEntity* m_floatingViewport = nullptr;
 
     /** Format type */
     RS2::FormatType m_formatType = RS2::FormatUnknown;
