@@ -42,6 +42,13 @@ namespace {
 /* Constant variables initialization - START */
     const QStringList FILTERS_STRING_LIST = {
         /* Drawing filters */
+#ifdef DWGSUPPORT
+        "Disegno AutoCAD 2018 (*.dwg)",
+        "Disegno AutoCAD 2013 (*.dwg)",
+        "Disegno AutoCAD 2010 (*.dwg)",
+        "Disegno AutoCAD 2004 (*.dwg)",
+        "Disegno AutoCAD 2000 (*.dwg)",
+#endif
         "Drawing Exchange DXF 2018 (*.dxf)",
         "Drawing Exchange DXF 2013 (*.dxf)",
         "Drawing Exchange DXF 2010 (*.dxf)",
@@ -50,10 +57,6 @@ namespace {
         "Drawing Exchange DXF 2000 (*.dxf)",
         "Drawing Exchange DXF R14 (*.dxf)",
         "Drawing Exchange DXF R12 (*.dxf)",
-
-#ifdef DWGSUPPORT
-        "DWG Drawing (*.dwg)",
-#endif
 
         "LFF Font (*.lff)",
         "QCAD Font (*.cxf)"
@@ -66,6 +69,13 @@ namespace {
     const QList<RS2::FormatType> FILTERS_TYPE_LIST =
     {
         /* Drawing filters */
+#ifdef DWGSUPPORT
+        RS2::FormatDWG2018,
+        RS2::FormatDWG2013,
+        RS2::FormatDWG2010,
+        RS2::FormatDWG2004,
+        RS2::FormatDWG,
+#endif
         RS2::FormatDXFRW2018,
         RS2::FormatDXFRW2013,
         RS2::FormatDXFRW2010,
@@ -74,10 +84,6 @@ namespace {
         RS2::FormatDXFRW2000,
         RS2::FormatDXFRW14,
         RS2::FormatDXFRW12,
-
-#ifdef DWGSUPPORT
-        RS2::FormatDWG,
-#endif
 
         RS2::FormatLFF,
         RS2::FormatCXF
@@ -155,9 +161,13 @@ LC_FileDialogService::FileDialogResult LC_FileDialogService::getFileDetails (con
 
     auto [initialDir, nameFilter] = readDefaultDirFilter();
     // ALCOCAD: i DXF (anche i modelli in DXF 2007) si salvano in DXF 2018.
-    const RS2::FormatType wanted = (preferredType == RS2::FormatDXFRW || preferredType == RS2::FormatDXFRW2004 ||
-                                    preferredType == RS2::FormatDXFRW2000 || preferredType == RS2::FormatUnknown)
-                                       ? RS2::FormatDXFRW2018 : preferredType;
+    // Un disegno nuovo e "Salva con nome" di un DWG propongono DWG 2018, come AutoCAD.
+    const bool wasDxf = currentFileName.endsWith(QStringLiteral(".dxf"), Qt::CaseInsensitive);
+    const RS2::FormatType wanted =
+        (preferredType == RS2::FormatUnknown && !wasDxf) ? RS2::FormatDWG2018
+        : (preferredType == RS2::FormatDXFRW || preferredType == RS2::FormatDXFRW2004 ||
+           preferredType == RS2::FormatDXFRW2000 || preferredType == RS2::FormatUnknown)
+            ? RS2::FormatDXFRW2018 : preferredType;
     const int preferredFilter = FILTERS_TYPE_LIST.indexOf(wanted);
     if (preferredFilter >= 0) {
         nameFilter = FILTERS_STRING_LIST.at(preferredFilter);

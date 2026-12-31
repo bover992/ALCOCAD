@@ -28,6 +28,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSaveFile>
+#include <QSet>
 #include <QTemporaryFile>
 
 #ifdef Q_OS_WIN
@@ -101,6 +102,93 @@ namespace {
         return RS_FileIO::instance()->canExport(graphic->getFormatType());
     }
 
+    bool isDwgFile(const QString& fileName) {
+        return fileName.endsWith(QStringLiteral(".dwg"), Qt::CaseInsensitive);
+    }
+
+    // ALCOCAD: DWG di cui, da quando sono stati aperti, esiste gia' il .bak.
+    QSet<QString>& dwgBackedUp() {
+        static QSet<QString> files;
+        return files;
+    }
+
+    // DWG per cui l'utente ha gia' accettato di sovrascrivere.
+    QSet<QString>& dwgSimplificationsAccepted() {
+        static QSet<QString> files;
+        return files;
+    }
+
+    /**
+     * Copia il DWG in "nome.bak" prima di riscriverlo, una sola volta per
+     * apertura: il .bak resta il disegno com'era quando lo si e' aperto.
+     */
+    bool keepDwgBackup(const QString& fileName) {
+        const QFileInfo info(fileName);
+        const QString path = info.absoluteFilePath();
+        const QString backup = info.dir().absoluteFilePath(info.completeBaseName() + QStringLiteral(".bak"));
+        if (dwgBackedUp().contains(path) && QFileInfo::exists(backup)) {
+            return true;
+        }
+        QFile source(path);
+        QSaveFile target(backup);
+        target.setDirectWriteFallback(false);
+        if (!source.open(QIODevice::ReadOnly) || !target.open(QIODevice::WriteOnly)) {
+            return false;
+        }
+        while (!source.atEnd()) {
+            const QByteArray block = source.read(1 << 20);
+            if (block.isEmpty() || target.write(block) != block.size()) {
+                return false;
+            }
+        }
+        if (source.error() != QFileDevice::NoError || !target.commit()) {
+            return false;
+        }
+        dwgBackedUp().insert(path);
+        return true;
+    }
+
+    /**
+     * Blocchi dinamici e campi oggi si riscrivono come blocchi e testi normali:
+     * prima di farlo sul file dell'utente si chiede, una volta per apertura.
+     * @return false se l'utente preferisce salvare con un altro nome.
+     */
+    bool confirmDwgSimplifications(const RS_Graphic& graphic, const QString& fileName) {
+        const QString path = QFileInfo(fileName).absoluteFilePath();
+        if (dwgSimplificationsAccepted().contains(path)) {
+            return true;
+        }
+        const auto& metadata = graphic.dwgAdvancedMetadata();
+        const auto counts = metadata.rawObjectFamilyCounts();
+        QStringList what;
+        if (counts.dynamicBlock > 0 || counts.evaluationGraph > 0) {
+            what << QObject::tr("i blocchi dinamici diventano blocchi normali (stesso aspetto, senza grip dinamici)");
+        }
+        if (!metadata.fields().empty()) {
+            what << QObject::tr("i campi diventano testo normale (non si aggiornano piu' da soli)");
+        }
+        if (what.isEmpty()) {
+            return true;
+        }
+        QMessageBox box(QMessageBox::Warning, QObject::tr("Salvataggio DWG"),
+                        QObject::tr("\"%1\" contiene oggetti che ALCOCAD semplifica quando salva:")
+                            .arg(QFileInfo(fileName).fileName()),
+                        QMessageBox::NoButton, QApplication::activeWindow());
+        box.setTextFormat(Qt::PlainText);
+        box.setInformativeText(QStringLiteral("- ") + what.join(QStringLiteral(";\n- ")) + QStringLiteral(".\n\n")
+                               + QObject::tr("Se sovrascrivi, l'originale resta nel file .bak accanto."));
+        auto* other = box.addButton(QObject::tr("Salva con nome..."), QMessageBox::AcceptRole);
+        auto* overwrite = box.addButton(QObject::tr("Sovrascrivi"), QMessageBox::DestructiveRole);
+        box.setDefaultButton(other);
+        box.setEscapeButton(other);
+        box.exec();
+        if (box.clickedButton() != overwrite) {
+            return false;
+        }
+        dwgSimplificationsAccepted().insert(path);
+        return true;
+    }
+
     QString recoveryCopyName(const QString& fileName) {
         const QFileInfo info(fileName);
         return info.dir().filePath(info.completeBaseName() + QStringLiteral("_recovered.dxf"));
@@ -160,17 +248,6 @@ bool LC_DocumentsStorage::saveDocument(RS_Document* document, RS_GraphicView * g
                                      recoveryCopyName(fileName), graphic->getFormatType());
         } else if (fileName.isEmpty()) {
             result = doSaveGraphicAs(graphic, graphicView, cancelled);
-        } else if (fileName.endsWith(QStringLiteral(".dwg"), Qt::CaseInsensitive)
-                   && !qEnvironmentVariableIsSet("ALCOCAD_SAVE_DWG")) {
-            // ALCOCAD: il DWG scritto da ALCOCAD non e' ancora sicuro per
-            // AutoCAD. Il DWG originale non si sovrascrive mai: si propone una
-            // copia DXF accanto, che AutoCAD apre.
-            RS_DIALOGFACTORY->commandMessage(
-                tr("Il DWG originale non viene sovrascritto: salvo una copia in DXF, che AutoCAD apre."));
-            QString dxfName = fileName;
-            dxfName.chop(4);
-            dxfName += QStringLiteral(".dxf");
-            result = doSaveGraphicAs(graphic, graphicView, cancelled, dxfName, RS2::FormatDXFRW2018);
         } else if (!canSaveInPlace(graphic)) {
             // writing another format under the file's name would destroy it
             RS_DIALOGFACTORY->commandMessage(
@@ -181,6 +258,9 @@ bool LC_DocumentsStorage::saveDocument(RS_Document* document, RS_GraphicView * g
             const QFileInfo info(fileName);
             if (!info.isWritable()) {
                 return false;
+            }
+            if (isDwgFile(fileName) && !confirmDwgSimplifications(*graphic, fileName)) {
+                return doSaveGraphicAs(graphic, graphicView, cancelled, fileName, graphic->getFormatType());
             }
             if (!checkLayerNames(*graphic, graphic->getFormatType())) {
                 cancelled = true;
@@ -311,6 +391,8 @@ bool LC_DocumentsStorage::loadGraphic(RS_Graphic* graphic, const QString &filena
     const bool ret = RS_FileIO::instance()->fileImport(*graphic, filename, type, nullptr, encoding);
 
     if (ret) {
+        dwgBackedUp().remove(QFileInfo(filename).absoluteFilePath());
+        dwgSimplificationsAccepted().remove(QFileInfo(filename).absoluteFilePath());
         graphic->onLoadingCompleted();
         const QFileInfo finfo(filename);
         graphic->setAutosaveFileName(availableAutoSaveFileName(finfo, *graphic));
@@ -357,7 +439,15 @@ bool LC_DocumentsStorage::doSave(RS_Graphic* graphic, const bool sameFile) {
     }
 
     const QString& actualName = filename;
-    if (LC_GET_ONE_BOOL("Defaults","AutoBackupDocument", true)) {
+    if (isDwgFile(filename)) {
+        // Come AutoCAD: accanto al DWG resta il .bak con il disegno com'era.
+        // Senza copia di sicurezza un DWG esistente non si riscrive.
+        if (finfo.exists() && !keepDwgBackup(filename)) {
+            RS_DIALOGFACTORY->commandMessage(
+                tr("DWG non salvato: impossibile creare la copia di sicurezza .bak di \"%1\".").arg(filename));
+            return false;
+        }
+    } else if (LC_GET_ONE_BOOL("Defaults","AutoBackupDocument", true)) {
         backupDrawingFile(filename, graphic);
     }
 
