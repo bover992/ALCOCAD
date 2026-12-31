@@ -265,9 +265,9 @@ QString RS_Dimension::getLabel(const bool resolve) {
         // Issue #1953: support expressions of measured
         // {<>*<>} for the squared value
         // {sqrt(<>)} for the square root
-        if (okay) {
-            ret = functionalText(m_dimGenericData.text, measured);
-        }
+        // ALCOCAD: "70°" o "3,50" non sono numeri per toDouble(): il testo resta
+        // comunque quello scritto, con la misura al posto di <>.
+        ret = okay ? functionalText(m_dimGenericData.text, measured) : m_dimGenericData.text;
         ret = ret.replace(QString("<>"), measuredStr);
     }
 

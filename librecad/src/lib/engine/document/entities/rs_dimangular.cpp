@@ -26,6 +26,7 @@
 **********************************************************************/
 
 #include "rs_dimangular.h"
+#include "lc_dimstyle.h"
 
 #include<iostream>
 
@@ -125,20 +126,31 @@ std::optional<double> RS_DimAngular::getMeasuredValue() const {
 }
 
 QString RS_DimAngular::getMeasuredLabel() {
-    const int dimaunit{getGraphicVariableInt(QStringLiteral("$DIMAUNIT"), 0)};
-    const int dimadec{getGraphicVariableInt(QStringLiteral("$DIMADEC"), 0)};
-    const RS2::AngleFormat format{RS_Units::numberToAngleFormat(dimaunit)};
+    // ALCOCAD: unita', decimali e zeri sono quelli dello stile di quota (prima si
+    // leggevano dalle variabili del disegno, che valgono per lo stile corrente).
+    int dimaunit = getGraphicVariableInt(QStringLiteral("$DIMAUNIT"), 0);
+    int dimadec = getGraphicVariableInt(QStringLiteral("$DIMADEC"), 0);
+    int dimazin = getGraphicVariableInt(QStringLiteral("$DIMAZIN"), 0);
+    RS2::AngleFormat format = RS_Units::numberToAngleFormat(dimaunit);
+    if (const LC_DimStyle* style = m_dimStyleTransient; style != nullptr) {
+        format = style->angularFormat()->format();
+        dimadec = style->angularFormat()->decimalPlaces();
+        dimazin = style->zerosSuppression()->angularRaw();
+        if (dimadec < 0) { // -1: come le quote lineari
+            dimadec = style->linearFormat()->decimalPlaces();
+        }
+    }
     QString strLabel(RS_Units::formatAngle(dimAngle, format, dimadec));
+
 
     m_dimMeasurement = dimAngle;
 
     if (RS2::DegreesMinutesSeconds != format && RS2::Surveyors != format) {
-        const int dimazin{getGraphicVariableInt(QStringLiteral("$DIMAZIN"), 0)};
         strLabel = stripZerosAngle(strLabel, dimazin);
     }
 
     //verify if units are decimal and comma separator
-    if (RS2::DegreesMinutesSeconds != dimaunit) {
+    if (RS2::DegreesMinutesSeconds != format) {
         if (',' == getDimDecimalFormatSeparatorChar()) {
             strLabel.replace(QChar('.'), QChar(','));
         }
@@ -406,6 +418,34 @@ void RS_DimAngular::mirror(const RS_Vector& axisPoint1, const RS_Vector& axisPoi
  * The dimension is drawn from line1 (P2-P1) to line2 (P-P3) in CCW direction.
  */
 void RS_DimAngular::calcDimension() {
+    // ALCOCAD: quota angolare a tre punti (DIMANGOLO su un arco o per vertice):
+    // il vertice e' il punto di definizione e i due lati vanno ai punti 1 e 2.
+    // Trattata come quella a due linee aveva un lato nullo e non si disegnava.
+    if (m_dimAngularData.definitionPoint3 == m_dimGenericData.definitionPoint) {
+        const RS_Vector vertex = m_dimGenericData.definitionPoint;
+        RS_Vector first = m_dimAngularData.definitionPoint1;
+        RS_Vector second = m_dimAngularData.definitionPoint2;
+        dimCenter = vertex;
+        dimRadius = vertex.distanceTo(m_dimAngularData.definitionPoint4);
+        const double middle = vertex.angleTo(m_dimAngularData.definitionPoint4);
+        dimDirRad = RS_Vector::polar(1.0, middle);
+        if (!RS_Math::isAngleBetween(middle, vertex.angleTo(first), vertex.angleTo(second), false)) {
+            std::swap(first, second);
+        }
+        const double angle1 = vertex.angleTo(first);
+        const double angle2 = vertex.angleTo(second);
+        dimDir1e = RS_Vector::polar(1.0, angle1);
+        dimDir1s = RS_Vector::polar(1.0, angle1 + M_PI);
+        dimDir2e = RS_Vector::polar(1.0, angle2);
+        dimDir2s = RS_Vector::polar(1.0, angle2 + M_PI);
+        dimLine1 = RS_ConstructionLine(nullptr, RS_ConstructionLineData(first, vertex));
+        dimLine2 = RS_ConstructionLine(nullptr, RS_ConstructionLineData(second, vertex));
+        dimAngleL1 = RS_Math::correctAngle(angle1);
+        dimAngleL2 = RS_Math::correctAngle(angle2);
+        dimAngle = RS_Math::correctAngle(angle2 - angle1);
+        return;
+    }
+
     // get unit vectors for definition points
     dimDir1s = RS_Vector::polar(1.0, RS_Math::correctAngle(m_dimAngularData.definitionPoint2.angleTo(m_dimAngularData.definitionPoint1)));
     dimDir1e = RS_Vector::polar(1.0, RS_Math::correctAngle(m_dimAngularData.definitionPoint1.angleTo(m_dimAngularData.definitionPoint2)));

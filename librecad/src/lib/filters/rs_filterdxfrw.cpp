@@ -6004,6 +6004,24 @@ void appendTypeSidecar(RS_Entity *entity, const char *marker,
   std::vector<std::shared_ptr<DRW_Variant>> ext;
   if (entity->hasDrwExtData())
     ext = entity->getDrwExtData();
+  // ALCOCAD: un DXF gia' salvato da noi porta il gruppo negli XDATA; tenerli
+  // tutti e due rendeva l'oggetto non scrivibile in DWG. Vale il nuovo.
+  if (!ext.empty()) {
+    const bool typed = typedConversionSidecarKind(marker).has_value();
+    std::vector<std::shared_ptr<DRW_Variant>> kept;
+    kept.reserve(ext.size());
+    bool keep = true;
+    for (auto &value : ext) {
+      std::string name;
+      if (value != nullptr && value->code() == 1001 &&
+          readXDataMarker(value.get(), name) == XDataReadResult::Valid)
+        keep = name != marker &&
+               !(typed && typedConversionSidecarKind(name).has_value());
+      if (keep)
+        kept.push_back(std::move(value));
+    }
+    ext = std::move(kept);
+  }
   ext.push_back(std::make_shared<DRW_Variant>(1001, std::string(marker)));
   for (auto &p : payload)
     ext.push_back(std::move(p));
@@ -13993,8 +14011,6 @@ void RS_FilterDXFRW::writeBlocks() {
               !RS2::isDimensionalEntity(entity->rtti()))
             continue;
           auto *parts = static_cast<RS_EntityContainer *>(entity);
-          if (parts->isEmpty())
-            continue;
           const std::uint32_t handle = m_dwgW->defineBlock(
               "*D" + std::to_string(++number), DRW_Coord{0.0, 0.0, 0.0}, 0);
           if (handle == 0) {
@@ -32035,6 +32051,9 @@ void RS_FilterDXFRW::writeEntity(RS_Entity *e) {
       primitive->setLayer(layer);
       writeEntity(primitive.get());
     }
+    // Ogni pezzo si e' gia' registrato da solo: la freccia non ha un suo record.
+    if (m_dwgW != nullptr)
+      return;
     break;
   }
     //    case RS2::EntityVertex:
@@ -33703,6 +33722,14 @@ void RS_FilterDXFRW::writeDimension(RS_Dimension *d) {
   getEntityAttributes(dim, d);
   dim->setDefPoint(
       DRW_Coord(d->getDefinitionPoint().x, d->getDefinitionPoint().y, 0));
+  if (d->rtti() == RS2::EntityDimAngular) {
+    // Nella quota a tre punti il gruppo 10 e' la posizione dell'arco, non il
+    // vertice (che va nel 15): altrimenti riaprendola si perdeva l'arco.
+    const auto *angular = static_cast<const RS_DimAngular *>(d);
+    if (angular->getDefinitionPoint3() == angular->getGenericData().definitionPoint)
+      dim->setDefPoint(DRW_Coord(angular->getDefinitionPoint4().x,
+                                 angular->getDefinitionPoint4().y, 0.0));
+  }
   dim->setTextPoint(
       DRW_Coord(d->getMiddleOfText().x, d->getMiddleOfText().y, 0));
   dim->setStyle(d->getStyle().toUtf8().data());
@@ -33738,6 +33765,12 @@ void RS_FilterDXFRW::writeDimension(RS_Dimension *d) {
       }
     }
     double measure = d->getMeasuredValue().value_or(0.0);
+    if (d->rtti() == RS2::EntityDimRadial)
+      measure = static_cast<RS_DimRadial *>(d)->getDefinitionPoint().distanceTo(
+          d->RS_Dimension::getDefinitionPoint());
+    else if (d->rtti() == RS2::EntityDimDiametric)
+      measure = static_cast<RS_DimDiametric *>(d)->getDefinitionPoint().distanceTo(
+          d->RS_Dimension::getDefinitionPoint());
     if (d->rtti() != RS2::EntityDimAngular) {
       // Come AutoCAD: la misura salvata comprende la scala lineare (DIMLFAC).
       LC_DimStyle *effective = d->getEffectiveDimStyle();
