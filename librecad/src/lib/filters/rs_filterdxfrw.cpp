@@ -4512,6 +4512,7 @@ bool RS_FilterDXFRW::fileImport(RS_Graphic &g, const QString &file,
       return false;
     }
     m_graphic->dwgAdvancedMetadata().markVportsImported();
+    resolvePendingDimStyleArrowBlocks();
   } else {
 #endif
 
@@ -13972,12 +13973,71 @@ void RS_FilterDXFRW::writeBlocks() {
       paperHandles.emplace_back(paper, handle);
     }
 
+    // ALCOCAD: ogni quota ha il suo blocco grafico *D, come in AutoCAD; senza,
+    // la quota viene scartata all'apertura.
+    std::vector<std::pair<RS_EntityContainer *, std::uint32_t>> dimBlocks;
+    {
+      int number = 0;
+      for (unsigned i = 0; i < m_graphic->countBlocks(); ++i) {
+        const QString name = m_graphic->blockAt(i)->getName();
+        if (name.startsWith(QStringLiteral("*D"), Qt::CaseInsensitive))
+          number = std::max(number, name.mid(2).toInt());
+      }
+      const auto collect = [&](RS_EntityContainer *container) {
+        if (container == nullptr)
+          return;
+        for (RS_Entity *entity :
+             lc::LC_ContainerTraverser{*container, RS2::ResolveNone}
+                 .entities()) {
+          if (entity == nullptr || !entity->isAlive() ||
+              !RS2::isDimensionalEntity(entity->rtti()))
+            continue;
+          auto *parts = static_cast<RS_EntityContainer *>(entity);
+          if (parts->isEmpty())
+            continue;
+          const std::uint32_t handle = m_dwgW->defineBlock(
+              "*D" + std::to_string(++number), DRW_Coord{0.0, 0.0, 0.0}, 0);
+          if (handle == 0) {
+            ALCO_FAIL();
+            continue;
+          }
+          m_dwgWriteDimBlocks.insert(entity, handle);
+          dimBlocks.emplace_back(parts, handle);
+        }
+      };
+      collect(m_graphic);
+      for (const auto &paper : m_graphic->paperSpaces())
+        if (paper)
+          collect(paper->entities());
+      for (const auto &blockHandle : blockHandles)
+        if (!blockHandle.first->isXref())
+          collect(blockHandle.first);
+    }
+
     if (m_writeFailed) {
       rollbackBlockPhase();
       return;
     }
 
     prepareDwgEntityHandleMap();
+
+    for (const auto &dimBlock : dimBlocks) {
+      if (!m_dwgW->beginBlockContent(dimBlock.second)) {
+        rollbackBlockPhase();
+        return;
+      }
+      m_dwgWritingDimBlock = true;
+      for (RS_Entity *part :
+           lc::LC_ContainerTraverser{*dimBlock.first, RS2::ResolveNone}
+               .entities())
+        if (part->isAlive() && !writeDimArcSymbolAsArc(part))
+          writeEntity(part);
+      m_dwgWritingDimBlock = false;
+      if (m_writeFailed || !m_dwgW->endBlockContent()) {
+        rollbackBlockPhase();
+        return;
+      }
+    }
 
     for (const auto &paperHandle : paperHandles) {
       if (!m_dwgW->beginBlockContent(paperHandle.second)) {
@@ -21922,7 +21982,38 @@ void RS_FilterDXFRW::writeVports() {
   }
 }
 
+namespace {
+// ALCOCAD: ogni applicazione puo' comparire una sola volta negli XDATA; due
+// gruppi uguali fanno scartare lo stile di quota ad AutoCAD. Vale il primo.
+void keepFirstExtDataGroups(DRW_TableEntry &entry) {
+  std::set<std::string> seen;
+  std::vector<DRW_Variant> kept;
+  bool keep = true;
+  bool dropped = false;
+  for (const DRW_Variant *value : entry.extData) {
+    if (value == nullptr)
+      continue;
+    if (value->code() == 1001 && value->type() == DRW_Variant::STRING &&
+        value->content.s != nullptr)
+      keep = seen.insert(*value->content.s).second;
+    if (keep)
+      kept.push_back(*value);
+    else
+      dropped = true;
+  }
+  if (!dropped)
+    return;
+  for (DRW_Variant *value : entry.extData)
+    delete value;
+  entry.extData.clear();
+  for (const DRW_Variant &value : kept)
+    (void)entry.addExtData(std::make_unique<DRW_Variant>(value));
+}
+} // namespace
+
 void RS_FilterDXFRW::writeDimstyles() {
+  m_dwgWriteDimStyleHandleByName.clear();
+  m_dwgWriteDimBlocks.clear();
   LC_DimStylesList *dimStylesList = m_graphic->getDimStyleList();
   auto stylesList = dimStylesList->getStylesList();
   for (auto ds : *stylesList) {
@@ -21954,12 +22045,42 @@ void RS_FilterDXFRW::writeDimstyles() {
       }
       dst.handle = sourceStyle->handle;
     }
+    keepFirstExtDataGroups(dst);
     if (m_dwgW) {
       const std::uint32_t sourceHandle = dst.handle;
+      dst.syncVarsToStruct();
+      dst.dimaltmzf = dst.dimmzf = 100.0; // valori di partenza di AutoCAD
+      dst.dimtxstyH.ref = dwgWriteHandleByName(
+          m_dwgWriteTextStyleHandleByName, ds->text()->style().toUtf8().toStdString());
+      const auto lineType = [this](const QString &name) {
+        return name.isEmpty() ||
+                       name.compare(QStringLiteral("ByBlock"), Qt::CaseInsensitive) == 0
+                   ? std::uint32_t{0}
+                   : dwgWriteHandleByName(m_dwgWriteLTypeHandleByName,
+                                          name.toUtf8().toStdString());
+      };
+      dst.dimltypeH.ref = lineType(ds->dimensionLine()->lineTypeName());
+      dst.dimltex1H.ref = lineType(ds->extensionLine()->lineTypeFirstRaw());
+      dst.dimltex2H.ref = lineType(ds->extensionLine()->lineTypeSecondRaw());
+      // I blocchi delle frecce si definiscono dopo: se ne prenota l'handle.
+      const auto arrowBlock = [this](const QString &name) {
+        const RS_Block *block =
+            name.isEmpty() ? nullptr : m_graphic->findBlock(name);
+        return block == nullptr || block->isDeleted()
+                   ? std::uint32_t{0}
+                   : m_dwgW->reserveBlockRecordHandle(
+                         block->getName().toUtf8().toStdString());
+      };
+      dst.dimblkH.ref = arrowBlock(ds->arrowhead()->sameBlockName());
+      dst.dimblk1H.ref = arrowBlock(ds->arrowhead()->arrowHeadBlockNameFirst());
+      dst.dimblk2H.ref = arrowBlock(ds->arrowhead()->arrowHeadBlockNameSecond());
+      dst.dimldrblkH.ref = arrowBlock(ds->leader()->arrowBlockName());
       if (!m_dwgW->addDimstyle(&dst) ||
           !stageDwgTableRecordIdentity(DwgWriteSourceKind::TableRecord,
                                        sourceHandle, dst.handle))
         ALCO_FAIL();
+      m_dwgWriteDimStyleHandleByName[normalizeDwgTableName(dst.name)] =
+          dst.handle;
     } else {
       noteDxfWrite(m_dxfW->writeDimstyle(&dst));
     }
@@ -22133,7 +22254,7 @@ void RS_FilterDXFRW::prepareDRWDimStyleDimLine(DRW_Dimstyle &d,
     d.add("$DIMSD1", 281, dimLine->suppressFirstLine());
   }
   if (dimLine->checkModifyState(LC_DimStyle::DimensionLine::$DIMSD2)) {
-    d.add("$DIMSD2", 281, dimLine->suppressSecondLine());
+    d.add("$DIMSD2", 282, dimLine->suppressSecondLine());
   }
   if (dimLine->checkModifyState(LC_DimStyle::DimensionLine::$DIMTOFL)) {
     d.add("$DIMTOFL", 172, dimLine->drawPolicyForOutsideText());
@@ -31909,6 +32030,7 @@ void RS_FilterDXFRW::writeEntity(RS_Entity *e) {
     const RS_Pen pen = arrow->getPen(false);
     RS_Layer *layer = arrow->getLayer();
     for (auto &primitive : arrow->exportPrimitives()) {
+      primitive->setParent(arrow->getParent());
       primitive->setPen(pen);
       primitive->setLayer(layer);
       writeEntity(primitive.get());
@@ -32754,7 +32876,9 @@ void RS_FilterDXFRW::writeInsert(const RS_Insert *i) {
   DwgWriteSourceKind blockTargetKind = DwgWriteSourceKind::Block;
   std::uint32_t blockSourceHandle = 0;
   if (m_dwgW != nullptr) {
-    if (!isDwgInsertAdmitted(i)) {
+    // Le frecce delle quote non passano dal piano dei blocchi: il loro blocco
+    // si cerca qui sotto per nome.
+    if (!m_dwgWritingDimBlock && !isDwgInsertAdmitted(i)) {
       ALCO_FAIL();
       RS_DEBUG->print(RS_Debug::D_WARNING,
                       "RS_FilterDXFRW: DWG INSERT was not admitted by the "
@@ -33613,6 +33737,20 @@ void RS_FilterDXFRW::writeDimension(RS_Dimension *d) {
         return;
       }
     }
+    double measure = d->getMeasuredValue().value_or(0.0);
+    if (d->rtti() != RS2::EntityDimAngular) {
+      // Come AutoCAD: la misura salvata comprende la scala lineare (DIMLFAC).
+      LC_DimStyle *effective = d->getEffectiveDimStyle();
+      if (effective != nullptr) {
+        measure *= std::abs(effective->scaling()->linearFactor());
+        if (d->getDimStyleOverride() != nullptr)
+          delete effective;
+      }
+    }
+    dim->setDwgReferences(
+        dwgWriteHandleByName(m_dwgWriteDimStyleHandleByName,
+                             d->getStyle().toUtf8().toStdString()),
+        m_dwgWriteDimBlocks.value(d, 0), measure);
     if (!m_dwgW->writeDimension(dim)) {
       if (hasPredictedClass)
         m_dwgW->clearDwgObjectFrameProvenance();
@@ -33649,6 +33787,8 @@ void RS_FilterDXFRW::writeTolerance(LC_Tolerance *t) {
   tol.dimStyleName = style.toUtf8().constData();
 
   if (m_dwgW) {
+    tol.dimStyleH.ref = dwgWriteHandleByName(m_dwgWriteDimStyleHandleByName,
+                                             style.toUtf8().toStdString());
     if (!m_dwgW->writeTolerance(&tol))
       ALCO_FAIL();
     return;
@@ -33702,6 +33842,8 @@ void RS_FilterDXFRW::writeLeader(const RS_Leader *l) {
   leader.vertnum = static_cast<int>(leader.vertexlist.size());
 
   if (m_dwgW) {
+    leader.setDimStyleRef(dwgWriteHandleByName(m_dwgWriteDimStyleHandleByName,
+                                               leader.style));
     if (!m_dwgW->writeLeader(&leader))
       ALCO_FAIL();
     return;
@@ -36218,8 +36360,19 @@ bool RS_FilterDXFRW::resolveBlockNameByHandle(std::uint32_t blockHandle,
   // The reading context lives on the DXF reader; it is null on the DWG read
   // path (and after the reader is torn down).  Resolution by handle is a
   // DXF-only facility — bail out safely otherwise.
-  if (m_dxfR == nullptr)
+  if (m_dxfR == nullptr) {
+    // ALCOCAD: leggendo un DWG i blocchi sono gia' tutti nel disegno, con il
+    // loro handle: senza questo gli stili di quota perdevano le frecce.
+    for (unsigned i = 0; m_graphic != nullptr && i < m_graphic->countBlocks(); ++i) {
+      const RS_Block *block = m_graphic->blockAt(i);
+      if (block != nullptr && blockHandle != 0 &&
+          block->sourceHandle() == blockHandle) {
+        blockName = block->getName();
+        return true;
+      }
+    }
     return false;
+  }
   std::string name =
       m_dxfR->getReadingContext()->resolveBlockRecordName(blockHandle);
   if (name.empty()) {

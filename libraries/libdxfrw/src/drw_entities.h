@@ -3269,6 +3269,12 @@ public:
     std::string getName(){return name;}                   /*!< Name of the block that contains the entities, code 2 */
     void setName(const std::string s) {name = s;}
 //    int getType(){ return type;}                      /*!< Dimension type, code 70 */
+    /// ALCOCAD: stile, blocco grafico *D e misura per la scrittura in DWG.
+    void setDwgReferences(const std::uint32_t styleRef, const std::uint32_t blockRef, const double measure) {
+        dimStyleH.ref = styleRef;
+        blockH.ref = blockRef;
+        measureValue = measure;
+    }
     double getMeasureValue() const { return measureValue; }  /*!< Real measure value (optional; read only), code 42 */
 
 protected:
@@ -3634,6 +3640,7 @@ public:
     double textwidth {1.0};                      /*!< Text annotation width, code 41 */
     int vertnum {0};                             /*!< Number of vertices, code 76 */
     int coloruse {7};                            /*!< Color to use if leader's DIMCLRD = BYBLOCK, code 77 */
+    void setDimStyleRef(const std::uint32_t handle) { dimStyleH.ref = handle; }
     std::uint32_t annotHandle {0};                     /*!< Hard reference to associated annotation, code 340 */
     DRW_Coord origin;                            /*!< Leader plane origin (DWG only) */
     DRW_Coord extrusionPoint {0.0, 0.0, 1.0};    /*!< Normal vector, code 210, 220 & 230 */

@@ -2893,6 +2893,18 @@ bool DRW_Dimstyle::parseCode(int code, const std::unique_ptr<dxfReader>& reader)
         dimltex1H = dimltex2H;
         dimltex2H.ref = reader->getHandleString();
         break;
+    case 69:
+        dimtfill = reader->getInt32();
+        break;
+    case 90:
+        dimarcsym = reader->getInt32();
+        break;
+    case 371:
+        dimlwd = reader->getInt32();
+        break;
+    case 372:
+        dimlwe = reader->getInt32();
+        break;
     default:
         return DRW_TableEntry::parseCode(code, reader);
     }
@@ -2972,6 +2984,11 @@ void DRW_Dimstyle::syncStructToVars() {
     addInt("$DIMLIM", 72, dimlim);
     addInt("$DIMLWD", 371, dimlwd);
     addInt("$DIMLWE", 372, dimlwe);
+    addInt("$DIMSD1", 281, dimsd1);
+    addInt("$DIMSD2", 282, dimsd2);
+    addInt("$DIMTFILL", 69, dimtfill);
+    addInt("$DIMTFILLCLR", 70, dimtfillclr);
+    addInt("$DIMARCSYM", 90, dimarcsym);
     addInt("$DIMTXTDIRECTION", 295, dimtxtdirection);
     // Color ints — createDimStyle calls numberToColor(var->i_val()).
     addInt("$DIMCLRD", 176, dimclrd);
@@ -2986,6 +3003,96 @@ void DRW_Dimstyle::syncStructToVars() {
     addStr("$DIMBLK", 5, dimblk);
     addStr("$DIMBLK1", 6, dimblk1);
     addStr("$DIMBLK2", 7, dimblk2);
+}
+
+// ALCOCAD: il contrario di syncStructToVars(). Chi scrive prepara i valori come
+// variabili $DIM*, ma il DWG si codifica dai campi: senza questo passaggio ogni
+// stile usciva con i valori di partenza.
+void DRW_Dimstyle::syncVarsToStruct() {
+    const auto number = [this](const char* key, double& field) {
+        const DRW_Variant* v = get(key);
+        if (v != nullptr && v->type() == DRW_Variant::DOUBLE && std::isfinite(v->content.d))
+            field = v->content.d;
+    };
+    const auto integer = [this](const char* key, int& field, int lowest = 0) {
+        const DRW_Variant* v = get(key);
+        if (v != nullptr && v->type() == DRW_Variant::INTEGER && v->content.i >= lowest)
+            field = v->content.i;
+    };
+    const auto text = [this](const char* key, UTF8STRING& field) {
+        const DRW_Variant* v = get(key);
+        if (v != nullptr && v->type() == DRW_Variant::STRING && v->content.s != nullptr)
+            field = *v->content.s;
+    };
+    number("$DIMSCALE", dimscale);
+    number("$DIMASZ", dimasz);
+    number("$DIMEXO", dimexo);
+    number("$DIMEXE", dimexe);
+    number("$DIMFXL", dimfxl);
+    number("$DIMDLE", dimdle);
+    number("$DIMDLI", dimdli);
+    number("$DIMGAP", dimgap);
+    number("$DIMTXT", dimtxt);
+    number("$DIMTVP", dimtvp);
+    number("$DIMRND", dimrnd);
+    number("$DIMALTRND", dimaltrnd);
+    number("$DIMCEN", dimcen);
+    number("$DIMTM", dimtm);
+    number("$DIMTP", dimtp);
+    number("$DIMTFAC", dimtfac);
+    number("$DIMTSZ", dimtsz);
+    number("$DIMLFAC", dimlfac);
+    number("$DIMALTF", dimaltf);
+    integer("$DIMSOXD", dimsoxd);
+    integer("$DIMSAH", dimsah);
+    integer("$DIMFXLON", dimfxlon);
+    integer("$DIMSE1", dimse1);
+    integer("$DIMSE2", dimse2);
+    integer("$DIMTOFL", dimtofl);
+    integer("$DIMTOH", dimtoh);
+    integer("$DIMTIH", dimtih);
+    integer("$DIMJUST", dimjust);
+    integer("$DIMTAD", dimtad);
+    integer("$DIMTIX", dimtix);
+    integer("$DIMUPT", dimupt);
+    integer("$DIMTMOVE", dimtmove);
+    integer("$DIMATFIT", dimatfit);
+    integer("$DIMZIN", dimzin);
+    integer("$DIMAZIN", dimazin);
+    integer("$DIMTZIN", dimtzin);
+    integer("$DIMALTZ", dimaltz);
+    integer("$DIMALTTZ", dimaltttz);
+    integer("$DIMLUNIT", dimlunit);
+    integer("$DIMDSEP", dimdsep);
+    integer("$DIMDEC", dimdec);
+    integer("$DIMALT", dimalt);
+    integer("$DIMALTU", dimaltu);
+    integer("$DIMALTD", dimaltd);
+    integer("$DIMAUNIT", dimaunit);
+    integer("$DIMADEC", dimadec);
+    integer("$DIMFRAC", dimfrac);
+    integer("$DIMTDEC", dimtdec);
+    integer("$DIMALTTD", dimalttd);
+    integer("$DIMTOL", dimtol);
+    integer("$DIMTOLJ", dimtolj);
+    integer("$DIMLIM", dimlim);
+    integer("$DIMLWD", dimlwd, -3);
+    integer("$DIMLWE", dimlwe, -3);
+    integer("$DIMSD1", dimsd1);
+    integer("$DIMSD2", dimsd2);
+    integer("$DIMTFILL", dimtfill);
+    integer("$DIMTFILLCLR", dimtfillclr);
+    integer("$DIMARCSYM", dimarcsym);
+    integer("$DIMTXTDIRECTION", dimtxtdirection);
+    integer("$DIMCLRD", dimclrd);
+    integer("$DIMCLRE", dimclre);
+    integer("$DIMCLRT", dimclrt);
+    text("$DIMPOST", dimpost);
+    text("$DIMAPOST", dimapost);
+    text("$DIMLDRBLK", dimldrblk);
+    text("$DIMBLK", dimblk);
+    text("$DIMBLK1", dimblk1);
+    text("$DIMBLK2", dimblk2);
 }
 
 bool DRW_Dimstyle::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){

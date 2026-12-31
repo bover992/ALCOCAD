@@ -477,6 +477,10 @@ public:
     std::uint32_t defineBlock(const std::string& name, const DRW_Coord& basePoint,
                         int insUnits = 0);
 
+    /// ALCOCAD: handle che avra' un blocco definito piu' avanti (le frecce degli
+    /// stili di quota si scrivono prima dei blocchi).
+    std::uint32_t reserveBlockRecordHandle(const std::string& name);
+
     bool beginBlockContent(std::uint32_t blockRecordHandle);
     bool endBlockContent();
 

@@ -81,6 +81,7 @@ public:
     bool validateEmittedHandleMap(std::uint32_t& maxHandle) const override;
     bool validateDwgClassInstanceFrames() const override;
 
+    std::uint32_t reserveBlockRecordHandle(const std::string& name);
     std::uint32_t defineBlock(const std::string& name,
                         const DRW_Coord& basePoint,
                         int insUnits = 0) override;
@@ -637,6 +638,7 @@ private:
     /// the balanced block-content scopes have recorded block-owned entities.
     std::vector<PendingUserBlock> m_userBlocks;
     std::unordered_map<std::string, std::uint32_t> m_userBlockHandles;
+    std::unordered_map<std::string, std::uint32_t> m_reservedBlockRecords;
     std::uint32_t m_activeUserBlockRecordHandle {0};
     // Once BLOCK_CONTROL and all BLOCK_RECORD lists are emitted, adding an
     // entity or block would leave it unreachable from the ownership graph.

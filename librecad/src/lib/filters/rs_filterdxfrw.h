@@ -3310,6 +3310,10 @@ private:
   QString m_textStyle;
   /** Temporary list to handle unnamed blocks to write R12 dxf. */
   QHash<RS_Entity *, QString> m_noNameBlock;
+  // ALCOCAD: scrittura DWG, stili di quota per nome e blocco *D di ogni quota.
+  std::map<std::string, std::uint32_t> m_dwgWriteDimStyleHandleByName;
+  QHash<const RS_Entity *, std::uint32_t> m_dwgWriteDimBlocks;
+  bool m_dwgWritingDimBlock = false;
   /** Planned DXF INSERT handles grouped by their referenced block name. */
   std::map<QString, std::vector<std::uint32_t>> m_dxfBlockInsertHandles;
   /**

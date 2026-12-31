@@ -689,6 +689,19 @@ bool dwgWriter15::emitControlObject(
     return true;
 }
 
+std::uint32_t dwgWriter15::reserveBlockRecordHandle(const std::string& name) {
+    const std::string key = toUpperCase(name);
+    if (key.empty())
+        return 0;
+    if (const auto defined = m_userBlockHandles.find(key);
+        defined != m_userBlockHandles.end())
+        return defined->second;
+    const auto reserved = m_reservedBlockRecords.find(key);
+    if (reserved != m_reservedBlockRecords.end())
+        return reserved->second;
+    return m_reservedBlockRecords[key] = m_handles.next();
+}
+
 std::uint32_t dwgWriter15::defineBlock(const std::string& name,
                                  const DRW_Coord& basePoint,
                                  int insUnits) {
@@ -712,7 +725,9 @@ std::uint32_t dwgWriter15::defineBlock(const std::string& name,
     };
 
     // Allocate a fresh handle trio.
-    std::uint32_t blockRecH  = m_handles.next();
+    const auto reserved = m_reservedBlockRecords.find(key);
+    std::uint32_t blockRecH  = reserved != m_reservedBlockRecords.end()
+        ? reserved->second : m_handles.next();
     std::uint32_t blockH     = m_handles.next();
     std::uint32_t endBlockH  = m_handles.next();
 

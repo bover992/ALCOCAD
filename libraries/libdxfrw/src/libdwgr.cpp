@@ -2245,6 +2245,11 @@ std::uint32_t dwgRW::defineBlock(const std::string& name, const DRW_Coord& baseP
     return handle;
 }
 
+std::uint32_t dwgRW::reserveBlockRecordHandle(const std::string& name) {
+    auto* w = asWriter15(writer);
+    return w == nullptr ? 0 : w->reserveBlockRecordHandle(name);
+}
+
 bool dwgRW::beginBlockContent(std::uint32_t blockRecordHandle) {
     return writer != nullptr && writer->beginBlockContent(blockRecordHandle);
 }
