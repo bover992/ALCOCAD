@@ -1929,8 +1929,56 @@ bool dwgRW::writeMesh(DRW_Mesh *ent) {
 bool dwgRW::writeWipeout(DRW_Wipeout *ent) {
     if (ent == nullptr)
         return recordWriteResult(WriteSkipKind::Entity, false);
-    // WIPEOUT is fixed entity type 1109; no CLASSES registration is needed.
+    if (writer != nullptr)
+        ent->m_dwgOutputType =
+            writer->typedDwgClassNum("AcDbWipeout", "WIPEOUT", 1109);
     return encodeEntityForWrite(ent);
+}
+
+bool dwgRW::writeDeferredImageDefinitions() {
+    if (m_alcoImageDictHandle == 0)
+        return true;
+    auto *w = asWriter15(writer);
+    if (w == nullptr)
+        return false;
+    DRW_Dictionary dictionary;
+    dictionary.handle = m_alcoImageDictHandle;
+    dictionary.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
+    dictionary.cloning = 1;
+    std::set<std::string> names;
+    for (auto &item : m_alcoImageDefs) {
+        std::string base = item.first;
+        const auto slash = base.find_last_of("/\\");
+        if (slash != std::string::npos)
+            base.erase(0, slash + 1);
+        const auto dot = base.find_last_of('.');
+        if (dot != std::string::npos && dot > 0)
+            base.erase(dot);
+        if (base.empty())
+            base = "Immagine";
+        const auto key = [](std::string text) {
+            for (char &c : text)
+                if (c >= 'a' && c <= 'z')
+                    c = static_cast<char>(c - 32);
+            return text;
+        };
+        std::string name = base;
+        for (int n = 2; !names.insert(key(name)).second; ++n)
+            name = base + "_" + std::to_string(n);
+        DRW_ImageDef &definition = item.second.definition;
+        definition.parentHandle = m_alcoImageDictHandle;
+        definition.reactorHandles.assign(1, m_alcoImageDictHandle);
+        definition.reactorHandles.insert(definition.reactorHandles.end(),
+                                         item.second.reactors.begin(),
+                                         item.second.reactors.end());
+        definition.setDwgCommonObjectState(
+            static_cast<std::int32_t>(definition.reactorHandles.size()), 0, false);
+        definition.xDictHandle = 0;
+        if (!w->writeImageDef(definition))
+            return false;
+        dictionary.m_entries.push_back({name, definition.handle});
+    }
+    return w->writeDictionary(dictionary);
 }
 
 bool dwgRW::writeImageDef(DRW_ImageDef *object) {
@@ -2082,7 +2130,18 @@ bool dwgRW::writeImage(DRW_Image *ent, const std::string *fileName,
         }
         if (imageDef.parentHandle == 0)
             imageDef.parentHandle = 0xC;  // named object dictionary default owner
-        if (!w->writeImageDef(imageDef)) {
+        AlcoDeferredImageDef *deferred = nullptr;
+        if (m_alcoImageDictHandle != 0) {
+            auto found = m_alcoImageDefs.find(*fileName);
+            if (found == m_alcoImageDefs.end()) {
+                AlcoDeferredImageDef entry;
+                entry.definition = imageDef;
+                entry.definition.handle = w->allocNextHandle();
+                found = m_alcoImageDefs.emplace(*fileName, std::move(entry)).first;
+            }
+            deferred = &found->second;
+            imageDef.handle = deferred->definition.handle;
+        } else if (!w->writeImageDef(imageDef)) {
             rollbackCompoundImage();
             return recordWriteResult(WriteSkipKind::Object, false);
         }
@@ -2106,11 +2165,14 @@ bool dwgRW::writeImage(DRW_Image *ent, const std::string *fileName,
             return recordWriteResult(WriteSkipKind::Object, false);
         }
 
+        if (deferred != nullptr)
+            deferred->reactors.push_back(reactor.handle);
         image.ref = imageDef.handle;
         image.m_imageDefReactorHandle = reactor.handle;
     }
 
-    // IMAGE uses fixed oType 101 — no custom class registration.
+    image.m_dwgOutputType = writer != nullptr
+        ? writer->typedDwgClassNum("AcDbRasterImage", "IMAGE", 101) : 0;
     if (image.m_clipBoundaryType == 0 && image.clipPath.empty()) {
         // Default full-image rectangle so encodeDwg accepts a fresh IMAGE.
         image.m_clipBoundaryType = 1;

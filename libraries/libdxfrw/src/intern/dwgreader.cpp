@@ -8048,6 +8048,32 @@ bool dwgReader::readDwgBlocks(DRW_Interface &intfa, dwgBuffer *dbuf,
     }
   }
 
+  // ALCOCAD: il record dei blocchi anonimi porta solo il prefisso (*U, *D, *T):
+  // il nome completo sta nell'entita' BLOCK. Va letto per tutti prima di
+  // cominciare, altrimenti un INSERT letto prima del suo blocco resta orfano.
+  for (const auto &item : blockRecordmap) {
+    DRW_Block_Record *record = item.second;
+    if (record->name.size() < 2 || record->name[0] != '*' ||
+        isSpaceBlockRecordName(record->name) ||
+        invalidOwnershipRecords.find(record) != invalidOwnershipRecords.end())
+      continue;
+    const auto blockIt = ObjectMap.find(record->block);
+    if (blockIt == ObjectMap.end())
+      continue;
+    DwgObjectFrame blockFrame;
+    if (!blockFrame.readAt(*dbuf, version, blockIt->second.loc))
+      continue;
+    auto &blockBody = blockFrame.body();
+    dwgBuffer blockBuffer(blockBody.data(), blockBody.size(), &decoder);
+    dwgBuffer blockType = blockBuffer.forkIndependent();
+    if (blockType.getObjType(version) != dwgType::BLOCK || !blockType.isGood())
+      continue;
+    DRW_Block named;
+    if (parseBlock(named, blockBuffer, blockFrame.bodyBitSize()) &&
+        named.handle == record->block && !named.name.empty())
+      record->name = named.name;
+  }
+
   for (auto it = blockRecordmap.begin(); it != blockRecordmap.end(); ++it) {
     DRW_Block_Record *bkr = it->second;
     if (invalidOwnershipRecords.find(bkr) != invalidOwnershipRecords.end())

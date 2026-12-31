@@ -449,6 +449,12 @@ public:
                     const DRW_ImageDef *definition = nullptr,
                     const DRW_ImageDefinitionReactor *reactorDefinition = nullptr);
     bool writeImageDef(DRW_ImageDef *object);
+    /// ALCOCAD: le definizioni delle immagini (una per file) si scrivono alla
+    /// fine, dentro il dizionario ACAD_IMAGE_DICT come fa AutoCAD.
+    void deferImageDefinitions(std::uint32_t dictionaryHandle) {
+        m_alcoImageDictHandle = dictionaryHandle;
+    }
+    bool writeDeferredImageDefinitions();
     bool writeImageDefinitionReactor(DRW_ImageDefinitionReactor *object);
     bool registerPointCloudDefObjectClass(DRW_PointCloudDef *object);
     bool writePointCloudDef(DRW_PointCloudDef *object);
@@ -829,6 +835,12 @@ private:
     std::uint32_t m_lastSuccessfulEntityHandle { 0 };
     DRW::DwgObjectFrameReceipt m_lastDwgObjectFrame;
     bool m_lastDwgObjectFrameValid { false };
+    struct AlcoDeferredImageDef {
+        DRW_ImageDef definition;
+        std::vector<std::uint32_t> reactors;
+    };
+    std::map<std::string, AlcoDeferredImageDef> m_alcoImageDefs;
+    std::uint32_t m_alcoImageDictHandle = 0;
     DRW::DwgCompoundEntityWriteReceipt m_lastDwgCompoundEntityWriteReceipt;
     std::unique_ptr<DwgWriteTransaction> m_lastWriteTransaction;
     std::vector<std::unique_ptr<DwgWriteTransaction>>

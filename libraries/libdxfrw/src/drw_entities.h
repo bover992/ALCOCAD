@@ -2626,6 +2626,8 @@ public:
     // encode as a LINE (oType 19).  Emits oType 101 + the IMAGE body.
     [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
                            dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    /// ALCOCAD: numero della classe nel file DWG (0 = tipo storico 101/1109).
+    std::uint16_t m_dwgOutputType = 0;
     std::int32_t m_classVersion = 0; /*!< class version, code 90 (0..10) */
     std::uint32_t ref = 0;           /*!< Hard reference to imagedef object, code 340 */
     std::uint32_t m_imageDefReactorHandle = 0; /*!< Hard owner to imagedefreactor, code 360 (DWG) */

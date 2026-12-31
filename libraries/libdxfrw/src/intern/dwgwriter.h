@@ -244,6 +244,9 @@ inline const AlcoAcadClassAttr* alcoAcadClassAttr(const std::string& cpp) {
         {"AcDbPdfReference", "ObjectDBX Classes", "PDFUNDERLAY", 0xfff, 26, 0},
         {"AcDbDgnReference", "ObjectDBX Classes", "DGNUNDERLAY", 0x481, 26, 0},
         {"AcDbDwfReference", "ObjectDBX Classes", "DWFUNDERLAY", 0x481, 26, 0},
+        {"AcDbRasterImage", "ISM", "IMAGE", 0x87F, 20, 0},
+        {"AcDbRasterImageDef", "ISM", "IMAGEDEF", 0x0, 20, 0},
+        {"AcDbWipeout", "WipeOut", "WIPEOUT", 0x87F, 0, 0},
         {"AcDbRasterImageDefReactor", "ISM", "IMAGEDEF_REACTOR", 0x1, 20, 0},
         {"AcDbPointCloudDef", "ObjectDBX Classes", "POINTCLOUDDEFINITION", 0x401, 0, 0},
         {"AcDbPointCloudDefEx", "ObjectDBX Classes", "POINTCLOUDDEFINITIONEX", 0x401, 0, 0},
@@ -401,6 +404,14 @@ public:
         // so allocate a free slot instead of copying a producer's ordinal.
         registerDwgClass({nextFreeCustomClassNum(), 0, "ODBX",
                           "AcDbPlotSettings", "PLOTSETTINGS", false, 0x1F3});
+        // ALCOCAD: per AutoCAD immagini e mascherature sono classi, non tipi
+        // fissi (con 101/102/1109 il file risulta non valido).
+        registerDwgClass({nextFreeCustomClassNum(), 0x87F, "ISM",
+                          "AcDbRasterImage", "IMAGE", false, 0x1F2});
+        registerDwgClass({nextFreeCustomClassNum(), 0, "ISM",
+                          "AcDbRasterImageDef", "IMAGEDEF", false, 0x1F3});
+        registerDwgClass({nextFreeCustomClassNum(), 0x87F, "WipeOut",
+                          "AcDbWipeout", "WIPEOUT", false, 0x1F2});
     }
 
     virtual ~dwgWriter() = default;

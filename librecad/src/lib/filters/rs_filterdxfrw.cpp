@@ -8464,6 +8464,8 @@ void RS_FilterDXFRW::addInsert(const DRW_Insert &data) {
   // cout << "Insert: " << name << " " << ip << " " << cols << "/" << rows <<
   // endl;
 
+  if (qEnvironmentVariableIsSet("ALCOCAD_TRACE"))
+    std::cerr << "TRACE insert " << data.name << " h=" << std::hex << data.handle << " p=" << data.parentHandle << std::dec << " attr=" << data.attlist.size() << " found=" << (m_graphic->findBlock(QString::fromUtf8(data.name.c_str())) != nullptr) << std::endl;
   RS_InsertData d(QString::fromUtf8(data.name.c_str()), ip, sc, data.angle,
                   data.colcount, data.rowcount, sp, nullptr, RS2::NoUpdate);
   d.extrusion = RS_Vector(data.extPoint.x, data.extPoint.y, data.extPoint.z);
@@ -13541,6 +13543,11 @@ void RS_FilterDXFRW::buildInsertAttribPlan() {
     }
   };
   scan(m_graphic);
+  // ALCOCAD: anche i cartigli dei layout tengono i loro attributi.
+  for (const auto &paper : m_graphic->paperSpaces()) {
+    if (paper)
+      scan(paper->entities());
+  }
   for (unsigned i = 0; i < m_graphic->countBlocks(); ++i) {
     RS_Block *block = m_graphic->blockAt(i);
     if (block != nullptr && !block->isDeleted())
@@ -19234,6 +19241,33 @@ void RS_FilterDXFRW::writeDwgClasses() {
       }
     }
   }
+  // ALCOCAD: il dizionario delle immagini va nel NOD prima dell'intestazione.
+  {
+    const auto hasImages = [](RS_EntityContainer *container) {
+      if (container == nullptr)
+        return false;
+      for (RS_Entity *entity :
+           lc::LC_ContainerTraverser{*container, RS2::ResolveNone}.entities()) {
+        if (entity != nullptr && !entity->getFlag(RS2::FlagDeleted) &&
+            entity->rtti() == RS2::EntityImage)
+          return true;
+      }
+      return false;
+    };
+    bool images = hasImages(m_graphic);
+    for (const auto &paper : m_graphic->paperSpaces())
+      images = images || (paper && hasImages(paper->entities()));
+    for (unsigned i = 0; !images && i < m_graphic->countBlocks(); ++i)
+      images = !m_graphic->blockAt(i)->isDeleted() &&
+               hasImages(m_graphic->blockAt(i));
+    if (images) {
+      const std::uint32_t dictionaryHandle = m_dwgW->allocNextHandle();
+      if (dictionaryHandle != 0 &&
+          m_dwgW->registerDwgNamedObjectDictionaryEntry("ACAD_IMAGE_DICT",
+                                                        dictionaryHandle))
+        m_dwgW->deferImageDefinitions(dictionaryHandle);
+    }
+  }
   m_alcoLayoutDictHandle = 0;
   if (m_alcoTolerantDwg && !m_graphic->dwgAdvancedMetadata().layouts().empty()) {
     // ALCOCAD: nel DWG tollerante il dizionario ACAD_LAYOUT viene ricreato.
@@ -22379,6 +22413,11 @@ void RS_FilterDXFRW::writeObjects() {
                       "RS_FilterDXFRW: DWG FIELD admission changed before "
                       "OBJECTS");
       return;
+    }
+    if (!m_dwgW->writeDeferredImageDefinitions()) {
+      ALCO_FAIL();
+      RS_DEBUG->print(RS_Debug::D_WARNING,
+                      "ALCOCAD: cannot write the image definitions");
     }
     const auto &metadata = m_graphic->dwgAdvancedMetadata();
     const auto &rawObjects = metadata.rawObjects();

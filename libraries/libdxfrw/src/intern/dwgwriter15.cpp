@@ -2959,7 +2959,9 @@ bool dwgWriter15::writeImageDef(DRW_ImageDef& imageDef) {
     dwgBufferW& body = beginObject(imageDef.handle);
     dwgBufferW *sb, *hb;
     if (!emitRecordPreamble(
-            body, m_version, /*typeCode=*/102, imageDef.handle,
+            body, m_version,
+            typedDwgClassNum("AcDbRasterImageDef", "IMAGEDEF", 102),
+            imageDef.handle,
             m_objectStrings, m_objectHandles, sb, hb,
             imageDef.reactorCount(), imageDef.extensionDictionaryFlag(),
             imageDef.hasDataStorageBinaryData(), &imageDef.extData,

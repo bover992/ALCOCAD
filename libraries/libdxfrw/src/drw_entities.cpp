@@ -16309,7 +16309,7 @@ bool DRW_Image::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t b
         DRW_DBG("IMAGE has invalid clip boundary\n");
         return false;
     }
-    oType = 101;  // IMAGE class id — see dwgreader.cpp case 101
+    oType = m_dwgOutputType != 0 ? m_dwgOutputType : 101;  // IMAGE class id — see dwgreader.cpp case 101
     if (!encodeDwgCommon(version, buf)) return false;
 
     buf->putBitLong(m_classVersion);
@@ -16404,7 +16404,7 @@ bool DRW_Wipeout::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t
     }
     // WIPEOUT is fixed DWG entity type 1109.  It is not a custom class and
     // must not depend on a file-local CLASSES ordinal.
-    oType = dwgType::WIPEOUT;
+    oType = m_dwgOutputType != 0 ? m_dwgOutputType : dwgType::WIPEOUT;
     if (!encodeDwgCommon(version, buf)) return false;
 
     buf->putBitLong(0);
