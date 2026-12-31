@@ -24,6 +24,8 @@
 #define LC_GRAPHICVIEWRENDERER_H
 
 
+#include <vector>
+
 #include "lc_overlayanglesbasemark.h"
 #include "lc_overlayrelativezero.h"
 #include "lc_overlayucszero.h"
@@ -64,7 +66,7 @@ protected:
     LC_UCSMarkOptions m_ucsMarkOptions;
     LC_AnglesBaseMarkOptions m_anglesBaseOptions;
 
-    int m_entityHandleHalfSize = 2;
+    int m_entityHandleHalfSize = 4;
 
     bool m_drawTextsAsDraftForPanning = true;
     bool m_drawTextsAsDraftForPreview = true;
@@ -132,6 +134,11 @@ protected:
     void setPenForDraftEntity(RS_Painter *painter, const RS_Entity *e, bool inOverlay);
     void setPenForOverlayEntity(RS_Painter *painter, const RS_Entity *e);
     void renderEntity(RS_Painter *painter, RS_Entity *e) override;
+    void renderEntityPass(RS_Painter *painter, RS_Entity *e);
+    RS_Pen selectedPen(RS_Pen pen, const RS_Entity* e) const;
+    enum class SelectionPass { None, Halo, Object };
+    SelectionPass m_selectionPass = SelectionPass::None;
+    std::vector<const RS_Entity*> m_gripEntities;
     void doSetupBeforeContainerDraw() override;
 };
 

@@ -403,6 +403,13 @@ QC_ApplicationWindow::QC_ApplicationWindow() {
         toggleDock(QKeySequence(Qt::CTRL | Qt::Key_2), QStringLiteral("library_dockwidget"));
         toggleDock(QKeySequence(Qt::CTRL | Qt::Key_3), QStringLiteral("block_dockwidget"));
 
+        if (qEnvironmentVariableIsSet("ALCOCAD_WIDGETAT")) {
+            QTimer::singleShot(30000, this, []() {
+                const QStringList xy = qEnvironmentVariable("ALCOCAD_WIDGETAT").split(',');
+                for (QWidget* w = QApplication::widgetAt(xy.value(0).toInt(), xy.value(1).toInt()); w != nullptr; w = w->parentWidget())
+                    qWarning() << "WIDGETAT" << w << w->geometry();
+            });
+        }
         auto* sc = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_1), this);
         sc->setContext(Qt::ApplicationShortcut);
         connect(sc, &QShortcut::activated, this, [this]() {
@@ -412,6 +419,12 @@ QC_ApplicationWindow::QC_ApplicationWindow() {
                 dock->setVisible(show);
                 if (show) {
                     dock->raise();
+                    static bool sized = false;
+                    if (!sized && !dock->isFloating() && !LC_GET_ONE_BOOL("AcadProperties", "Sized", false)) {
+                        resizeDocks({dock}, {300}, Qt::Horizontal);
+                        LC_SET_ONE("AcadProperties", "Sized", true);
+                    }
+                    sized = true;
                 }
             }
         });
@@ -1936,7 +1949,7 @@ QG_GraphicView* QC_ApplicationWindow::setupNewGraphicView(const QC_MDIWindow* w)
     QG_GraphicView* view = w->getGraphicView();
     LC_GROUP("Appearance");
     const bool antialiasing = LC_GET_BOOL("Antialiasing"); // fixme - sand - check whether its not loaded in loadSettings() later
-    const bool showScrollbars = LC_GET_BOOL("ScrollBars", true);
+    const bool showScrollbars = LC_GET_BOOL("AcadScrollBars", false);
     const bool cursor_hiding = LC_GET_BOOL("cursor_hiding");
     LC_GROUP_END();
 

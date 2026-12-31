@@ -62,7 +62,7 @@ void LC_GraphicViewRenderer::loadSettings() {
 
     LC_GROUP("Appearance");
     {
-        m_entityHandleHalfSize = LC_GET_INT("EntityHandleSize", 4) / 2;
+        m_entityHandleHalfSize = LC_GET_INT("EntityHandleSize", 9) / 2;
         m_ignoreDraftForHighlight = LC_GET_BOOL("IgnoreDraftForHighlight", false);
         m_scaleLineWidth = !LC_GET_BOOL("DraftLinesMode", false);
 
@@ -112,6 +112,49 @@ void LC_GraphicViewRenderer::loadSettings() {
 }
 
 void LC_GraphicViewRenderer::renderEntity(RS_Painter* painter, RS_Entity* e) {
+    // ALCOCAD: un oggetto selezionato conserva colore e tipo di linea e ha dietro un alone
+    // azzurro (SELECTIONEFFECT 1 di AutoCAD). Due passate, solo per l'oggetto principale.
+    if (m_selectionPass == SelectionPass::None && e->getFlag(RS2::FlagSelected) && painter->shouldDrawSelected()
+        && !m_inOverlayDrawing && !isDraftMode() && !m_viewport->isPanning()
+        && e->rtti() != RS2::EntityHatch && !e->getFlag(RS2::FlagHatchChild) && e->rtti() != RS2::EntityImage) {
+        for (const SelectionPass pass : {SelectionPass::Halo, SelectionPass::Object}) {
+            m_selectionPass = pass;
+            m_lastPaintEntityPen.setFlag(RS2::FlagInvalid);
+            renderEntityPass(painter, e);
+        }
+        m_selectionPass = SelectionPass::None;
+        m_lastPaintEntityPen.setFlag(RS2::FlagInvalid);
+        return;
+    }
+    renderEntityPass(painter, e);
+}
+
+RS_Pen LC_GraphicViewRenderer::selectedPen(RS_Pen pen, const RS_Entity* e) const {
+    const QColor halo(0x3d, 0x8b, 0xe0);
+    const auto mix = [](const QColor& a, const QColor& b, const double t) {
+        return RS_Color(int(a.red() + (b.red() - a.red()) * t), int(a.green() + (b.green() - a.green()) * t),
+                        int(a.blue() + (b.blue() - a.blue()) * t));
+    };
+    if (m_selectionPass == SelectionPass::Halo) {
+        pen.setColor(mix(m_colorBackground.toQColor(), halo, 0.62));
+        pen.setLineType(RS2::SolidLine);
+        pen.setScreenWidth(std::max(pen.getScreenWidth(), 1.0) + 4.0);
+        return pen;
+    }
+    if (pen.getColor().isEqualIgnoringFlags(m_colorBackgroundForContrast)
+        || pen.getColor().colorDistance(m_colorBackgroundForContrast) < RS_Color::MinColorDistance) {
+        pen.setColor(m_colorForeground);
+    }
+    // Campiture e immagini non hanno alone: il colore vira verso l'azzurro.
+    const RS_Entity* parent = e->getParent();
+    if (m_selectionPass == SelectionPass::None || e->rtti() == RS2::EntityHatch
+        || (parent != nullptr && parent->rtti() == RS2::EntityHatch)) {
+        pen.setColor(mix(pen.getColor().toQColor(), halo, 0.5));
+    }
+    return pen;
+}
+
+void LC_GraphicViewRenderer::renderEntityPass(RS_Painter* painter, RS_Entity* e) {
     // check for selected entity drawing
     if (/*!e->isContainer() && */e->getFlag(RS2::FlagSelected) != painter->shouldDrawSelected()) {
         return;
@@ -210,8 +253,9 @@ void LC_GraphicViewRenderer::renderEntity(RS_Painter* painter, RS_Entity* e) {
 
     // draw reference points:
     if (e->getFlag(RS2::FlagSelected)) {
-        if (!e->isParentSelected()) {
-            drawEntityReferencePoints(painter, e);
+        // I grip si disegnano alla fine, sopra gli aloni degli altri oggetti.
+        if (!e->isParentSelected() && m_selectionPass != SelectionPass::Halo) {
+            m_gripEntities.push_back(e);
         }
     }
     //RS_DEBUG->print("RS_GraphicView::drawEntity() end");
@@ -256,6 +300,10 @@ void LC_GraphicViewRenderer::doDrawLayerBackground(RS_Painter* painter) {
 }
 
 void LC_GraphicViewRenderer::drawLayerEntitiesOver(RS_Painter* painter) {
+    for (const RS_Entity* e : m_gripEntities) {
+        drawEntityReferencePoints(painter, e);
+    }
+    m_gripEntities.clear();
     if (m_graphic != nullptr) {
         // fixme - sand - support of preview in hatch dialog, yet probably it's better to use specialized version of view there...
         drawCoordinateSystems(painter);
@@ -533,7 +581,7 @@ void LC_GraphicViewRenderer::setPenForEntity(RS_Painter* painter, const RS_Entit
     // try to avoid pen setup if the pen and entity flags are the same as for previous entity. This is important for performance reasons, so we'll reuse
     // painter pen set previously. This check assumed that that all previous entity drawing were performed via this function and no
     // arbitrary QPainter::setPen was called between drawing entities.
-    const auto dashSpace = selected && !overlayPaint ? RS_Painter::DashSpace::Screen : RS_Painter::DashSpace::Model;
+    constexpr auto dashSpace = RS_Painter::DashSpace::Model;
     const double patternOffset = painter->currentDashOffset(dashSpace);
     // fixme - replace several booleans by Flags value
     if (!m_lastPaintedDraft && m_lastPaintedHighlighted == highlighted && m_lastPaintedSelected == selected && m_lastPaintOverlay == overlayPaint && m_lastPenInVisualSnap == inVisualSnap) {
@@ -591,8 +639,12 @@ void LC_GraphicViewRenderer::setPenForEntity(RS_Painter* painter, const RS_Entit
         if (highlighted) {
             // Glowing effects on mouse hovering: use the "selected" color
             // for glowing effects on mouse hovering, draw solid lines
-            pen.setColor(m_colorSelectedEntity);
-            pen.setLineType(RS2::SolidLine);
+            // ALCOCAD: come AutoCAD, al passaggio l'oggetto tiene il suo colore e si ispessisce.
+            if (pen.getColor().isEqualIgnoringFlags(m_colorBackgroundForContrast)
+                || pen.getColor().colorDistance(m_colorBackgroundForContrast) < RS_Color::MinColorDistance) {
+                pen.setColor(m_colorForeground);
+            }
+            pen.setScreenWidth(std::max(pen.getScreenWidth(), 1.0) + 2.0);
         }
         else if (inVisualSnap) {
             pen.setColor(m_colorVisualSnapDocumentEntities);
@@ -609,9 +661,7 @@ void LC_GraphicViewRenderer::setPenForEntity(RS_Painter* painter, const RS_Entit
     else {
         // this entity is selected:
         if (selected) {
-            pen.setLineType(RS2::DashLineTiny);
-            pen.setWidth(RS2::Width00); // fixme - move to settings?
-            pen.setColor(m_colorSelectedEntity);
+            pen = selectedPen(pen, e);
         }
         // this entity is highlighted:
         else if (highlighted) {
@@ -659,7 +709,7 @@ void LC_GraphicViewRenderer::setPenForDraftEntity(RS_Painter* painter, const RS_
     // try to avoid pen setup if the pen and entity flags are the same as for previous entity. This is important for performance reasons, so we'll reuse
     // painter pen set previously. This check assumed that that all previous entity drawing were performed via this function and no
     // arbitrary QPainter::setPen was called between drawing entities.
-    const auto dashSpace = selected && !overlayPaint ? RS_Painter::DashSpace::Screen : RS_Painter::DashSpace::Model;
+    constexpr auto dashSpace = RS_Painter::DashSpace::Model;
     const double patternOffset = painter->currentDashOffset(dashSpace);
     if (m_lastPaintedDraft && m_lastPaintedHighlighted == highlighted && m_lastPaintedSelected == selected && m_lastPaintOverlay == overlayPaint && m_lastPenInVisualSnap == inVisualSnap) {
         // A named and an unnamed pen of one enum may draw different dashes.
@@ -683,8 +733,12 @@ void LC_GraphicViewRenderer::setPenForDraftEntity(RS_Painter* painter, const RS_
         if (highlighted) {
             // Glowing effects on mouse hovering: use the "selected" color
             // for glowing effects on mouse hovering, draw solid lines
-            pen.setColor(m_colorSelectedEntity);
-            pen.setLineType(RS2::SolidLine);
+            // ALCOCAD: come AutoCAD, al passaggio l'oggetto tiene il suo colore e si ispessisce.
+            if (pen.getColor().isEqualIgnoringFlags(m_colorBackgroundForContrast)
+                || pen.getColor().colorDistance(m_colorBackgroundForContrast) < RS_Color::MinColorDistance) {
+                pen.setColor(m_colorForeground);
+            }
+            pen.setScreenWidth(std::max(pen.getScreenWidth(), 1.0) + 2.0);
         }
         else if (inVisualSnap) {
             pen.setColor(m_colorVisualSnapDocumentEntities);
@@ -700,9 +754,7 @@ void LC_GraphicViewRenderer::setPenForDraftEntity(RS_Painter* painter, const RS_
     else {
         // this entity is selected:
         if (selected) {
-            pen.setLineType(RS2::DashLineTiny);
-            pen.setWidth(RS2::Width00);
-            pen.setColor(m_colorSelectedEntity);
+            pen = selectedPen(pen, e);
         }
         else if (highlighted) {
             pen.setColor(m_colorHighlightedEntity);

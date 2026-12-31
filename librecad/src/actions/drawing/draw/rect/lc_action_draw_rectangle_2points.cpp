@@ -304,7 +304,7 @@ void LC_ActionDrawRectangle2Points::doProcessCoordinateEvent(const RS_Vector &co
 void LC_ActionDrawRectangle2Points::doUpdateMouseButtonHints(const int status){
     switch (status) {
         case SetPoint2:
-            updatePromptTRBack(tr("Specificare un altro angolo"), MOD_SHIFT_LC(tr("Draw Square")));
+            updatePromptTRBack(tr("Specificare altro angolo"), MOD_SHIFT_LC(tr("Draw Square")));
             break;
         case SetPoint1Snap:
             updatePromptTRBack(tr("Specify point 1 snap [corner|mid-vert|mid-hor|middle]"));

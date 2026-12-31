@@ -38,6 +38,7 @@
 #include <QScrollBar>
 #include <QToolButton>
 
+#include "lc_acadlayerpalette.h"
 #include "lc_actiongroupmanager.h"
 #include "lc_flexlayout.h"
 #include "lc_mouse_tracking_table_view.h"
@@ -311,9 +312,17 @@ QG_LayerWidget::QG_LayerWidget(LC_ActionGroupManager* actionGroupManager, const 
     m_matchLayerName->setToolTip(tr("Looking for matching layer names"));
     connect(m_matchLayerName, &QLineEdit::textChanged, this, &QG_LayerWidget::slotUpdateLayerList);
 
-    lay->addWidget(m_matchLayerName);
-    lay->addLayout(layButtons);
-    lay->addWidget(m_layerView);
+    // ALCOCAD: si vede il gestore a tabella come in AutoCAD; il vecchio elenco
+    // resta sotto, nascosto, perche' tiene aggiornati i comandi dei layer.
+    m_acadPalette = new LC_AcadLayerPalette(this);
+    connect(m_acadPalette, &LC_AcadLayerPalette::editFinished, this, &QG_LayerWidget::escape);
+    lay->addWidget(m_acadPalette, 1);
+    auto* old = new QWidget(this);
+    auto* oldLayout = new QVBoxLayout(old);
+    oldLayout->addWidget(m_matchLayerName);
+    oldLayout->addLayout(layButtons);
+    oldLayout->addWidget(m_layerView);
+    old->hide();
     this->setLayout(lay);
 
     connect(m_layerView, &QTableView::clicked, this, &QG_LayerWidget::slotActivated);
@@ -748,6 +757,7 @@ void QG_LayerWidget::activateLayer(const int row) const {
 }
 
 void QG_LayerWidget::setGraphicView(RS_GraphicView *gview){
+    m_acadPalette->setGraphicView(gview);
     if (gview == nullptr) {
         setLayerList(nullptr, false);
         m_graphic = nullptr;

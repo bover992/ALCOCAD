@@ -28,6 +28,7 @@
 
 #include "lc_graphicviewport.h"
 #include "rs_color.h"
+#include "rs_hatch.h"
 #include "rs_line.h"
 #include "rs_pen.h"
 #include "rs_settings.h"
@@ -40,7 +41,7 @@ RS_Preview::RS_Preview(RS_EntityContainer* parent, LC_GraphicViewport* viewport)
 
 // fixme - sand - ucs - check when preview is created and whether this may be delegated to actio init?
 
-    m_maxEntities = LC_GET_ONE_INT("Appearance", "MaxPreview", 100);
+    m_maxEntities = LC_GET_ONE_INT("Appearance", "AcadMaxPreview", 5000);
     const auto highLight = RS_Color(LC_GET_ONE_STR("Colors", "highlight", RS_Settings::HIGHLIGHT));
     setPen(RS_Pen(highLight, RS2::Width00, RS2::SolidLine));
 }
@@ -64,7 +65,8 @@ void RS_Preview::addEntity(const RS_Entity* entity) {
     switch (rtti) {
         //        case RS2::EntityImage:
         case RS2::EntityHatch:
-            addBorder = true;
+            // ALCOCAD: come AutoCAD il tratteggio si vede com'e'; il riquadro solo se e' enorme.
+            addBorder = static_cast<const RS_Hatch*>(entity)->count() > 20000;
             break;
         /*case RS2::EntityInsert: {
             addBorder = true;

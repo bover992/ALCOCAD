@@ -302,7 +302,7 @@ void LC_ActionModifyOffset::finish() {
 }
 
 std::size_t LC_ActionModifyOffset::maxPreviewDetail() {
-    const int configured = LC_GET_ONE_INT("Appearance", "MaxPreview", 100);
+    const int configured = LC_GET_ONE_INT("Appearance", "AcadMaxPreview", 5000);
     return configured > 0 ? static_cast<std::size_t>(configured) : 0;
 }
 

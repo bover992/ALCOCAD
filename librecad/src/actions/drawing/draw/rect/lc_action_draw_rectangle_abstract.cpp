@@ -41,7 +41,7 @@ void LC_ActionDrawRectangleAbstract::doSaveOptions() {
     save("Radius", m_radius);
     save("LengthX", m_bevelX);
     save("LengthY", m_bevelY);
-    save("Polyline", m_usePolyline);
+    save("AcadPolyline", m_usePolyline);
     save("RadiusSnap", m_snapToCornerArcCenter);
     save("Edges", m_edgesDrawMode);
     save("BaseAngleIsFixed", m_baseAngleIsFixed);
@@ -53,7 +53,7 @@ void LC_ActionDrawRectangleAbstract::doLoadOptions() {
     m_radius = loadDouble("Radius", 1.0);
     m_bevelX = loadDouble("LengthX", 1.0);
     m_bevelY = loadDouble("LengthY", 1.0);
-    m_usePolyline = loadBool("Polyline", false);
+    m_usePolyline = loadBool("AcadPolyline", true);
     m_snapToCornerArcCenter = loadBool("RadiusSnap", false);
     m_edgesDrawMode = loadInt("Edges", EDGES_BOTH);
     m_baseAngleIsFixed = loadBool("BaseAngleIsFixed", false);
@@ -437,7 +437,7 @@ void LC_ActionDrawRectangleAbstract::updateActionPrompt() {
     const int status = getStatus();
     switch (status) {
         case SetPoint1:
-            updatePromptTRCancel(tr("Specify insertion point"),MOD_SHIFT_RELATIVE_ZERO);
+            updatePromptTRCancel(rtti() == RS2::ActionDrawRectangle1Point ? tr("Specify insertion point") : tr("Specificare primo angolo"),MOD_SHIFT_RELATIVE_ZERO);
             break;
         case SetAngle:
             updatePromptTRBack(tr("Specify angle"));

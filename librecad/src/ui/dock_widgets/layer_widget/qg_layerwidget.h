@@ -205,6 +205,7 @@ private:
     bool m_showByBlock = false;
     QLineEdit* m_matchLayerName = nullptr;
     LC_MouseTrackingTableView* m_layerView = nullptr;
+    class LC_AcadLayerPalette* m_acadPalette = nullptr;
     QG_LayerModel* m_layerModel = nullptr;
     RS_Layer* m_lastLayer = nullptr;
     const QG_ActionHandler* m_actionHandler = nullptr;

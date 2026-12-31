@@ -246,7 +246,7 @@ struct MatrixFixture {
         m_graphic.initForNewDocument();
         m_view.setDocument(&m_graphic);
         m_context.setDocumentAndView(&m_graphic, &m_view);
-        LC_SET_ONE("Appearance", "MaxPreview", 100);
+        LC_SET_ONE("Appearance", "AcadMaxPreview", 5000);
         // the preview's reasons go to the info cursor
         LC_InfoCursorOverlayPrefs* prefs = m_view.getInfoCursorOverlayPreferences();
         prefs->enabled = true;

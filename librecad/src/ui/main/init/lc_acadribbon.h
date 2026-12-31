@@ -32,6 +32,12 @@ public:
     // Pannello che ospita un widget esistente (es. barra penna: colore, tipo e spessore linea).
     void addWidgetPanel(int page, const QString& title, QWidget* widget);
 
+    /** Scheda contestuale (es. "Creazione tratteggio"): compare in coda e diventa corrente. */
+    int openContextPage(const QString& title);
+    void closeContextPage(int page);
+    /** Pulsante grande senza un'azione dietro. */
+    static QToolButton* plainBigButton(QWidget* parent, const QString& icon, const QString& label);
+
     struct Panel {
         QWidget* frame{nullptr};
         QHBoxLayout* content{nullptr};
@@ -79,6 +85,7 @@ private:
     LC_ActionGroupManager* m_agm{nullptr};
     QTabBar* m_tabs{nullptr};
     QStackedWidget* m_pages{nullptr};
+    int m_beforeContext{0};
 };
 
 #endif // LC_ACADRIBBON_H

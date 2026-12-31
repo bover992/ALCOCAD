@@ -134,6 +134,7 @@ private:
     void forgetEditedEntities();
     void unregisterFromDocument();
     QPointer<RS_GraphicView> m_graphicView; // fixme - sand - review dependency
+    class LC_AcadPropertiesPalette* m_acadPalette = nullptr;
     RS_Document* m_document = nullptr;
     LC_GraphicViewport* m_viewport = nullptr;
     bool m_handleSelectionChange = true;

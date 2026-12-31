@@ -21,7 +21,8 @@ QIcon layerIcon(const RS_Layer* layer) {
     pix.fill(Qt::transparent);
     QPainter p(&pix);
     p.setPen(QColor(0x20, 0x20, 0x20));
-    p.setBrush(layer->getPen().getColor().toQColor());
+    const QColor c = layer->getPen().getColor().toQColor();
+    p.setBrush(c == QColor(Qt::black) ? QColor(Qt::white) : c);  // il colore 7
     p.drawRect(1, 1, 11, 11);
     return QIcon(pix);
 }

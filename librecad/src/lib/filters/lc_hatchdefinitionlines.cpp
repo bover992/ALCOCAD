@@ -170,6 +170,21 @@ DRW_Hatch::PatternLine placeholderLine(const RS_HatchPatternFrame& frame) {
 
 ExportLines forExport(const RS_Hatch& hatch) {
     ExportLines result;
+    if (const LC_HatchFamilies families = hatch.placedFamilies(); !families.empty()) {
+        // ALCOCAD: motivo fatto di linee, si scrive com'e'.
+        for (const LC_HatchFamily& f : families) {
+            DRW_Hatch::PatternLine line;
+            line.angle = RS_Math::correctAngle(f.angle);
+            line.baseX = f.base.x;
+            line.baseY = f.base.y;
+            line.offsetX = f.offset.x;
+            line.offsetY = f.offset.y;
+            line.dashList = f.dashes;
+            result.lines.push_back(std::move(line));
+        }
+        result.approximate = false;
+        return result;
+    }
     const RS_HatchPatternFrame frame = hatch.patternFrame();
     result.lines.push_back(placeholderLine(frame));
     result.approximate = true;

@@ -565,6 +565,8 @@ void QG_LineTypeBox::addBuiltInRows(const LC_LineTypeList* list) {
         }
         setItemData(i, name, LineTypeNameRole);
         setItemData(i, BuiltInRow, LineTypeRowKindRole);
+        // ALCOCAD: i nomi sono quelli di AutoCAD.
+        setItemText(i, type == RS2::SolidLine ? QStringLiteral("Continuous") : LC_LineTypeNames::lineTypeToName(type));
     }
 }
 

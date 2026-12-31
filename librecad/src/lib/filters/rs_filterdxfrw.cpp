@@ -10591,12 +10591,28 @@ void RS_FilterDXFRW::addHatch(const DRW_Hatch *data) {
   // carried the tag through the returned bool (unused today; a future step
   // reads it to tell "this hatch was reconstructed through our placeholder"
   // from "an exact LibreCAD export").
+  bool importedApproximateLines = false;
   if (hatch->hasDrwExtData()) {
     auto extData = hatch->getDrwExtData();
     const bool importedApproximate =
         LC_HatchDefinitionLines::stripApproximateTag(extData);
+    importedApproximateLines = importedApproximate;
     if (importedApproximate)
       hatch->setDrwExtData(std::move(extData));
+  }
+  // ALCOCAD: le linee del motivo salvate nel file valgono piu' del nome, come in AutoCAD.
+  if (!data->solid && !importedApproximateLines && !data->patternLines.empty()) {
+    if (std::abs(hatch->getScale()) <= RS_TOLERANCE) hatch->setScale(1.0);
+    LC_HatchFamilies families;
+    for (const auto &line : data->patternLines) {
+      LC_HatchFamily family;
+      family.angle = line.angle;
+      family.base = {line.baseX, line.baseY};
+      family.offset = {line.offsetX, line.offsetY};
+      family.dashes = line.dashList;
+      families.push_back(std::move(family));
+    }
+    hatch->setPlacedFamilies(families);
   }
   if (data->basePoint.z != 0.0 || data->extPoint.x != 0.0 ||
       data->extPoint.y != 0.0 || data->extPoint.z != 1.0) {

@@ -29,6 +29,7 @@
 #include <QPainterPath>
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <iostream>
 #include <limits>
 #include <memory>
@@ -625,6 +626,13 @@ void RS_Hatch::updatePatternHatch(RS_Layer* layer, const RS_Pen& pen) {
         return;
     }
 
+    if (const LC_HatchFamilies families = placedFamilies(); !families.empty()) {
+        m_tileMin = RS_Vector(false);
+        m_tileSize = RS_Vector(false);
+        updateFamilies(layer, pen, families);
+        return;
+    }
+
     // Request and clone pattern
     std::unique_ptr<RS_Pattern> pattern = RS_PATTERNLIST->requestPattern(m_data.pattern);
     if (!pattern) {
@@ -1021,13 +1029,262 @@ void RS_Hatch::setAngle(double angle) {
     m_needOptimization = true;
 }
 
+namespace {
+/** Applica una trasformazione del piano alle linee di un motivo. */
+template <typename Point>
+LC_HatchFamilies transformed(LC_HatchFamilies families, const Point& map, const double factor) {
+    const RS_Vector zero = map(RS_Vector{0.0, 0.0});
+    for (LC_HatchFamily& f : families) {
+        const RS_Vector dir = map(RS_Vector{std::cos(f.angle), std::sin(f.angle)}) - zero;
+        f.angle = std::atan2(dir.y, dir.x);
+        f.base = map(f.base);
+        f.offset = map(f.offset) - zero;
+        for (double& d : f.dashes) d *= factor;
+    }
+    return families;
+}
+}
+
+LC_HatchFamilies RS_Hatch::placedFamilies() const {
+    if (isSolid()) return {};
+    LC_HatchFamilies result = !m_data.families.empty() ? m_data.families : LC_PatLibrary::instance().families(m_data.pattern);
+    for (LC_HatchFamily& f : result) f = f.placed(m_data.angle, m_data.scale);
+    return result;
+}
+
+void RS_Hatch::setPlacedFamilies(const LC_HatchFamilies& families) {
+    m_data.families.clear();
+    if (std::abs(m_data.scale) <= RS_TOLERANCE) return;
+    for (const LC_HatchFamily& f : families) m_data.families.push_back(f.placed(0.0, 1.0 / m_data.scale).placed(-m_data.angle, 1.0));
+    m_needOptimization = true;
+}
+
+/**
+ * Motivo fatto di linee parallele: per ogni linea gli incroci con i contorni (pari-dispari),
+ * poi i tratti. Tutto in coordinate del disegno.
+ */
+void RS_Hatch::updateFamilies(RS_Layer* layer, const RS_Pen& pen, const LC_HatchFamilies& families) {
+    struct Edge {
+        RS_Vector a, b;          // estremi
+        bool arc = false;
+        RS_Vector center;
+        double radius = 0.0;
+        double from = 0.0, sweep = 0.0;
+    };
+    std::vector<Edge> edges;
+    const auto addPoints = [&edges](const std::vector<RS_Vector>& points) {
+        for (size_t i = 1; i < points.size(); ++i) edges.push_back({points[i - 1], points[i]});
+    };
+    const std::function<void(const RS_Entity*)> addEdge = [&](const RS_Entity* e) {
+        switch (e->rtti()) {
+            case RS2::EntityLine:
+                edges.push_back({e->getStartpoint(), e->getEndpoint()});
+                break;
+            case RS2::EntityArc:
+            case RS2::EntityCircle: {
+                Edge edge;
+                edge.arc = true;
+                edge.center = e->getCenter();
+                edge.radius = e->getRadius();
+                if (e->rtti() == RS2::EntityCircle) {
+                    edge.sweep = 2.0 * M_PI;
+                    edge.a = edge.b = edge.center + RS_Vector{edge.radius, 0.0};
+                } else {
+                    const auto* arc = static_cast<const RS_Arc*>(e);
+                    edge.from = arc->isReversed() ? arc->getAngle2() : arc->getAngle1();
+                    edge.sweep = arc->getAngleLength();
+                    edge.a = arc->isReversed() ? arc->getEndpoint() : arc->getStartpoint();
+                    edge.b = arc->isReversed() ? arc->getStartpoint() : arc->getEndpoint();
+                }
+                edges.push_back(edge);
+                break;
+            }
+            case RS2::EntityEllipse: {
+                const auto* el = static_cast<const RS_Ellipse*>(e);
+                const bool whole = !el->isEllipticArc();
+                double a1 = whole ? 0.0 : el->isReversed() ? el->getAngle2() : el->getAngle1();
+                double a2 = whole ? 2.0 * M_PI : el->isReversed() ? el->getAngle1() : el->getAngle2();
+                while (a2 <= a1 + 1.0e-9) a2 += 2.0 * M_PI;
+                const int n = std::max(8, static_cast<int>((a2 - a1) / (2.0 * M_PI) * 180.0));
+                std::vector<RS_Vector> points;
+                for (int i = 0; i <= n; ++i) points.push_back(el->getEllipsePoint(a1 + (a2 - a1) * i / n));
+                if (whole) points.back() = points.front();
+                addPoints(points);
+                break;
+            }
+            case RS2::EntitySplinePoints:
+                addPoints(static_cast<const LC_SplinePoints*>(e)->getStrokePoints());
+                break;
+            default:
+                if (e->isContainer()) {
+                    for (const RS_Entity* child : *static_cast<const RS_EntityContainer*>(e)) addEdge(child);
+                } else if (e->getStartpoint().valid && e->getEndpoint().valid) {
+                    edges.push_back({e->getStartpoint(), e->getEndpoint()});
+                }
+                break;
+        }
+    };
+    const std::function<void(const LC_LoopUtils::LC_Loops&)> addLoops = [&](const LC_LoopUtils::LC_Loops& node) {
+        if (const auto loop = node.getOuterLoop()) {
+            for (const RS_Entity* e : *loop) {
+                const std::unique_ptr<RS_Entity> world{e->clone()};
+                if (m_loopAngle != 0.0) world->rotate(m_pivot, RS_Vector{m_loopAngle});
+                addEdge(world.get());
+            }
+        }
+        for (const auto& child : node.getChildren()) addLoops(child);
+    };
+    for (const auto& loop : *m_orderedLoops) addLoops(loop);
+
+    const LC_HatchDensityPolicy& policy = LC_HatchDensity::policy();
+    LC_HatchPieceBudget* shared = LC_HatchDensity::sharedBudget();
+    double cap = policy.forced ? policy.hardMax : std::min(policy.maxPieces, policy.hardMax);
+    if (shared != nullptr) {
+        cap = std::min(cap, shared->limit > shared->taken ? static_cast<double>(shared->limit - shared->taken) : 0.0);
+    }
+    LC_HatchDensityReport report;
+    report.limit = cap;
+    report.area = m_area < RS_MAXDOUBLE ? m_area : 0.0;
+    std::vector<std::pair<RS_Vector, RS_Vector>> pieces;
+
+    const auto tooDense = [&]() {
+        report.reason = LC_HatchDensityReport::Reason::Budget;
+        report.attempted = pieces.size() + 1;
+        report.estimatedPieces = std::max(report.estimatedPieces, cap + 1.0);
+        m_densityReport = report;
+        m_updateError = HATCH_TOO_DENSE;
+    };
+
+    for (const LC_HatchFamily& f : families) {
+        const RS_Vector dir{std::cos(f.angle), std::sin(f.angle)};
+        const RS_Vector normal{-dir.y, dir.x};
+        const double step = f.offset.dotP(normal);
+        const double shift = f.offset.dotP(dir);
+        if (std::abs(step) < 1.0e-10 || edges.empty()) continue;
+        // v = numero (reale) della linea su cui cade un punto; t = posizione lungo la linea.
+        const auto lineOf = [&](const RS_Vector& p) { return (p - f.base).dotP(normal) / step; };
+        const auto along = [&](const RS_Vector& p, const double k) { return (p - f.base).dotP(dir) - k * shift; };
+        double lo = RS_MAXDOUBLE, hi = -RS_MAXDOUBLE;
+        for (const Edge& e : edges) {
+            const double v1 = lineOf(e.a), v2 = lineOf(e.b);
+            lo = std::min({lo, v1, v2});
+            hi = std::max({hi, v1, v2});
+            if (e.arc) {
+                const double c = lineOf(e.center), r = std::abs(e.radius / step);
+                lo = std::min(lo, c - r);
+                hi = std::max(hi, c + r);
+            }
+        }
+        if (!(hi - lo < cap)) {
+            tooDense();
+            return;
+        }
+        const auto first = static_cast<long long>(std::ceil(lo));
+        const auto last = static_cast<long long>(std::floor(hi));
+        if (last < first) continue;
+        std::vector<std::vector<double>> crossings(static_cast<size_t>(last - first + 1));
+        // Intervallo semiaperto: un vertice su una linea si conta una volta sola.
+        const auto span = [&](const double v1, const double v2, const auto& hit) {
+            const double a = std::min(v1, v2), b = std::max(v1, v2);
+            for (auto k = std::max(first, static_cast<long long>(std::ceil(a))); k <= last && static_cast<double>(k) < b; ++k) hit(k);
+        };
+        for (const Edge& e : edges) {
+            if (!e.arc) {
+                const double v1 = lineOf(e.a), v2 = lineOf(e.b);
+                if (v1 == v2) continue;
+                span(v1, v2, [&](const long long k) {
+                    const RS_Vector p = e.a + (e.b - e.a) * ((k - v1) / (v2 - v1));
+                    crossings[k - first].push_back(along(p, k));
+                });
+                continue;
+            }
+            // Arco: tratti monotoni tra i punti di massimo e minimo rispetto alle linee.
+            const double top = normal.angle();
+            std::vector<double> stops{0.0};
+            for (int i = 0; i < 2; ++i) {
+                double s = std::fmod(top + i * M_PI - e.from, 2.0 * M_PI);
+                if (s < 0.0) s += 2.0 * M_PI;
+                for (; s < e.sweep; s += 2.0 * M_PI) if (s > 0.0) stops.push_back(s);
+            }
+            std::sort(stops.begin(), stops.end());
+            stops.push_back(e.sweep);
+            const double c = lineOf(e.center);
+            for (size_t i = 1; i < stops.size(); ++i) {
+                if (stops[i] - stops[i - 1] < 1.0e-12) continue;
+                const auto at = [&](const size_t n) {
+                    if (n == 0) return e.a;
+                    if (n + 1 == stops.size()) return e.b;
+                    return e.center + RS_Vector{e.from + stops[n]} * e.radius;
+                };
+                const RS_Vector middle{e.from + (stops[i] + stops[i - 1]) / 2.0};
+                const double side = middle.dotP(dir) < 0.0 ? -1.0 : 1.0;
+                span(lineOf(at(i - 1)), lineOf(at(i)), [&](const long long k) {
+                    const double h = (k - c) * step;
+                    crossings[k - first].push_back(along(e.center, k) + side * std::sqrt(std::max(0.0, e.radius * e.radius - h * h)));
+                });
+            }
+        }
+        double period = 0.0;
+        for (const double d : f.dashes) period += std::abs(d);
+        const bool dashed = f.dashes.size() > 1 && period > 1.0e-10;
+        const double dot = std::max(period * 1.0e-3, 1.0e-9);
+        for (size_t i = 0; i < crossings.size(); ++i) {
+            std::vector<double>& ts = crossings[i];
+            std::sort(ts.begin(), ts.end());
+            const double k = static_cast<double>(first + static_cast<long long>(i));
+            const RS_Vector origin = f.base + f.offset * k;
+            for (size_t j = 0; j + 1 < ts.size(); j += 2) {
+                const double t0 = ts[j], t1 = ts[j + 1];
+                if (t1 - t0 < 1.0e-9) continue;
+                if (!dashed) {
+                    pieces.emplace_back(origin + dir * t0, origin + dir * t1);
+                } else {
+                    if ((t1 - t0) / period * f.dashes.size() > cap) {
+                        tooDense();
+                        return;
+                    }
+                    for (double t = std::floor(t0 / period) * period; t < t1; t += period) {
+                        double at = t;
+                        for (const double d : f.dashes) {
+                            const double end = at + std::abs(d);
+                            if (d >= 0.0) {
+                                const double a = std::max(at, t0), b = std::min(d == 0.0 ? at + dot : end, t1);
+                                if (b > a) pieces.emplace_back(origin + dir * a, origin + dir * b);
+                            }
+                            at = end;
+                        }
+                    }
+                }
+                if (static_cast<double>(pieces.size()) > cap) {
+                    tooDense();
+                    return;
+                }
+            }
+        }
+    }
+    if (shared != nullptr) shared->taken = std::min(shared->limit, shared->taken + pieces.size());
+    for (const auto& [a, b] : pieces) {
+        auto* line = new RS_Line(this, a, b);
+        line->setPen(pen);
+        line->setLayer(layer);
+        line->setFlag(RS2::FlagHatchChild);
+        line->setVisible(true);
+        addEntity(line);
+    }
+    report.attempted = pieces.size();
+    report.estimatedPieces = static_cast<double>(pieces.size());
+    m_densityReport = report;
+}
+
 void RS_Hatch::move(const RS_Vector& offset) {
+    const LC_HatchFamilies families = transformed(placedFamilies(), [&](const RS_Vector& p) { return p + offset; }, 1.0);
     m_needOptimization = true;
     for(RS_Entity* en: std::as_const(*this)) {
         if(en->isContainer()) {
             en->move(offset);
         }
     }
+    setPlacedFamilies(families);
     update();
 }
 
@@ -1036,6 +1293,7 @@ void RS_Hatch::rotate(const RS_Vector& center, const double angle) {
 }
 
 void RS_Hatch::rotate(const RS_Vector& center, const RS_Vector& angleVector) {
+    const LC_HatchFamilies families = transformed(placedFamilies(), [&](RS_Vector p) { return p.rotate(center, angleVector); }, 1.0);
     m_needOptimization = true;
     for (RS_Entity* en : std::as_const(*this)) {
         if (en->isContainer()) {
@@ -1043,10 +1301,12 @@ void RS_Hatch::rotate(const RS_Vector& center, const RS_Vector& angleVector) {
         }
     }
     m_data.angle = RS_Math::correctAngle(m_data.angle + angleVector.angle());
+    setPlacedFamilies(families);
     update();
 }
 
 void RS_Hatch::scale(const RS_Vector& center, const RS_Vector& factor) {
+    const LC_HatchFamilies families = transformed(placedFamilies(), [&](RS_Vector p) { return p.scale(center, factor); }, std::abs(factor.x));
     m_needOptimization = true;
     for(RS_Entity* en: std::as_const(*this)) {
         if(en->isContainer()) {
@@ -1054,10 +1314,12 @@ void RS_Hatch::scale(const RS_Vector& center, const RS_Vector& factor) {
         }
     }
     m_data.scale *= factor.x;
+    setPlacedFamilies(families);
     update();
 }
 
 void RS_Hatch::mirror(const RS_Vector& axisPoint1, const RS_Vector& axisPoint2) {
+    const LC_HatchFamilies families = transformed(placedFamilies(), [&](RS_Vector p) { return p.mirror(axisPoint1, axisPoint2); }, 1.0);
     m_needOptimization = true;
     for(RS_Entity* en: std::as_const(*this)) {
         if(en->isContainer()) {
@@ -1067,6 +1329,7 @@ void RS_Hatch::mirror(const RS_Vector& axisPoint1, const RS_Vector& axisPoint2) 
     // Reflecting a direction α across an axis at angle θ maps it to 2θ − α.
     double mirrorAngle = axisPoint1.angleTo(axisPoint2);
     m_data.angle = RS_Math::correctAngle(2.0 * mirrorAngle - m_data.angle);
+    setPlacedFamilies(families);
     update();
 }
 

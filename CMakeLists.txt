@@ -319,6 +319,7 @@ set (SHARED_INCLUDES
      librecad/src/ui/dialogs/actions/modify
      librecad/src/ui/dialogs/actions/quick_selection
      librecad/src/ui/dialogs/creators
+     librecad/src/ui/dialogs/acad
      librecad/src/ui/dialogs/entity
      librecad/src/ui/dialogs/file
      librecad/src/ui/dialogs/file/export
@@ -2046,6 +2047,20 @@ set (SHARED_SOURCES
      librecad/src/ui/main/init/lc_menufactory_main.h
      librecad/src/ui/main/init/lc_acadribbon.cpp
      librecad/src/ui/main/init/lc_acadicons.cpp
+     librecad/src/ui/dialogs/acad/lc_acadpickers.cpp
+     librecad/src/ui/main/init/lc_acadhatchtab.cpp
+     librecad/src/ui/main/init/lc_acadhatchtab.h
+     librecad/src/actions/drawing/draw/hatch/lc_action_acad_hatch.cpp
+     librecad/src/actions/drawing/draw/hatch/lc_action_acad_hatch.h
+     librecad/src/lib/engine/document/container/lc_regionfinder.cpp
+     librecad/src/lib/engine/document/container/lc_regionfinder.h
+     librecad/src/lib/engine/document/patterns/lc_patlibrary.cpp
+     librecad/src/lib/engine/document/patterns/lc_patlibrary.h
+     librecad/src/ui/dock_widgets/property_sheet/lc_acadpropertiespalette.cpp
+     librecad/src/ui/dock_widgets/property_sheet/lc_acadpropertiespalette.h
+     librecad/src/ui/dialogs/acad/lc_acadpickers.h
+     librecad/src/ui/dock_widgets/layer_widget/lc_acadlayerpalette.cpp
+     librecad/src/ui/dock_widgets/layer_widget/lc_acadlayerpalette.h
      librecad/src/ui/main/init/lc_acadicons.h
      librecad/src/ui/main/init/lc_acadstatusbar.cpp
      librecad/src/ui/main/init/lc_acadribbon.h

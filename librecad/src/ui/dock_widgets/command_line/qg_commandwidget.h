@@ -87,6 +87,7 @@ private:
     mutable QString m_prompt;
     mutable QString m_promptName;
     mutable bool m_promptLogged = false;
+    mutable qint64 m_promptTime = 0;
     mutable QStringList m_recent;
     mutable qint64 m_recentTime = 0;
     int currentCommand(QString& name) const;

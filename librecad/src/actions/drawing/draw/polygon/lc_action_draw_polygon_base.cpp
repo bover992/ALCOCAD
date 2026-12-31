@@ -43,14 +43,14 @@ LC_ActionDrawPolygonBase::~LC_ActionDrawPolygonBase() = default;
 
 void LC_ActionDrawPolygonBase::doSaveOptions() {
     save("Number", m_edgesNumber);
-    save("Polyline", m_createPolyline);
+    save("AcadPolyline", m_createPolyline);
     save("Rounded", m_roundedCorners);
     save("Radius", m_roundingRadius);
 }
 
 void LC_ActionDrawPolygonBase::doLoadOptions() {
     m_edgesNumber = loadInt("Number", 5);
-    m_createPolyline = loadBool("Polyline", false);
+    m_createPolyline = loadBool("AcadPolyline", true);
     m_roundedCorners = loadBool("Rounded", false);
     m_roundingRadius = loadDouble("Radius", 10);
 }

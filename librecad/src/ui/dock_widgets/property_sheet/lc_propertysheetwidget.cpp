@@ -21,6 +21,7 @@
  * ********************************************************************************
  */
 
+#include "lc_acadpropertiespalette.h"
 #include "lc_propertysheetwidget.h"
 
 #include <QMenu>
@@ -119,6 +120,14 @@ LC_PropertySheetWidget::LC_PropertySheetWidget(QWidget* parent, LC_ActionContext
 
     ui->headerAction->setVisible(false);
     updateWidgetSettings();
+
+    // ALCOCAD: si vede la tavolozza con le voci di AutoCAD al posto del foglio di LibreCAD.
+    m_acadPalette = new LC_AcadPropertiesPalette(actionGroupManager, this);
+    for (int i = 0; i < ui->gridLayout->count(); ++i) {
+        if (QWidget* w = ui->gridLayout->itemAt(i)->widget()) w->hide();
+    }
+    ui->gridLayout->addWidget(m_acadPalette, 50, 0, 1, -1);
+    ui->gridLayout->setRowStretch(50, 1);
 }
 
 LC_PropertySheetWidget::~LC_PropertySheetWidget() {
@@ -149,6 +158,7 @@ void LC_PropertySheetWidget::saveCollapsedSections() {
 }
 
 void LC_PropertySheetWidget::setGraphicView(RS_GraphicView* gv) {
+    m_acadPalette->setGraphicView(gv, gv != nullptr ? gv->getDocument() : nullptr);
     if (gv != m_graphicView) {
         // Tool options belong to the view being left, not the shared drawing.
         m_toolOptionsPropertiesContainerProvider = nullptr;
@@ -260,6 +270,7 @@ void LC_PropertySheetWidget::onDocumentDestroyed() {
     }
     m_document = nullptr;
     m_viewport = nullptr;
+    m_acadPalette->forgetDocument();
     clearSheet();
 }
 
@@ -272,6 +283,7 @@ void LC_PropertySheetWidget::onViewDestroyed() {
     unregisterFromDocument();
     m_document = nullptr;
     m_viewport = nullptr;
+    m_acadPalette->forgetDocument();
     clearSheet();
 }
 
@@ -282,6 +294,7 @@ void LC_PropertySheetWidget::stopInplaceEdit() const {
 void LC_PropertySheetWidget::refill() {
     // LC_ERR << "On Selection Changed!";
     stopInplaceEdit();
+    m_acadPalette->refresh();
     if (m_document == nullptr || m_actionContext->getDocument() == nullptr) {
         return; // detached: the drawing or the view is gone
     }
@@ -890,13 +903,13 @@ void LC_PropertySheetWidget::setCurrentQAction(const QAction* a) {
         constexpr int m_iconSize = 24;
         ui->lblActionIcon->setPixmap(icon.pixmap(m_iconSize));
         ui->lblActionName->setText(text);
-        ui->headerAction->setVisible(true);
+        ui->headerAction->setVisible(false);
         ui->headerSelection->setVisible(false);
         m_operationMode = MODE_TOOL_OPTIONS;
     }
     else {
         ui->headerAction->setVisible(false);
-        ui->headerSelection->setVisible(true);
+        ui->headerSelection->setVisible(false); // ALCOCAD: c'e' quella della tavolozza
         m_operationMode = MODE_SELECTION;
 
         /*auto graphicView = m_actionContext->getGraphicView();

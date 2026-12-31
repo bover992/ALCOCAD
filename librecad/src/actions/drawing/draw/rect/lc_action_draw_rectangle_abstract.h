@@ -97,7 +97,7 @@ protected:
     /**
      * should resulting rect be polyline or not
      */
-    bool m_usePolyline = false;
+    bool m_usePolyline = true;
     /**
      * flag that controls how to draw corners
      */

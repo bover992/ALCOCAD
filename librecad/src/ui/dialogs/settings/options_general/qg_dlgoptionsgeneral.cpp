@@ -269,7 +269,7 @@ void QG_DlgOptionsGeneral::init(){
         cb_autopanning->setChecked(checked);
 
         // the same default as QC_ApplicationWindow::setupNewGraphicView(): bars are on
-        checked = LC_GET_BOOL("ScrollBars", true);
+        checked = LC_GET_BOOL("AcadScrollBars", false);
         scrollbars_check_box->setChecked(checked);
         cbScrollBarContentBand->setChecked(LC_GET_BOOL("ScrollBarContentBand", QG_ScrollBar::kContentBandDefault));
         cbScrollBarContentBand->setEnabled(checked);
@@ -293,12 +293,12 @@ void QG_DlgOptionsGeneral::init(){
         sbGridMetaMajorEvery->setValue(metaGridEvery);
 
         // preview:
-        initComboBox(cbMaxPreview, LC_GET_STR("MaxPreview", "100"));
+        initComboBox(cbMaxPreview, LC_GET_STR("AcadMaxPreview", "100"));
 
         checked = LC_GET_BOOL("ShowKeyboardShortcutsInTooltips", true);
         cbShowKeyboardShortcutsInToolTips->setChecked(checked);
 
-        int handleSize = LC_GET_INT("EntityHandleSize", 4);
+        int handleSize = LC_GET_INT("EntityHandleSize", 9);
         sbHandleSize->setValue(handleSize);
 
         int relZeroRadius = LC_GET_INT("RelZeroMarkerRadius", 5);
@@ -846,7 +846,7 @@ void QG_DlgOptionsGeneral::ok(){
             LC_SET("VisualizeHoveringRefPoints", cbShowRefPointsOnHovering->isChecked());
             LC_SET("VisualizePreviewRefPoints", cbDisplayRefPoints->isChecked());
             LC_SET("MinGridSpacing", cbMinGridSpacing->currentText());
-            LC_SET("MaxPreview", cbMaxPreview->currentText());
+            LC_SET("AcadMaxPreview", cbMaxPreview->currentText());
             const int langGuiIdx = cbLanguage->currentIndex();
             if (langGuiIdx != m_initialLanguageGUIIdx) {
                 setRestartNeeded();
@@ -867,7 +867,7 @@ void QG_DlgOptionsGeneral::ok(){
             LC_SET("Antialiasing", cb_antialiasing->isChecked());
             LC_SET("ClassicRenderer", cbClassicRendering->isChecked());
             LC_SET("Autopanning", cb_autopanning->isChecked());
-            LC_SET("ScrollBars", scrollbars_check_box->isChecked());
+            LC_SET("AcadScrollBars", scrollbars_check_box->isChecked());
             LC_SET("ScrollBarContentBand", cbScrollBarContentBand->isChecked());
             LC_SET("ShowKeyboardShortcutsInTooltips", cbShowKeyboardShortcutsInToolTips->isChecked());
             LC_SET("PersistDialogPositions", cbPersistentDialogs->isChecked());

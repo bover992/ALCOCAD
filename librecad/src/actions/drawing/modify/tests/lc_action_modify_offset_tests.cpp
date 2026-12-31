@@ -113,12 +113,12 @@ struct OffsetFixture {
         m_graphic.initForNewDocument();
         m_view.setDocument(&m_graphic);
         m_context.setDocumentAndView(&m_graphic, &m_view);
-        LC_SET_ONE("Appearance", "MaxPreview", 100);
+        LC_SET_ONE("Appearance", "AcadMaxPreview", 5000);
     }
 
     ~OffsetFixture() {
         m_action.reset();
-        LC_SET_ONE("Appearance", "MaxPreview", 100);
+        LC_SET_ONE("Appearance", "AcadMaxPreview", 5000);
     }
 
     template <typename Entity>
@@ -455,7 +455,7 @@ TEST_CASE("The preview shows the committed geometry, or its box past MaxPreview"
         OffsetFixture g;
         RS_Spline* s = g.addSCurve();
         g.select({s});
-        LC_SET_ONE("Appearance", "MaxPreview", maxPreview);
+        LC_SET_ONE("Appearance", "AcadMaxPreview", maxPreview);
         g.start(0.75, true);
         g.hoverAt(6.0, 9.0);
         INFO("MaxPreview " << maxPreview);

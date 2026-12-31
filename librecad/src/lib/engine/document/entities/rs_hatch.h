@@ -30,6 +30,7 @@
 #include <memory>
 #include <vector>
 
+#include "lc_patlibrary.h"
 #include "lc_hatchdensity.h"
 #include "lc_secondmoment.h"
 #include "rs_entitycontainer.h"
@@ -63,6 +64,9 @@ struct RS_HatchData {
     double scale = 1.0;
     double angle = 0.0;
     QString pattern;
+    /// ALCOCAD: linee del motivo salvate con il tratteggio (DWG/DXF), in scala 1 e
+    /// angolo 0. Vuote: valgono quelle del motivo con questo nome.
+    LC_HatchFamilies families;
 };
 
 std::ostream& operator<<(std::ostream& os, const RS_HatchData& td);
@@ -161,7 +165,12 @@ public:
     void setSolid(const bool solid) { m_data.solid = solid; m_needOptimization = true; }
 
     QString getPattern() const { return m_data.pattern; }
-    void setPattern(const QString& patternName) { m_data.pattern = patternName; m_needOptimization = true; }
+    void setPattern(const QString& patternName) { m_data.pattern = patternName; m_data.families.clear(); m_needOptimization = true; }
+
+    /** Linee del motivo come sono nel disegno; vuote per i motivi a mattonella e per il pieno. */
+    LC_HatchFamilies placedFamilies() const;
+    /** Fissa le linee del motivo, date come sono nel disegno. */
+    void setPlacedFamilies(const LC_HatchFamilies& families);
 
     double getScale() const { return m_data.scale; }
     void setScale(const double scale) { m_data.scale = scale; }
@@ -293,6 +302,7 @@ private:
     /// generation ran out of budget and the pattern pieces were discarded.
     void drawDensityTint(RS_Painter* painter) const;
     void updatePatternHatch(RS_Layer* layer, const RS_Pen& pen);
+    void updateFamilies(RS_Layer* layer, const RS_Pen& pen, const LC_HatchFamilies& families);
     void updateSolidHatch(RS_Layer* layer, const RS_Pen& pen) const;
     mutable double m_area = RS_MAXDOUBLE;
     /// WCS centroid of the hatch region, mapped from the loop frame through

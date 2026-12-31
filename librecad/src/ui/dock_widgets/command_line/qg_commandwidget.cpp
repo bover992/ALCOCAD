@@ -486,9 +486,12 @@ void QG_CommandWidget::setCommand(const QString& cmd) const {
         return;
     }
     // Come in AutoCAD, ogni richiesta soddisfatta resta nella cronologia.
-    if (!m_prompt.isEmpty() && !m_promptLogged) {
+    // Quella comparsa un attimo prima della fine del comando invece non e' mai stata posta.
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (!m_prompt.isEmpty() && !m_promptLogged && !(prompt.isEmpty() && now - m_promptTime < 60)) {
         appendHistory(m_prompt);
     }
+    m_promptTime = now;
     m_promptLogged = false;
     m_prompt = prompt;
     currentCommand(m_promptName);

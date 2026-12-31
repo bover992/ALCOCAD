@@ -46,7 +46,7 @@ namespace LC_ScrollModel {
     constexpr double kLineStepPx = 50.0;
     constexpr double kMaxTicks = 16777216.0; // 2^24
     /** default of the Appearance/ScrollBarContentBand setting: the bars show the band */
-    constexpr bool kContentBandDefault = true;
+    constexpr bool kContentBandDefault = false;
 
     struct Axis {
         /** false for an empty drawing (or invalid content); the region is then the view +/- the margin */

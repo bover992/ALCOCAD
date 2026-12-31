@@ -26,7 +26,7 @@
 
 #include "qg_colorbox.h"
 
-#include <QColorDialog>
+#include "lc_acadpickers.h"
 #include <QPainter>
 
 #include "dl_jww.h"
@@ -234,7 +234,7 @@ void QG_ColorBox::addColor(const QColor color, const QString& text) {
     const int width = pixmap.width();
     const int height = pixmap.height();
     QPainter painter(&pixmap);
-    painter.fillRect(1, 1, width - 2, height - 2, color);
+    painter.fillRect(1, 1, width - 2, height - 2, color == QColor(Qt::black) ? QColor(Qt::white) : color); // il colore 7
     addItem(QIcon(pixmap), text, color);
 }
 
@@ -285,7 +285,7 @@ void QG_ColorBox::setLayerColor(const RS_Color& color) {
     const int w = pixmap.width();
     const int h = pixmap.height();
     QPainter painter(&pixmap);
-    painter.fillRect(1, 1, w - 2, h - 2, color);
+    painter.fillRect(1, 1, w - 2, h - 2, color.toQColor() == QColor(Qt::black) ? QColor(Qt::white) : color.toQColor());
     painter.end();
 
     setItemIcon(0, QIcon(pixmap));
@@ -328,10 +328,9 @@ void QG_ColorBox::slotColorChanged(const int index) {
     }
 
     if (itemData(index, ITEM_KIND_ROLE).toInt() == CustomDialogItem) {
-        const auto selectedColor = RS_Color(QColorDialog::getColor(*m_currentColor, this,
-                                                                     tr("Select Color"),
-                                                                     QColorDialog::DontUseNativeDialog));
-        if (selectedColor.isValid()) {
+        // ALCOCAD: finestra "Seleziona colore" di AutoCAD, con l'indice dei colori.
+        RS_Color selectedColor = *m_currentColor;
+        if (lc_acad::pickColor(this, selectedColor, false)) {
             *m_currentColor = selectedColor;
             const int current = addCustomColor(selectedColor);
             if (current < count()) {

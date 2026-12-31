@@ -202,6 +202,37 @@ int LC_AcadRibbon::addPage(const QString& title) {
     return m_pages->count() - 1;
 }
 
+int LC_AcadRibbon::openContextPage(const QString& title) {
+    m_beforeContext = m_tabs->currentIndex();
+    const int page = addPage(title);
+    m_tabs->setTabTextColor(page, QColor(0x8f, 0xd1, 0x7f));
+    m_tabs->setCurrentIndex(page);
+    m_pages->show();
+    return page;
+}
+
+void LC_AcadRibbon::closeContextPage(const int page) {
+    if (page < 0 || page >= m_pages->count()) return;
+    QWidget* widget = m_pages->widget(page);
+    m_tabs->setCurrentIndex(m_beforeContext < page ? m_beforeContext : 0);
+    m_tabs->removeTab(page);
+    m_pages->removeWidget(widget);
+    widget->deleteLater();
+    m_pages->setCurrentIndex(m_tabs->currentIndex());
+}
+
+QToolButton* LC_AcadRibbon::plainBigButton(QWidget* parent, const QString& icon, const QString& label) {
+    auto* button = new BigButton(parent);
+    button->setObjectName("AcadRibbonBig");
+    button->label = label;
+    button->setIcon(lc_acad::icon(icon));
+    button->setAutoRaise(true);
+    button->setFocusPolicy(Qt::NoFocus);
+    button->setToolTip(QString(label).replace('\n', ' '));
+    button->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
+    return button;
+}
+
 QWidget* LC_AcadRibbon::pageWidget(const int page) const {
     auto* scroll = static_cast<QScrollArea*>(m_pages->widget(page));
     return scroll->widget();
@@ -402,7 +433,7 @@ void LC_AcadRibbon::addWidgetPanel(const int page, const QString& title, QWidget
     if (widget == nullptr) {
         return;
     }
-    Panel panel = m_widgetSlots.contains(title) ? m_widgetSlots.value(title) : addPanel(page, title);
+    Panel panel = page == 0 && m_widgetSlots.contains(title) ? m_widgetSlots.value(title) : addPanel(page, title);
     widget->setParent(panel.frame);
     // Il menu a tendina dei layer deve restare leggibile, come in AutoCAD.
     widget->setMinimumWidth(qMin(qMax(widget->sizeHint().width(), 150), 180));
