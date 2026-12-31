@@ -5672,8 +5672,12 @@ bool DRW_Ellipse::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t
     buf->put3BitDouble(secPoint);        // major axis vector
     buf->put3BitDouble(extPoint);        // extrusion
     buf->putBitDouble(ratio);            // minor/major ratio
+    // ALCOCAD: ellisse intera = 0..2*pi. Con inizio e fine uguali AutoCAD la
+    // considera degenere e la scarta.
+    const double alcoEnd = std::fabs(endparam - staparam) < 1e-10
+        ? staparam + 6.283185307179586476925286766559 : endparam;
     buf->putBitDouble(staparam);         // start parameter
-    buf->putBitDouble(endparam);         // end parameter
+    buf->putBitDouble(alcoEnd);          // end parameter
 
     return encodeDwgEntHandle(version, buf, handleBuf);
 }

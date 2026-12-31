@@ -4507,6 +4507,15 @@ bool dwgWriter15::canRecordBlockOwnedEntity(const DRW_Entity& entity) const {
 bool dwgWriter15::recordBlockOwnedEntity(const DRW_Entity& entity) {
     std::vector<std::uint32_t>* handles = nullptr;
     const bool isCompoundChild = isCompoundEntityChild(entity);
+    // ALCOCAD: attributi, vertici e SEQEND appartengono al loro INSERT o alla
+    // loro polilinea: da R2004 AutoCAD non li elenca nel record del blocco.
+    if (isCompoundChild && m_version >= DRW::AC1018
+        && entity.parentHandle != DRW::NoHandle
+        && std::none_of(m_userBlocks.cbegin(), m_userBlocks.cend(),
+                        [&entity](const PendingUserBlock& block) {
+                            return block.blockRecordHandle == entity.parentHandle;
+                        }))
+        return true;
     if (isCompoundChild && m_activeUserBlockRecordHandle != 0) {
         const auto owner = std::find_if(
             m_userBlocks.begin(), m_userBlocks.end(),
