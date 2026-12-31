@@ -116,6 +116,13 @@ QIcon makeIcon(const QString& kind) {
             p.drawLine(5, 14, 35, 14);
             p.drawLine(14, 20, 26, 26);
             p.drawLine(26, 20, 14, 26);
+        } else if (kind == "lock") {
+            p.drawRoundedRect(QRectF(9, 18, 22, 16), 2, 2);
+            p.drawArc(QRectF(on ? 13 : 19, 6, 14, 22), 0, 180 * 16);
+        } else if (kind == "vpscale") {
+            p.drawRect(QRectF(5, 8, 30, 24));
+            p.drawRect(QRectF(10, 20, 11, 8));
+            p.drawLine(23, 17, 30, 12);
         } else if (kind == "custom") {
             for (int y = 11; y <= 29; y += 9) p.drawLine(7, y, 33, y);
         }
@@ -263,6 +270,31 @@ LC_AcadStatusBar::LC_AcadStatusBar(LC_ActionGroupManager* agm, LC_SnapManager* s
     cycle->setChecked(LC_GET_ONE_BOOL("Selection", "AlcoCycling", false));
     connect(cycle, &QToolButton::clicked, this, [](bool on) { LC_SET_ONE("Selection", "AlcoCycling", on); });
 
+    // Finestra di layout selezionata o attiva: blocco e scala, come in AutoCAD.
+    m_vpLock = addButton("vplock", "lock", tr("Blocca/sblocca finestra"), true);
+    connect(m_vpLock, &QToolButton::clicked, this, [this](bool on) { if (setViewportLocked) setViewportLocked(on); });
+    m_vpScale = addButton("vpscale", "vpscale", tr("Scala della finestra selezionata"), false);
+    m_vpScale->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_vpScale->setPopupMode(QToolButton::InstantPopup);
+    {
+        auto* m = new QMenu(m_vpScale);
+        connect(m, &QMenu::aboutToShow, this, [this, m]() {
+            m->clear();
+            QString hint;
+            const double now = viewportScale ? viewportScale(&hint) : 0.0;
+            const QString current = lc_acad::scaleName(scales ? scales() : lc_acad::drawingScales(nullptr), now, hint);
+            for (const lc_acad::Scale& sc : scales ? scales() : lc_acad::drawingScales(nullptr)) {
+                QAction* act = m->addAction(sc.name);
+                act->setCheckable(true);
+                act->setChecked(sc.name == current);
+                connect(act, &QAction::triggered, this, [this, sc]() {
+                    if (setViewportScale) setViewportScale(sc);
+                    refreshStates();
+                });
+            }
+        });
+        m_vpScale->setMenu(m);
+    }
     // Scala annotativa.
     QToolButton* anno = addButton("annoscale", "anno", tr("Scala annotativa della vista corrente"), false);
     anno->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
@@ -270,18 +302,18 @@ LC_AcadStatusBar::LC_AcadStatusBar(LC_ActionGroupManager* agm, LC_SnapManager* s
     anno->setPopupMode(QToolButton::InstantPopup);
     {
         auto* m = new QMenu(anno);
-        auto* group = new QActionGroup(m);
-        for (const char* sc : {"1:1", "1:2", "1:5", "1:10", "1:20", "1:25", "1:50", "1:100", "1:200",
-                               "1:500", "1:1000", "2:1", "5:1", "10:1"}) {
-            QAction* act = m->addAction(QString::fromLatin1(sc));
-            act->setCheckable(true);
-            act->setChecked(anno->text() == QLatin1String(sc));
-            group->addAction(act);
-            connect(act, &QAction::triggered, this, [anno, sc]() {
-                anno->setText(QString::fromLatin1(sc));
-                LC_SET_ONE("Appearance", "AlcoAnnoScale", QString::fromLatin1(sc));
-            });
-        }
+        connect(m, &QMenu::aboutToShow, this, [this, m, anno]() {
+            m->clear();
+            for (const lc_acad::Scale& sc : scales ? scales() : lc_acad::drawingScales(nullptr)) {
+                QAction* act = m->addAction(sc.name);
+                act->setCheckable(true);
+                act->setChecked(anno->text() == sc.name);
+                connect(act, &QAction::triggered, this, [anno, name = sc.name]() {
+                    anno->setText(name);
+                    LC_SET_ONE("Appearance", "AlcoAnnoScale", name);
+                });
+            }
+        });
         anno->setMenu(m);
     }
     // Area di lavoro.
@@ -417,6 +449,17 @@ void LC_AcadStatusBar::applyVisibility() {
 }
 
 void LC_AcadStatusBar::refreshStates() {
+    if (m_vpScale != nullptr) {
+        QString hint;
+        const double factor = viewportScale ? viewportScale(&hint) : 0.0;
+        m_vpScale->setVisible(factor > 0.0);
+        m_vpLock->setVisible(factor > 0.0);
+        if (factor > 0.0) {
+            const QString name = lc_acad::scaleName(scales ? scales() : lc_acad::drawingScales(nullptr), factor, hint);
+            m_vpScale->setText(name.isEmpty() ? QString::number(factor, 'g', 5) : name);
+            m_vpLock->setChecked(viewportLocked && viewportLocked());
+        }
+    }
     refreshOsnap();
     if (QWidget* w = window()->findChild<QToolBar*>(QStringLiteral("TBCoordinates"))) {
         const bool show = LC_GET_ONE_BOOL("StatusBar", "show_coords", false);

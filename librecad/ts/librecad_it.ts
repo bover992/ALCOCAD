@@ -49226,7 +49226,7 @@ Impostazioni stampante:
     <message>
         <location filename="../src/actions/drawing/rs_actiondefault.cpp" line="1014"/>
         <source>Set new ref position</source>
-        <translation>Impostare nuova posizione ref</translation>
+        <translation>** STIRA ** Specificare il punto di stiramento</translation>
     </message>
     <message>
         <location filename="../src/actions/drawing/rs_actiondefault.cpp" line="1018"/>

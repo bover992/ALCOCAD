@@ -25,6 +25,7 @@
 **********************************************************************/
 
 #include "rs_preview.h"
+#include "lc_viewportentity.h"
 
 #include "lc_graphicviewport.h"
 #include "rs_color.h"
@@ -96,6 +97,9 @@ void RS_Preview::addEntity(const RS_Entity* entity) {
         case RS2::EntityText:
             break;
         case RS2::EntityPoint:
+            break;
+        case lc_acad::EntityPaperViewport:
+            addBorder = true; // il contorno della finestra di layout
             break;
         default: {
             if (entity->isContainer()) {

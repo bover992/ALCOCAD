@@ -102,6 +102,10 @@ class QG_GraphicView:   public RS_GraphicView,
 public:
     /** ALCOCAD: finestra di layout attiva, o nullptr. */
     class LC_ViewportEntity* activePaperViewport() const;
+    /** Finestra di layout attiva o, se nessuna lo e', la prima selezionata. */
+    LC_ViewportEntity* currentPaperViewport() const;
+    /** Cambia (annullabile) la finestra attiva o quelle selezionate. */
+    void modifyPaperViewports(const std::function<void(LC_ViewportEntity*)>& change);
     bool activatePaperViewport(bool on, const RS_Vector& at);
 
     void initRelativePointInputWidget();
@@ -219,6 +223,8 @@ signals:
     void gridStatusChanged(QString);
 private:
     unsigned long long m_activePaperViewport = 0;
+    RS2::CursorType m_lastCursorType = RS2::ArrowCursor;
+    bool m_cursorOnPaper = false;
     bool m_paperViewportPan = false;
     bool m_skipRelease = false;
     RS_Vector m_paperViewportPoint{0., 0.};

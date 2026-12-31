@@ -21,6 +21,7 @@
  ******************************************************************************/
 #include "rs_graphic.h"
 #include "lc_acadstatusbar.h"
+#include "lc_viewportentity.h"
 #include "lc_layouttabbar.h"
 #include <QTabBar>
 #include <QToolBar>
@@ -132,6 +133,31 @@ void LC_ApplicationWindowInitializer::initSnapManager() const {
             const auto* view = dynamic_cast<const QG_GraphicView*>(app->getCurrentGraphicView());
             const RS_Graphic* graphic = view != nullptr ? view->getGraphic() : nullptr;
             return graphic != nullptr && graphic->shownLayoutHandle() != 0 && view->activePaperViewport() == nullptr;
+        };
+        const auto paperView = [app]() { return dynamic_cast<QG_GraphicView*>(app->getCurrentGraphicView()); };
+        acadStatus->scales = [paperView]() {
+            const auto* view = paperView();
+            return lc_acad::drawingScales(view != nullptr ? view->getGraphic() : nullptr);
+        };
+        acadStatus->viewportScale = [paperView](QString* hint) {
+            const auto* view = paperView();
+            const LC_ViewportEntity* v = view != nullptr ? view->currentPaperViewport() : nullptr;
+            if (v != nullptr && hint != nullptr) *hint = v->scaleHint();
+            return v != nullptr ? v->data().scale() : 0.0;
+        };
+        acadStatus->setViewportScale = [paperView](const lc_acad::Scale& scale) {
+            if (auto* view = paperView()) view->modifyPaperViewports([&scale](LC_ViewportEntity* v) {
+                v->setScale(scale.factor);
+                v->setScaleHint(scale.name);
+            });
+        };
+        acadStatus->viewportLocked = [paperView]() {
+            const auto* view = paperView();
+            const LC_ViewportEntity* v = view != nullptr ? view->currentPaperViewport() : nullptr;
+            return v != nullptr && v->isLocked();
+        };
+        acadStatus->setViewportLocked = [paperView](const bool on) {
+            if (auto* view = paperView()) view->modifyPaperViewports([on](LC_ViewportEntity* v) { v->setLocked(on); });
         };
         acadStatus->toggleModel = [app]() {
             // Come il pulsante MODELLO/CARTA: passa dal modello al primo layout e viceversa.

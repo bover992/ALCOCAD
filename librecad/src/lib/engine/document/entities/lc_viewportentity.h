@@ -39,6 +39,9 @@ public:
     void setActive(const bool on) { m_active = on; }
     /** Millimetri sul foglio per unita' del modello; la vista resta centrata. */
     void setScale(double scale);
+    /** Nome scelto per la scala: due voci dell'elenco possono avere lo stesso rapporto. */
+    const QString& scaleHint() const { return m_scaleHint; }
+    void setScaleHint(const QString& name) { m_scaleHint = name; }
     /** Punto del foglio -> punto della vista (DCS). */
     RS_Vector toView(const RS_Vector& paper) const;
     void zoomAt(const RS_Vector& paper, double ratio);
@@ -57,9 +60,19 @@ public:
     void moveRef(const RS_Vector& ref, const RS_Vector& offset) override;
     void stretch(const RS_Vector& firstCorner, const RS_Vector& secondCorner, const RS_Vector& offset) override;
 
+protected:
+    // I grip sono della finestra, non delle quattro linee del contorno.
+    RS_Vector doGetNearestRef(const RS_Vector& coord, double* dist) const override {
+        return RS_Entity::doGetNearestRef(coord, dist);
+    }
+    RS_Vector doGetNearestSelectedRef(const RS_Vector& coord, double* dist) const override {
+        return RS_Entity::doGetNearestSelectedRef(coord, dist);
+    }
+
 private:
     LC_PaperViewport m_data;
     QStringList m_frozenLayers;
+    QString m_scaleHint;
     bool m_locked = false;
     bool m_active = false;
     /** Nuovo rettangolo a scala invariata: il modello resta fermo sul foglio. */

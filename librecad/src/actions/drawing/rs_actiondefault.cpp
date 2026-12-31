@@ -300,6 +300,7 @@ void RS_ActionDefault::onMouseMoveEvent([[maybe_unused]] const int status, const
                     m_actionData->refMovingEntity = refInfo.entity;
                     m_actionData->v1 = ref;
                     moveRelativeZero(m_actionData->v1);
+                    m_movingByDrag = true;
                     setStatus(MovingRef);
                 } else {
                     // test for an entity to drag:
@@ -309,6 +310,7 @@ void RS_ActionDefault::onMouseMoveEvent([[maybe_unused]] const int status, const
                             m_actionData->v1 = m_actionData->pressSnapPoint;
                         }
                         moveRelativeZero(m_actionData->v1);
+                        m_movingByDrag = true;
                         setStatus(Moving);
                     }
                     // no entity found. start area selection:
@@ -901,6 +903,20 @@ void RS_ActionDefault::onMouseLeftButtonRelease(const int status, const LC_Mouse
             [[fallthrough]];
         }
         case Dragging: {
+            // ALCOCAD: un clic sul grip lo rende attivo; il clic dopo lo posa.
+            if (status == Dragging && !e->isShift && !e->isControl && m_document->hasSelection()) {
+                double dist = RS_MAXDOUBLE;
+                const RS_EntityContainer::RefInfo grip = m_document->getNearestSelectedRefInfo(m_actionData->v1, &dist);
+                if (grip.ref.valid && grip.entity != nullptr && toGuiDX(dist) < 8) {
+                    clearHighLighting();
+                    m_actionData->refMovingEntity = grip.entity;
+                    m_actionData->v1 = grip.ref;
+                    moveRelativeZero(m_actionData->v1);
+                    m_movingByDrag = false;
+                    setStatus(MovingRef);
+                    break;
+                }
+            }
             // select single entity:
             RS_Entity *en = catchEntityByEvent(e);
             if (en != nullptr){
@@ -956,14 +972,17 @@ void RS_ActionDefault::onMouseLeftButtonRelease(const int status, const LC_Mouse
             break;
         }
         case Moving: {
-            if (!m_completeMovingByMousePressed) {
+            // Trascinando col tasto premuto si posa al rilascio, come in AutoCAD.
+            if (!m_completeMovingByMousePressed || m_movingByDrag) {
                 onMouseMovingCompleted(e);
+                m_movingJustCompleted = false;
             }
             break;
         }
         case MovingRef: {
-            if (!m_completeMovingByMousePressed) {
+            if (!m_completeMovingByMousePressed || m_movingByDrag) {
                 onMouseMovingRefCompleted(e);
+                m_movingJustCompleted = false;
             }
             break;
         }

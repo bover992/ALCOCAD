@@ -32,6 +32,7 @@
 #include <QApplication>
 #include <QGridLayout>
 #include <QMenu>
+#include <QPainter>
 #include <QNativeGestureEvent>
 #include <QPoint>
 #include <QPointingDevice>
@@ -392,6 +393,32 @@ int QG_GraphicView::getHeight() const {
  * Sets the mouse cursor to the given type.
  */
 void QG_GraphicView::setMouseCursor(const RS2::CursorType cursorType) {
+    m_lastCursorType = cursorType;
+    m_cursorOnPaper = false;
+    // ALCOCAD: sul foglio bianco dei layout il puntatore e' nero.
+    if (const RS_Graphic* g = getGraphic(); g != nullptr && g->shownLayoutHandle() != 0) {
+        m_cursorOnPaper = true;
+        const auto black = [](const QCursor& source) {
+            QPixmap pixmap = source.pixmap();
+            QPainter painter(&pixmap);
+            painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+            painter.fillRect(pixmap.rect(), Qt::black);
+            painter.end();
+            return QCursor(pixmap, source.hotSpot().x(), source.hotSpot().y());
+        };
+        if (cursorType == RS2::ArrowCursor || cursorType == RS2::SelectCursor) {
+            m_selectCursorHiding ? setCursor(Qt::BlankCursor) : setCursor(black(*m_cursorSelect));
+            return;
+        }
+        if (cursorType == RS2::CadCursor) {
+            m_cursorHiding ? setCursor(Qt::BlankCursor) : setCursor(black(*m_cursorCad));
+            return;
+        }
+        if (cursorType == RS2::DelCursor) {
+            setCursor(black(*m_cursorDel));
+            return;
+        }
+    }
     switch (cursorType) {
         default: case RS2::ArrowCursor:
             // ALCOCAD: nell'area di disegno sempre il mirino, come in AutoCAD.
@@ -688,6 +715,57 @@ bool QG_GraphicView::activatePaperViewport(const bool on, const RS_Vector& at) {
     return found != nullptr || old != nullptr;
 }
 
+LC_ViewportEntity* QG_GraphicView::currentPaperViewport() const {
+    if (LC_ViewportEntity* active = activePaperViewport()) return active;
+    RS_Graphic* graphic = getGraphic();
+    if (graphic == nullptr || graphic->shownLayoutHandle() == 0 || !graphic->hasSelection()) return nullptr;
+    for (RS_Entity* e : *graphic) {
+        if (e->rtti() == lc_acad::EntityPaperViewport && e->isSelected() && !e->isDeleted()) {
+            return static_cast<LC_ViewportEntity*>(e);
+        }
+    }
+    return nullptr;
+}
+
+void QG_GraphicView::modifyPaperViewports(const std::function<void(LC_ViewportEntity*)>& change) {
+    RS_Graphic* graphic = getGraphic();
+    if (graphic == nullptr || graphic->shownLayoutHandle() == 0) return;
+    LC_ViewportEntity* active = activePaperViewport();
+    QList<LC_ViewportEntity*> targets;
+    if (active != nullptr) {
+        targets << active;
+    }
+    else {
+        for (RS_Entity* e : *graphic) {
+            if (e->rtti() == lc_acad::EntityPaperViewport && e->isSelected() && !e->isDeleted()) {
+                targets << static_cast<LC_ViewportEntity*>(e);
+            }
+        }
+    }
+    if (targets.isEmpty()) return;
+    LC_ViewportEntity* newActive = nullptr;
+    const bool wasSelected = targets.first()->isSelected();
+    graphic->undoableModify(getViewPort(), [&](LC_DocumentModificationBatch& ctx) -> bool {
+        ctx.dontSetActiveLayerAndPen();
+        for (LC_ViewportEntity* v : std::as_const(targets)) {
+            auto* copy = static_cast<LC_ViewportEntity*>(v->clone());
+            change(copy);
+            ctx += copy;
+            ctx -= v;
+            if (v == active) newActive = copy;
+        }
+        return true;
+    }, [&](const LC_DocumentModificationBatch& ctx, RS_Document* doc) -> void {
+        if (wasSelected) doc->select(ctx.entitiesToAdd);
+    });
+    if (newActive != nullptr) {
+        active->setActive(false);
+        newActive->setActive(true);
+        m_activePaperViewport = newActive->getId();
+    }
+    paperViewportChanged();
+}
+
 void QG_GraphicView::paperViewportChanged() {
     if (RS_Graphic* graphic = getGraphic()) {
         graphic->setModified(true);
@@ -881,6 +959,9 @@ void QG_GraphicView::mouseMoveEvent(QMouseEvent* event) {
     if (isClosing()) {
         event->accept();
         return;
+    }
+    if (const RS_Graphic* g = getGraphic(); g != nullptr && (g->shownLayoutHandle() != 0) != m_cursorOnPaper) {
+        setMouseCursor(m_lastCursorType);
     }
     if (m_paperViewportPan) {
         if (LC_ViewportEntity* v = activePaperViewport()) {

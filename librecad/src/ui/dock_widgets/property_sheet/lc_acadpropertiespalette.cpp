@@ -34,6 +34,7 @@
 #include "lc_graphicviewport.h"
 #include "lc_linetypelist.h"
 #include "lc_textstylelist.h"
+#include "lc_scalelist.h"
 #include "lc_viewportentity.h"
 #include "qc_applicationwindow.h"
 #include "qg_linetypebox.h"
@@ -906,26 +907,28 @@ void LC_AcadPropertiesPalette::addFor(const RS2::EntityType type) {
             m_props << Prop{misc, tr("Visualizzazione bloccata"), [w](const RS_Entity* e) { return yesNo(w(e)->isLocked()); },
                             [](RS_Entity* e, const QString& s) { static_cast<E*>(e)->setLocked(s != "No"); return true; },
                             []() { return QStringList{yesNo(true), yesNo(false)}; }, {}};
-            // Nei disegni in metri o centimetri 1:100 vale 10 o 0.1 mm per unita'.
-            const RS2::Unit unit = m_document->getGraphic() != nullptr ? m_document->getGraphic()->getUnit() : RS2::None;
-            const double toMm = unit == RS2::Meter || unit == RS2::Centimeter ? RS_Units::getFactorToMM(unit) : 1.0;
-            const auto scales = [toMm]() {
-                QStringList l;
-                for (const int n : {1, 2, 5, 10, 20, 25, 50, 75, 100, 200, 250, 500, 1000, 2000, 5000, 10000}) l << QStringLiteral("1:%1").arg(n);
-                return l;
-            };
-            m_props << Prop{misc, toMm == 1.0 ? tr("Scala standard") : unit == RS2::Meter ? tr("Scala standard (metri)") : tr("Scala standard (cm)"),
-                            [w, toMm, scales](const RS_Entity* e) {
-                                const double n = toMm / w(e)->data().scale();
-                                const QString text = QStringLiteral("1:%1").arg(std::round(n));
-                                return std::abs(n - std::round(n)) < 1.0e-4 * n && scales().contains(text) ? text : tr("Personalizzata");
+            // L'elenco e' quello delle scale del disegno (anche personalizzate).
+            const QList<lc_acad::Scale> known = lc_acad::drawingScales(m_document->getGraphic());
+            m_props << Prop{misc, tr("Scala standard"),
+                            [w, known](const RS_Entity* e) {
+                                const QString name = lc_acad::scaleName(known, w(e)->data().scale(), w(e)->scaleHint());
+                                return name.isEmpty() ? tr("Personalizzata") : name;
                             },
-                            [toMm](RS_Entity* e, const QString& s) {
-                                const double n = s.section(':', 1).toDouble();
-                                if (!(n > 0.0)) return false;
-                                static_cast<E*>(e)->setScale(toMm / n);
-                                return true;
-                            }, scales, {}};
+                            [known](RS_Entity* e, const QString& s) {
+                                for (const lc_acad::Scale& item : known) {
+                                    if (item.name == s) {
+                                        static_cast<E*>(e)->setScale(item.factor);
+                                        static_cast<E*>(e)->setScaleHint(item.name);
+                                        return true;
+                                    }
+                                }
+                                return false;
+                            },
+                            [known]() {
+                                QStringList l;
+                                for (const lc_acad::Scale& item : known) l << item.name;
+                                return l;
+                            }, {}};
             m_props << Prop{misc, tr("Scala personalizzata"), [w](const RS_Entity* e) { return QString::number(w(e)->data().scale(), 'g', 8); },
                             [](RS_Entity* e, const QString& s) {
                                 double v = 0.0;

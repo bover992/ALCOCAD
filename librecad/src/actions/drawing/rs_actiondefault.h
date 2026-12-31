@@ -109,5 +109,6 @@ private:
     bool m_allowEntityQuickInfoAuto = false;
     bool m_completeMovingByMousePressed = false;
     bool m_movingJustCompleted = false;
+    bool m_movingByDrag = false;
 };
 #endif

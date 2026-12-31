@@ -28,6 +28,7 @@ RS_Entity* LC_ViewportEntity::clone() const {
     auto* copy = new LC_ViewportEntity(getParent(), m_data);
     copy->m_frozenLayers = m_frozenLayers;
     copy->m_locked = m_locked;
+    copy->m_scaleHint = m_scaleHint;
     copy->setPen(getPen(false));
     copy->setLayer(getLayer(false));
     copy->setVisible(getFlag(RS2::FlagVisible));
@@ -104,7 +105,7 @@ void LC_ViewportEntity::fit(const RS_Vector& lo, const RS_Vector& hi) {
 
 void LC_ViewportEntity::setFrame(const RS_Vector& a, const RS_Vector& b) {
     const RS_Vector lo = RS_Vector::minimum(a, b), hi = RS_Vector::maximum(a, b);
-    if (hi.x - lo.x < 1.0e-6 || hi.y - lo.y < 1.0e-6) return;
+    if (hi.x - lo.x < 0.5 || hi.y - lo.y < 0.5) return;  // mezzo millimetro
     const double s = m_data.scale();
     const RS_Vector center = (lo + hi) * 0.5;
     m_data.viewCenter = toView(center);

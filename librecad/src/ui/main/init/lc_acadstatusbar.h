@@ -14,6 +14,7 @@
 
 #include <functional>
 #include <QMap>
+#include "lc_scalelist.h"
 #include <QWidget>
 
 class QAction;
@@ -32,7 +33,15 @@ public:
     std::function<void()> toggleModel;   ///< MODELLO / CARTA
     std::function<bool()> isPaper;  // vero in un layout, fuori dalle finestre
 
+    std::function<QList<lc_acad::Scale>()> scales;       ///< elenco scale del disegno
+    std::function<double(QString*)> viewportScale;               ///< scala della finestra selezionata o attiva, 0 se nessuna
+    std::function<void(const lc_acad::Scale&)> setViewportScale;
+    std::function<bool()> viewportLocked;
+    std::function<void(bool)> setViewportLocked;
+
 private:
+    QToolButton* m_vpScale = nullptr;
+    QToolButton* m_vpLock = nullptr;
     QToolButton* addButton(const QString& id, const QString& iconKind, const QString& tip, bool checkable);
     QToolButton* addToggle(const QString& id, const QString& actionName, const QString& iconKind, const QString& tip);
     void addMenuAction(QMenu* menu, const QString& actionName, const QString& text);
