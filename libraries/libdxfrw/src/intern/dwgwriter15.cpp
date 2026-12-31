@@ -4145,6 +4145,13 @@ bool dwgWriter15::writeVisualStyle(const DRW_VisualStyle& style) {
     DRW_VisualStyle object = style;
     if (!prepareDwgCommonObjectState(object, m_version))
         return false;
+    // ALCOCAD: nel formato 2004 AutoCAD marca ogni stile con la versione
+    // dell'oggetto (dati estesi ACAD); senza, lo legge con un altro schema.
+    if (m_version == DRW::AC1018 && object.extData.empty()) {
+        object.extData.push_back(new DRW_Variant(1001, std::string("ACAD")));
+        object.extData.push_back(new DRW_Variant(1000, std::string("AcDbSavedByObjectVersion")));
+        object.extData.push_back(new DRW_Variant(1070, static_cast<std::int32_t>(0)));
+    }
     std::vector<DRW_Entity::PendingHandleRef> appIdRefs;
     std::vector<DRW_Entity::PendingHandleRef> layerRefs;
     if (!prepareTableEntryEed(object, appIdRefs, layerRefs)) {

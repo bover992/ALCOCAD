@@ -188,10 +188,15 @@ bool dwgWriter24::writeDwgClasses() {
             }))
         return false;
 
-    if (classStrings.size() > 0)
-        m_buf.putBytes(classStrings.data().data(), classStrings.size());
-    const std::uint64_t stringBitSize =
-        static_cast<std::uint64_t>(classStrings.size()) * 8u;
+    // ALCOCAD: lunghezza dei testi in bit esatti, come AutoCAD. Arrotondata al
+    // byte, AutoCAD legge i nomi delle classi sfasati e rifiuta il file.
+    const std::uint64_t stringBitSize = classStrings.bitCount();
+    {
+        const std::vector<std::uint8_t>& d = classStrings.data();
+        for (std::uint64_t i = 0; i < stringBitSize; ++i)
+            m_buf.putBit(static_cast<std::uint8_t>(
+                (d[static_cast<std::size_t>(i >> 3)] >> (7 - (i & 7))) & 1));
+    }
     if (stringBitSize > 0x7FFFFFFFu)
         return false;
     if (stringBitSize > 0x7FFFu) {
@@ -219,7 +224,8 @@ bool dwgWriter24::writeDwgClasses() {
     const std::uint32_t bitSize = static_cast<std::uint32_t>(bitSize64);
     m_buf.patchRawLong32(bitSizeOffset, bitSize);
 
-    m_buf.alignToByte();
+    while ((m_buf.bitCount() & 7u) != 0)
+        m_buf.putBit(1); // ALCOCAD: riempimento a 1 come AutoCAD
 
     // The RL covers the payload up to, but not including, the CRC.
     std::uint32_t payloadSize =

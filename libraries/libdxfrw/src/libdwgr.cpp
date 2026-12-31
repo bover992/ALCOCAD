@@ -1869,6 +1869,11 @@ bool dwgRW::writeViewport(DRW_Viewport *ent) {
         if (auto *w = asWriter15(writer); w != nullptr)
             ent->visualStyleHandle = w->alcoDefaultVisualStyle();
     }
+    if (ent != nullptr) { // ALCOCAD: valori predefiniti di AutoCAD
+        if (ent->majorGridLines == 0) ent->majorGridLines = 5;
+        if (ent->defaultLightingType == 0) ent->defaultLightingType = 1;
+        if (ent->ambientColor == 250 && ent->ambientColorRgb < 0 && version > DRW::AC1018) { ent->ambientColor = 0; ent->ambientColorRgb = 0x333333; }
+    }
     const bool ok = encodeEntityForWrite(ent);
     // ALCOCAD: le finestre dello spazio carta vanno elencate nel LAYOUT.
     if (ok && ent != nullptr && ent->space == DRW::PaperSpace) {

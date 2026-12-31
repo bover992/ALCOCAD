@@ -22526,7 +22526,7 @@ bool DRW_Viewport::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_
         const std::uint8_t frozenCode = version == DRW::AC1015 ? 5 : 4;
         for (const std::uint32_t ref : frozenLayerHandles)
             putTypedHandle(hb, ref, frozenCode);
-        putTypedHandle(hb, clipBoundaryHandle, 4);
+        putTypedHandle(hb, clipBoundaryHandle, 5); // ALCOCAD: hard pointer, come AutoCAD
         if (version == DRW::AC1015)
             putTypedHandle(hb, vpHeaderHandle, 5);
         putTypedHandle(hb, namedUcsHandle, 5);
