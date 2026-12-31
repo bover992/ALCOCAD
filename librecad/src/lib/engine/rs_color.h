@@ -135,8 +135,14 @@ public:
 
     friend std::ostream& operator << (std::ostream& os, const RS_Color& c);
 
+    // ALCOCAD: numero ACI letto dal file; piu' numeri hanno lo stesso aspetto
+    // (4 e 130, 7 e 18) ma gli stili di stampa .ctb li distinguono.
+    int aciIndex() const { return m_aciIndex; }
+    void setAciIndex(const int index) { m_aciIndex = index; }
+
   private:
     QString m_colorName;
+    int m_aciIndex = 0;
 };
 
 #endif

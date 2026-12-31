@@ -44,8 +44,10 @@ RS_Color LC_ColorNumbers::numberToColor(int num) {
   } else if (num == 256) {
     return RS_Color(RS2::FlagByLayer);
   } else if (num <= 255 && num >= 0) {
-    return RS_Color(DRW::dxfColors[num][0], DRW::dxfColors[num][1],
-                    DRW::dxfColors[num][2]);
+    RS_Color color(DRW::dxfColors[num][0], DRW::dxfColors[num][1],
+                   DRW::dxfColors[num][2]);
+    color.setAciIndex(num);
+    return color;
   } else {
     RS_DEBUG->print(RS_Debug::D_WARNING,
                     "RS_FilterDXF::numberToColor: Invalid color number given.");
@@ -76,6 +78,11 @@ int LC_ColorNumbers::colorToNumber(const RS_Color &col, int *rgb) {
     int red = col.red();
     int green = col.green();
     int blue = col.blue();
+    if (const int aci = col.aciIndex();
+        aci > 0 && aci < 256 && red == DRW::dxfColors[aci][0] &&
+        green == DRW::dxfColors[aci][1] && blue == DRW::dxfColors[aci][2]) {
+      return aci;
+    }
     if (red == 0 && green == 0 && blue == 0) {
       return 7;
     }

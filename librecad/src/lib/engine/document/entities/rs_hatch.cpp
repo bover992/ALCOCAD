@@ -447,8 +447,19 @@ std::unique_ptr<RS_EntityContainer> cloneSourceWithChildren(
 
 std::vector<RS_Hatch::ExportLoop> RS_Hatch::exportLoops() const {
     std::vector<ExportLoop> out;
-    if (!m_orderedLoops || m_orderedLoops->empty())
+    if (!m_orderedLoops || m_orderedLoops->empty()) {
+        // ALCOCAD: contorni che non si riescono a ordinare (si toccano o si
+        // incrociano): si riscrivono come stanno, il tratteggio non va perso.
+        for (RS_Entity* e : *this) {
+            if (e == nullptr || !e->isContainer() || e->getFlag(RS2::FlagTemp)) continue;
+            const auto* source = static_cast<const RS_EntityContainer*>(e);
+            if (source->count() == 0) continue;
+            ExportLoop loop;
+            loop.edges = cloneSourceWithChildren(*source);
+            if (loop.edges != nullptr && loop.edges->count() > 0) out.push_back(std::move(loop));
+        }
         return out;
+    }
     for (const auto& root : *m_orderedLoops)
         appendExportLoops(root, 0, m_pivot, m_loopAngle, out);
 

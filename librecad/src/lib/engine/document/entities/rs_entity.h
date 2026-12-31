@@ -537,6 +537,9 @@ public:
     void setXDictHandle(quint32 h);
     /// Source DXF/DWG entity handle (group code 5) from import. 0 if unset.
     quint32 sourceHandle() const;
+    /** ALCOCAD: scala del tipo di linea dell'oggetto (DXF 48). */
+    double lineTypeScale() const;
+    void setLineTypeScale(double scale);
     void setSourceHandle(quint32 h);
 
     /**

@@ -1603,7 +1603,20 @@ bool dwgWriter15::emitTableRecord(std::uint32_t handle, const T& source,
 }
 
 bool dwgWriter15::emitLtypeRecord(std::uint32_t handle, const DRW_LType& lt) {
-    return emitTableRecord(handle, lt, DRW::DwgLTypeObjectType);
+    bool styled = false;
+    for (const auto& segment : lt.segments)
+        styled = styled || segment.styleHandle.ref != 0;
+    if (!styled)
+        return emitTableRecord(handle, lt, DRW::DwgLTypeObjectType);
+    DRW_LType copy = lt;
+    for (auto& segment : copy.segments) {
+        if (segment.styleHandle.ref == 0)
+            continue;
+        const auto it = m_alcoStyleBySource.find(segment.styleHandle.ref);
+        segment.styleHandle.ref = it != m_alcoStyleBySource.end()
+            ? it->second : DRW::DwgStandardTextStyleHandle;
+    }
+    return emitTableRecord(handle, copy, DRW::DwgLTypeObjectType);
 }
 
 bool dwgWriter15::emitLayerRecord(std::uint32_t handle, const DRW_Layer& lay) {
@@ -4263,11 +4276,17 @@ std::uint32_t dwgWriter15::addLayer(const DRW_Layer& lay) {
 std::uint32_t dwgWriter15::addTextstyle(const DRW_Textstyle& ts) {
     if (m_dwgTableRecordsComplete)
         return 0;
+    // ALCOCAD: i tipi di linea con testi/forme citano lo stile col suo vecchio handle.
+    const auto remember = [this, &ts](std::uint32_t output) {
+        if (ts.handle != 0)
+            m_alcoStyleBySource[ts.handle] = output;
+        return output;
+    };
     std::string upper = toUpperCase(ts.name);
     if (upper.empty()) {
         if ((ts.flags & 1) == 0)
             return 0;
-        const std::uint32_t handle = m_handles.next();
+        const std::uint32_t handle = remember(m_handles.next());
         m_pendingStyles.emplace_back(handle, ts);
         return handle;
     }
@@ -4277,9 +4296,9 @@ std::uint32_t dwgWriter15::addTextstyle(const DRW_Textstyle& ts) {
             m_standardStyle = ts;
             m_haveStandardStyle = true;
         }
-        return existing->second;
+        return remember(existing->second);
     }
-    std::uint32_t h = m_handles.next();
+    std::uint32_t h = remember(m_handles.next());
     m_writingCtx.styleMap[upper] = h;
     m_pendingStyles.emplace_back(h, ts);
     return h;
@@ -4987,7 +5006,7 @@ bool dwgWriter15::writeDwgObjects() {
             return false;
         DRW_Textstyle standardStyle = m_haveStandardStyle
             ? m_standardStyle : DRW_Textstyle{};
-        standardStyle.name = "STANDARD";
+        standardStyle.name = "Standard";
         if (!emitStyleRecord(DRW::DwgStandardTextStyleHandle, standardStyle))
             return false;
         for (auto& p : m_pendingStyles)
@@ -5073,7 +5092,7 @@ bool dwgWriter15::writeDwgObjects() {
             return false;
         DRW_Dimstyle standardDimstyle = m_haveStandardDimstyle
             ? m_standardDimstyle : DRW_Dimstyle{};
-        standardDimstyle.name = "STANDARD";
+        standardDimstyle.name = "Standard";
         standardDimstyle.syncStructToVars();
         if (!emitDimstyleRecord(DRW::DwgStandardDimstyleHandle,
                                 standardDimstyle))

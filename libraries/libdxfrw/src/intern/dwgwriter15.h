@@ -585,6 +585,7 @@ protected:
     bool m_haveLtypeContinuous {false};
     DRW_Textstyle m_standardStyle;
     bool m_haveStandardStyle {false};
+    std::map<std::uint32_t, std::uint32_t> m_alcoStyleBySource;
     DRW_Vport m_activeVport;
     bool m_haveActiveVport {false};
     DRW_Dimstyle m_standardDimstyle;

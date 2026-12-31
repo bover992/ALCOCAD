@@ -85,6 +85,7 @@ struct RS_Entity::Impl {
     // set / minted by LibreCAD. Lets the writer build an old->new handle map
     // for refs that point at model entities (e.g. GROUP code-340 members).
     quint32 m_sourceHandle = 0;
+    double m_lineTypeScale = 1.0;
     // What the entity is across its replacing clones, and what it belongs to (see lineage()).
     unsigned long long m_lineage = RS_Entity::newLineage();
     unsigned long long m_ownerLineage = 0;
@@ -1123,6 +1124,8 @@ void RS_Entity::setReactorHandles(std::vector<quint32> handles) {
 }
 quint32 RS_Entity::xDictHandle() const { return m_pImpl->m_xDictHandle; }
 void RS_Entity::setXDictHandle(quint32 h) { m_pImpl->m_xDictHandle = h; }
+double RS_Entity::lineTypeScale() const { return m_pImpl->m_lineTypeScale; }
+void RS_Entity::setLineTypeScale(const double scale) { m_pImpl->m_lineTypeScale = scale > 0.0 ? scale : 1.0; }
 quint32 RS_Entity::sourceHandle() const { return m_pImpl->m_sourceHandle; }
 void RS_Entity::setSourceHandle(quint32 h) { m_pImpl->m_sourceHandle = h; }
 

@@ -57,6 +57,7 @@
 #include <QLocale>
 #include <QRegularExpression>
 #include <QScopeGuard>
+#include <QTemporaryDir>
 #include <QTemporaryFile>
 #if QT_VERSION >= QT_VERSION_CHECK(6, 4, 0)
 #include <QByteArrayView>
@@ -145,6 +146,10 @@
 #if !defined(DRW_HATCH_ANGLE_RADIANS) || DRW_HATCH_ANGLE_RADIANS != 1
 #error "libdxfrw stores DXF hatch angles raw; LibreCAD needs DRW_HATCH_ANGLE_RADIANS 1 (libdxfrw 0.6.4)"
 #endif
+
+
+// ALCOCAD: vero mentre si legge un DWG (vedi decodeCaretCodes()).
+static thread_local bool g_alcoDwgText = false;
 
 namespace {
 constexpr std::int32_t kLegacyRtlLayout = 1;
@@ -4381,7 +4386,10 @@ bool RS_FilterDXFRW::fileImport(RS_Graphic &g, const QString &file,
     if (RS_DEBUG->getLevel() == RS_Debug::D_DEBUGGING)
       dwgr.setDebug(DRW::DebugLevel::Debug);
     const auto dwgReadStart = std::chrono::steady_clock::now();
+    const bool outerDwgText = g_alcoDwgText;
+    g_alcoDwgText = true;
     bool success = dwgr.read(this, true);
+    g_alcoDwgText = outerDwgText;
     if (std::getenv("LC_IMPORT_BENCH") != nullptr) {
       const auto dwgReadMs =
           std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -10070,6 +10078,14 @@ RS_FilterDXFRW::parseDimStyleOverride(
     case 340: // "$DIMTXSTY"
     {
       auto dimtxsty = var->getString();
+      bool isHandle = false;
+      const uint styleHandle = dimtxsty.toUInt(&isHandle, 16);
+      if (isHandle && m_graphic != nullptr) {
+        const std::string named =
+            m_graphic->dwgAdvancedMetadata().textStyleNameForHandle(styleHandle);
+        if (!named.empty())
+          dimtxsty = QString::fromStdString(named);
+      }
       prepareTextStyleName(dimtxsty);
       text->setStyle(dimtxsty); // fixme - ref to style?
       // fixme - ref to style?
@@ -12040,6 +12056,30 @@ bool RS_FilterDXFRW::fileExport(RS_Graphic &g, const QString &file,
     return false;
   // ALCOCAD: il salvataggio tollerante produce DWG che AutoCAD rifiuta
   // ("File di disegno non valido"): resta disattivato, solo per prove.
+  // ALCOCAD: i disegni nati in AutoCAD si riscrivono passando per un DXF 2018
+  // provvisorio: resta tutto cio' che ALCOCAD conosce, con dizionari completi.
+  if (!m_alcoSecondPass && !qEnvironmentVariableIsSet("ALCOCAD_TOLERANT_DWG")) {
+    QTemporaryDir folder;
+    if (!folder.isValid())
+      return false;
+    const QString bridge = folder.filePath(QStringLiteral("ponte.dxf"));
+    RS_FilterDXFRW toDxf;
+    if (!toDxf.fileExport(g, bridge, RS2::FormatDXFRW2018))
+      return false;
+    RS_Graphic copy;
+    RS_FilterDXFRW fromDxf;
+    if (!fromDxf.fileImport(copy, bridge, RS2::FormatDXFRW))
+      return false;
+    copy.dwgAdvancedMetadata().pruneForDwg();
+    RS_FilterDXFRW toDwg;
+    toDwg.m_alcoSecondPass = true;
+    if (!toDwg.fileExport(copy, file, type))
+      return false;
+    m_writeFailed = false;
+    m_errorCode = toDwg.m_errorCode;
+    m_layerNameError.clear();
+    return true;
+  }
   if (!qEnvironmentVariableIsSet("ALCOCAD_TOLERANT_DWG"))
     return false;
   // ALCOCAD: secondo tentativo tollerante. Gli oggetti di AutoCAD che il
@@ -13229,6 +13269,8 @@ bool RS_FilterDXFRW::fileExportOnce(RS_Graphic &g, const QString &file,
     for (const auto &r : metadata.navisworksModelDefinitions())
       noteDataOnly(r.handle, r.parentHandle, r.replayState);
     for (const auto &r : metadata.pointCloudColorMaps())
+      noteDataOnly(r.handle, r.parentHandle, r.replayState);
+    for (const auto &r : metadata.underlayDefinitions())
       noteDataOnly(r.handle, r.parentHandle, r.replayState);
     for (const DRW_PlotSettings &settings : metadata.plotSettings()) {
       if (settings.handle != 0) {
@@ -20739,7 +20781,26 @@ bool RS_FilterDXFRW::writeLTypeRecord(DRW_LType &ltype) {
 void RS_FilterDXFRW::writeLTypes() {
   m_builtinLTypeNames.clear();
   m_builtinLTypePaths.clear();
+  // ALCOCAD: come AutoCAD si scrivono solo i tipi di linea del disegno o usati.
+  std::set<std::string> wantedLTypes;
+  for (const QString &name : m_graphic->referencedLineTypeNames()) {
+    wantedLTypes.insert(normalizeDwgTableName(name.trimmed().toStdString()));
+    wantedLTypes.insert(normalizeDwgTableName(
+        LC_LineTypeNames::lineTypeToName(LC_LineTypeNames::nameToLineType(name))
+            .toStdString()));
+  }
+  for (const auto &entry : m_graphic->dwgAdvancedMetadata().lineTypeTableEntries())
+    wantedLTypes.insert(normalizeDwgTableName(
+        QString::fromUtf8(entry.first.c_str()).toStdString()));
+  std::set<std::string> skippedLTypes;
   for (const auto &row : LC_LineTypeNames::builtinMetrics()) {
+    const std::string builtin = normalizeDwgTableName(
+        LC_LineTypeNames::lineTypeToName(row.type).toStdString());
+    if (!row.pattern.empty() && wantedLTypes.count(builtin) == 0) {
+      m_builtinLTypePaths[builtin] = row.pattern;
+      skippedLTypes.insert(builtin);
+      continue;
+    }
     writeLType(LC_LineTypeNames::lineTypeToName(row.type).toStdString(),
                row.description, static_cast<int>(row.pattern.size()),
                row.length, row.pattern);
@@ -20748,6 +20809,7 @@ void RS_FilterDXFRW::writeLTypes() {
   // re-emitted as they came in; writeLType() records the built-in names so a
   // new built-in type cannot end up written twice.
   std::set<std::string> emittedNames = m_builtinLTypeNames;
+  emittedNames.insert(skippedLTypes.begin(), skippedLTypes.end());
   const auto &records =
       m_graphic->dwgAdvancedMetadata().lineTypeTableEntries();
   // What the list calls each record, as addLType() read it: bytes that are
@@ -21866,8 +21928,11 @@ void RS_FilterDXFRW::writeDimstyles() {
         continue;
       }
       dst.appData = sourceStyle->appData;
-      dst.reactorHandles = sourceStyle->reactorHandles;
-      dst.xDictHandle = sourceStyle->xDictHandle;
+      // Nel DWG i reattori puntano a oggetti (campi, gruppi) non riscritti.
+      if (m_dwgW == nullptr) {
+        dst.reactorHandles = sourceStyle->reactorHandles;
+        dst.xDictHandle = sourceStyle->xDictHandle;
+      }
       dst.handle = sourceStyle->handle;
     }
     if (m_dwgW) {
@@ -28116,6 +28181,15 @@ void RS_FilterDXFRW::writeObjects() {
       background.parentHandle = resolveOwner(record.parentHandle);
       noteDxfWrite(m_dxfW->writeBackground(&background,
                                            backgroundRecordName(record.kind)));
+    }
+    // ALCOCAD: i file PDF/DWF/DGN collegati, senza i quali il riferimento cade.
+    for (const auto &record : metadata.underlayDefinitions()) {
+      if (!emitTyped(record.handle, record.replayState))
+        continue;
+      DRW_UnderlayDefinition definition = underlayDefinitionFromMetadata(record);
+      definition.handle = m_dxfW->remapHandle(definition.handle);
+      definition.parentHandle = resolveOwner(record.parentHandle);
+      noteDxfWrite(m_dxfW->writeUnderlayDefinition(&definition));
     }
     for (const auto &record : metadata.materials()) {
       if (!emitTyped(record.handle, record.replayState))
@@ -34648,6 +34722,7 @@ void RS_FilterDXFRW::setEntityAttributes(RS_Entity *entity,
 
   // Width:
   pen.setWidth(numberToWidth(attrib->lWeight));
+  entity->setLineTypeScale(attrib->ltypeScale);
 
   // Transparency (DXF code 440): alpha_raw packs alpha_type in high byte
   // (0/1 = ByLayer/ByBlock, inherits parent), 3 = explicit alpha (low
@@ -34777,6 +34852,7 @@ void RS_FilterDXFRW::getEntityAttributes(DRW_Entity *ent,
   }
 
   RS_Pen pen = entity->getPen(false);
+  ent->ltypeScale = entity->lineTypeScale();
 
 #ifdef DWGSUPPORT
   // Entity common references use the global DWG handle namespace.  Resolve
@@ -35233,12 +35309,6 @@ QString dxfEncodedString(const QString &str, const bool caretCodes,
     case 0x2300:
       res.append(u"%%C");
       break;
-    case 0x00B0:
-      res.append(u"%%D");
-      break;
-    case 0x00B1:
-      res.append(u"%%P");
-      break;
     default:
       if (caretCodes && qchar.unicode() < 0x20) { // control character: caret code, ^I for TAB
         res.append(QChar(0x5E));
@@ -35257,6 +35327,8 @@ QString dxfEncodedString(const QString &str, const bool caretCodes,
  * ^X → chr((X-64) mod 126); ^Space → '^' literal. Mirrors ezdxf
  * tools/text.py:501, so ^J is LF, ^M is CR and ^I is TAB.
  */
+// ALCOCAD: nel DWG il testo non e' codificato: "^" e' il separatore di pedici e
+// apici (\S^y;); valgono solo tabulazione e a capo.
 QString decodeCaretCodes(const QString &text) {
   QString decoded;
   decoded.reserve(text.size());
@@ -35264,6 +35336,11 @@ QString decodeCaretCodes(const QString &text) {
     const QChar ch = text.at(k);
     if (ch.unicode() == 0x5E /* '^' */ && k + 1 < text.size()) {
       const QChar nx = text.at(k + 1);
+      if (g_alcoDwgText && nx != QLatin1Char('I') && nx != QLatin1Char('J') &&
+          nx != QLatin1Char('M')) {
+        decoded.append(ch);
+        continue;
+      }
       if (nx.unicode() == 0x20) {
         decoded.append(QChar(0x5E)); // ^space → literal ^
       } else {
@@ -35849,6 +35926,15 @@ LC_DimStyle *RS_FilterDXFRW::createDimStyle(const DRW_Dimstyle &s) {
   var = checkedDimStyleVariable(s, "$DIMTXSTY");
   if (var != nullptr) {
     auto dimtxsty = strVal(var);
+    // ALCOCAD: nel DXF di AutoCAD qui c'e' l'handle dello stile di testo.
+    bool isHandle = false;
+    const uint styleHandle = dimtxsty.toUInt(&isHandle, 16);
+    if (isHandle && m_graphic != nullptr) {
+      const std::string named =
+          m_graphic->dwgAdvancedMetadata().textStyleNameForHandle(styleHandle);
+      if (!named.empty())
+        dimtxsty = QString::fromStdString(named);
+    }
     prepareTextStyleName(dimtxsty);
     textStyle->setStyle(dimtxsty); // fixme - resolve via table?
   }

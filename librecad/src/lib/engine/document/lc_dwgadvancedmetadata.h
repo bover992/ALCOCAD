@@ -3433,6 +3433,49 @@ public:
   // ALCOCAD: per il salvataggio DWG tollerante tiene solo le tabelle "sicure"
   // (stili di testo, tipi di linea, layer, stili di quota, layout, UCS, viste)
   // e scarta gli oggetti AutoCAD che il writer non sa ricostruire.
+  /// ALCOCAD: prima di scrivere un DWG toglie i campi (il testo resta quello
+  /// calcolato) e i dizionari rimasti vuoti, che AutoCAD non accetta orfani.
+  void pruneForDwg() {
+    std::set<std::uint32_t> gone;
+    for (const auto &field : m_fields)
+      gone.insert(field.handle);
+    for (const auto &list : m_fieldLists)
+      gone.insert(list.handle);
+    m_fields.clear();
+    m_fieldLists.clear();
+    std::uint32_t root = DRW::DwgNamedObjectsDictionaryHandle;
+    for (const auto &dictionary : m_dictionaries)
+      if (dictionary.parentHandle == 0)
+        root = dictionary.handle;
+    const auto keep = [root](const DictionaryRecord &dictionary) {
+      return dictionary.handle == root ||
+             dictionary.handle == DRW::DwgNamedObjectsDictionaryHandle ||
+             dictionary.handle == DRW::DwgAcadGroupDictionaryHandle ||
+             !dictionary.entries.empty();
+    };
+    for (bool changed = true; changed;) {
+      changed = false;
+      for (auto &dictionary : m_dictionaries) {
+        auto &entries = dictionary.entries;
+        const auto last = std::remove_if(
+            entries.begin(), entries.end(),
+            [&gone](const auto &entry) { return gone.count(entry.handle) != 0; });
+        changed = changed || last != entries.end();
+        entries.erase(last, entries.end());
+      }
+      const auto last = std::remove_if(
+          m_dictionaries.begin(), m_dictionaries.end(),
+          [&](const DictionaryRecord &dictionary) {
+            if (keep(dictionary))
+              return false;
+            gone.insert(dictionary.handle);
+            return true;
+          });
+      changed = changed || last != m_dictionaries.end();
+      m_dictionaries.erase(last, m_dictionaries.end());
+    }
+  }
+
   void keepOnlyPortableTables() {
     auto textStyleNames = std::move(m_textStyleNames);
     auto textStyleTableEntries = std::move(m_textStyleTableEntries);

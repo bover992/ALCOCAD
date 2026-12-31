@@ -495,6 +495,11 @@ std::vector<QString> RS_Graphic::referencedLineTypeNames() const {
     };
 
     addEntities(*this);
+    for (const auto& paper : paperSpaces()) {
+        if (paper != nullptr) {
+            addEntities(*paper->entities());
+        }
+    }
     for (int i = 0; i < m_blockList.count(); i++) {
         const RS_Block* block = m_blockList.at(i);
         if (!block->isDeleted()) {
