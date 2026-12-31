@@ -88,6 +88,7 @@
 #include "lc_penpalettewidget.h"
 #include "lc_penwizard.h"
 #include "lc_printing.h"
+#include "lc_acadplotdialog.h"
 #include "lc_propertysheetwidget.h"
 #include "lc_qtstatusbarmanager.h"
 #include "lc_quickinfowidget.h"
@@ -2592,14 +2593,21 @@ void QC_ApplicationWindow::slotFileCloseAll() {
 }
 
 void QC_ApplicationWindow::slotFilePrintPDF() {
-    doPrint(LC_Printing::PrinterType::PDF);
+    openPlotDialog(true, false);
 }
 
 /**
  * Menu file -> print.
  */
 void QC_ApplicationWindow::slotFilePrint() {
-    doPrint(LC_Printing::PrinterType::Printer);
+    openPlotDialog(false, false);
+}
+
+/** ALCOCAD: finestra Stampa di AutoCAD al posto dell'anteprima di LibreCAD. */
+void QC_ApplicationWindow::openPlotDialog(const bool pdf, const bool preview) {
+    QC_MDIWindow* w = getCurrentMDIWindow();
+    if (w == nullptr) return;
+    LC_AcadPlotDialog::run(this, w->getGraphicView(), w->getFileName(), pdf, preview);
 }
 
 void QC_ApplicationWindow::doPrint(const LC_Printing::PrinterType printerType) {
@@ -2694,7 +2702,8 @@ void QC_ApplicationWindow::slotFilePrintPreview(const bool on) {
     }
 
     if (on) {
-        openPrintPreview(parent);
+        openPlotDialog(false, true);
+        emit printPreviewChanged(false);
     }
     else {
         RS_DEBUG->print("QC_ApplicationWindow::slotFilePrintPreview(): off");

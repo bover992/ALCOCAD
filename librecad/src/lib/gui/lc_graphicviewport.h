@@ -69,11 +69,11 @@ public:
     bool isGridIsometric() const;
     void setIsoViewType(RS2::IsoGridViewType chType) const;
     RS2::IsoGridViewType getIsoViewType() const;
-    void justSetOffsetAndFactor(int ox, int oy, double f);
+    void justSetOffsetAndFactor(double ox, double oy, double f);
     void setOffsetAndFactor(int ox, int oy, double f);
     static int toOffset(double v);
-    int getOffsetX() const {return m_offsetX;}
-    int getOffsetY() const {return m_offsetY;}
+    int getOffsetX() const {return static_cast<int>(m_offsetX);}
+    int getOffsetY() const {return static_cast<int>(m_offsetY);}
     void setOffsetX(int ox);
     void setOffsetY(int oy);
     void centerOffsetXandY(const RS_Vector& containerMin, const RS_Vector& containerSize);
@@ -195,8 +195,9 @@ public:
 
 protected:
     RS_Vector m_factor{1., 1.};
-    int m_offsetX = 0;
-    int m_offsetY = 0;
+    // ALCOCAD: double, le coordinate Gauss-Boaga in stampa non stanno in un int.
+    double m_offsetX = 0;
+    double m_offsetY = 0;
 
     bool m_modifyOnZoom = true;
 

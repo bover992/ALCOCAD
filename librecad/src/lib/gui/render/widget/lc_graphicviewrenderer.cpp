@@ -794,6 +794,9 @@ void LC_GraphicViewRenderer::setPenForDraftEntity(RS_Painter* painter, const RS_
 void LC_GraphicViewRenderer::drawCoordinateSystems(RS_Painter* painter) {
     double originPointX = m_viewport->toGuiX(0.0);
     double originPointY = m_viewport->toGuiY(0.0);
+    if (m_ucsMarkOptions.hideIcon) {
+        return;
+    }
     if (!qEnvironmentVariableIsSet("ALCOCAD_OLD_UCSICON")) {
         // ALCOCAD: icona UCS come AutoCAD (UCSICON "Origine"): sull'origine se
         // visibile, altrimenti nell'angolo in basso a sinistra; nessuna croce.

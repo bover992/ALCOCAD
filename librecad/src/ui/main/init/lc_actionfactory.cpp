@@ -27,6 +27,7 @@
 // qg_actionfactory contributors:
 // Andrew Mustun, Claude Sylvain, R. van Twisk, Dongxu Li, Rallaz, Armin Stebich, ravas, korhadris
 
+#include "lc_viewportentity.h"
 #include "lc_actionfactory.h"
 
 #include <QAction>
@@ -340,6 +341,7 @@ void LC_ActionFactory::createDrawOtherActions(QMap<QString, QAction *> &map, QAc
         {"ZoomPan",         RS2::ActionZoomPan,         tr("Zoom &Panning"), ":/icons/zoom_pan.lci"},
         {"DrawMText",       RS2::ActionDrawMText,       tr("&MText"),        ":/icons/mtext.lci"},
         {"DrawText",        RS2::ActionDrawText,        tr("&Text"),         ":/icons/text.lci"},
+        {"DrawPaperViewport", lc_acad::ActionDrawPaperViewport, tr("Nuova finestra"), ":/icons/line_rectangle.lci"},
         {"DrawHatch",       RS2::ActionDrawHatch,       tr("&Hatch"),        ":/icons/hatch.lci"},
         {"DrawImage",       RS2::ActionDrawImage,       tr("Insert &Image"), ":/icons/camera.lci"},
         {"DrawBoundingBox", RS2::ActionDrawBoundingBox, tr("Bounding &Box"), ":/icons/bounding_box.lci"}

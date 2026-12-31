@@ -213,6 +213,7 @@ public slots:
     /** prints the current file */
     void slotFilePrint();
     void slotFilePrintPDF();
+    void openPlotDialog(bool pdf, bool preview);
     /** shows print preview of the current file */
     void slotFilePrintPreview(bool on);
     /** exits the application */

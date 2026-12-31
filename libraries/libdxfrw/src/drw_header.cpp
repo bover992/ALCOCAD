@@ -2115,6 +2115,7 @@ bool DRW_Header::parseDwgImpl(DRW::Version version, dwgBuffer *buf,
     clayerHandle = CLAYER.ref;
     dwgHandle TEXTSTYLE = hBbuf->getHandle();
     DRW_DBG("\nTEXTSTYLE: "); DRW_DBGHL(TEXTSTYLE.code, TEXTSTYLE.size, TEXTSTYLE.ref);
+    textstyleHandle = TEXTSTYLE.ref;
     dwgHandle CELTYPE = hBbuf->getHandle();
     DRW_DBG("\nCELTYPE: "); DRW_DBGHL(CELTYPE.code, CELTYPE.size, CELTYPE.ref);
     if (version > DRW::AC1018) {//2007+
@@ -2123,6 +2124,7 @@ bool DRW_Header::parseDwgImpl(DRW::Version version, dwgBuffer *buf,
     }
     dwgHandle DIMSTYLE = hBbuf->getHandle();
     DRW_DBG("\nDIMSTYLE: "); DRW_DBGHL(DIMSTYLE.code, DIMSTYLE.size, DIMSTYLE.ref);
+    dimstyleHandle = DIMSTYLE.ref;
     dwgHandle CMLSTYLE = hBbuf->getHandle();
     DRW_DBG("\nCMLSTYLE: "); DRW_DBGHL(CMLSTYLE.code, CMLSTYLE.size, CMLSTYLE.ref);
     if (version > DRW::AC1014) {//2000+
@@ -2925,7 +2927,8 @@ bool DRW_Header::encodeDwg(DRW::Version version, dwgBufferW *buf, dwgBufferW *hB
     if (version > DRW::AC1018) {       // 2007+: CMATERIAL (parseDwg:1960-1963)
         hBbuf->putHandle(makeHardPtr(alcoDict("CMATERIAL")));
     }
-    hBbuf->putHandle(makeHardPtr(DRW::DwgStandardDimstyleHandle));  // DIMSTYLE
+    hBbuf->putHandle(makeHardPtr(dimstyleHandle != 0 ? dimstyleHandle
+                                                     : DRW::DwgStandardDimstyleHandle));  // DIMSTYLE
     hBbuf->putHandle(makeHardPtr(alcoDict("CMLSTYLE")));  // CMLSTYLE
 
     // -------- Paper-space view block (parseDwg:1965-1989) -------------------

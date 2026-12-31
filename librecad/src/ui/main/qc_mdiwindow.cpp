@@ -24,6 +24,7 @@
 ** This copyright notice MUST APPEAR in all copies of the script!
 **
 **********************************************************************/
+#include "lc_viewportentity.h"
 #include "qc_mdiwindow.h"
 
 #include <QCloseEvent>
@@ -551,6 +552,27 @@ void QC_MDIWindow::switchLayout(std::uint32_t layoutHandle) {
     m_graphicView->killAllActions();
     if (!graphic->setShownLayoutHandle(layoutHandle)) {
         return;
+    }
+    // Come AutoCAD: aperto la prima volta, un layout ancora vuoto riceve una finestra sul modello.
+    if (layoutHandle != 0 && !m_layoutViews.contains(layoutHandle) && graphic->count() == 0) {
+        const RS_EntityContainer* model = graphic->modelSpaceEntities();
+        const LC_PaperSpace* paper = graphic->shownPaperSpace();
+        if (paper != nullptr && (paper->viewports().empty() || getFileName().isEmpty()) && model != nullptr && model->count() > 0) {
+            RS_Vector lo, hi;
+            graphic->layoutSheetExtents(layoutHandle, lo, hi);
+            LC_PaperViewport data;
+            data.status = 2;
+            data.center = (lo + hi) * 0.5;
+            data.width = (hi.x - lo.x) * 0.92;
+            data.height = (hi.y - lo.y) * 0.92;
+            data.viewHeight = data.height;
+            auto* viewport = new LC_ViewportEntity(graphic, data);
+            viewport->setLayer(graphic->findLayer("0"));
+            viewport->setPen(RS_Pen(RS_Color(RS2::FlagByLayer), RS2::WidthByLayer, RS2::LineByLayer));
+            graphic->modelSpaceEntities()->calculateBorders();
+            viewport->fit(model->getMin(), model->getMax());
+            graphic->addEntity(viewport);
+        }
     }
 
     if (m_layoutViews.contains(layoutHandle)) {

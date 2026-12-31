@@ -44,6 +44,7 @@
 #include "lc_trimbatch.h"
 #include "rs_spline.h"
 #include "lc_undosection.h"
+#include "lc_viewportentity.h"
 #include "rs_arc.h"
 #include "rs_atomicentity.h"
 #include "rs_block.h"
@@ -2767,6 +2768,9 @@ static void updateExplodedChildrenRecursively(const RS_EntityContainer* ec, cons
 
 bool RS_Modification::explode(const QList<RS_Entity*>& entitiesList, LC_DocumentModificationBatch& ctx) {
     for (const auto e : entitiesList) {
+        if (e->rtti() == lc_acad::EntityPaperViewport) {
+            continue;  // ALCOCAD: una finestra di layout non si esplode
+        }
         if (e->isContainer()) {
             // add entities from container:
             const auto* container = static_cast<RS_EntityContainer*>(e);

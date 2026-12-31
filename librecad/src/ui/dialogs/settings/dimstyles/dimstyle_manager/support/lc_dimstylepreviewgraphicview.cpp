@@ -37,7 +37,14 @@
 #include "qc_applicationwindow.h"
 #include "qg_actionhandler.h"
 #include "rs_actioninterface.h"
+#include "rs_arc.h"
+#include "rs_circle.h"
+#include "rs_dimaligned.h"
+#include "rs_dimangular.h"
 #include "rs_dimension.h"
+#include "rs_dimlinear.h"
+#include "rs_dimradial.h"
+#include "rs_line.h"
 #include "rs_fileio.h"
 #include "rs_graphic.h"
 #include "rs_layer.h"
@@ -111,15 +118,17 @@ LC_DimStylePreviewGraphicView* LC_DimStylePreviewGraphicView::createAndSetupView
     const auto viewport = result->getViewPort();
     viewport->setBorders(15,15,15,15);
 
+    graphic->setGridOn(false);
     result->initView();
-    result->addScrollbars();
     result->loadSettings();
     result->setDraftMode(false);
     result->setDraftLinesMode(false);
+    result->setLineWidthScaling(false);
 
     auto* renderer = static_cast<LC_GraphicViewRenderer*>(result->getRenderer());
     renderer->absZeroOptions()->extendAxisLines = false;
     renderer->ucsMarkOptions()->showWcsZeroMarker = false;
+    renderer->ucsMarkOptions()->hideIcon = true;
     renderer->relZeroOptions()->hideRelativeZero = true;
 
     if (!showInWCS) {
@@ -150,6 +159,13 @@ LC_DimStylePreviewGraphicView* LC_DimStylePreviewGraphicView::init(QWidget* pare
     const auto graphic = new LC_PreviewGraphic();
     graphic->initForNewDocument();
     copyBlocks(originalGraphic, graphic);
+    if (dimensionType == RS2::EntityUnknown) {
+        // ALCOCAD: la sagoma d'esempio di AutoCAD, proporzionata al testo dello stile.
+        LC_DimStylePreviewGraphicView* result = createAndSetupView(parent, graphic, originalGraphic, true);
+        result->m_acadSample = true;
+        result->rebuildSample();
+        return result;
+    }
 
     const bool loaded = RS_FileIO::instance()->fileImport(*graphic, ":/dxf/dim_sample.dxf", RS2::FormatUnknown);
     if (loaded) {
@@ -232,7 +248,52 @@ bool LC_DimStylePreviewGraphicView::proceedEvent(QEvent* event) {
     return QWidget::event(event);
 }
 
+void LC_DimStylePreviewGraphicView::rebuildSample() {
+    RS_Graphic* graphic = getGraphic();
+    double h = 2.5;
+    if (const LC_DimStyle* style = graphic->getResolvedDimStyle(QString(), RS2::EntityUnknown)) {
+        const double scale = style->scaling()->scale() > 0.0 ? style->scaling()->scale() : 1.0;
+        if (style->text()->height() > 0.0) h = style->text()->height() * scale;
+    }
+    graphic->RS_EntityContainer::clear();
+    const auto p = [h](const double x, const double y) { return RS_Vector(x * h, y * h); };
+    const RS_Pen shape(RS_Color(150, 130, 60), RS2::Width00, RS2::SolidLine);
+    const auto add = [&](RS_Entity* e, const bool isShape) {
+        if (isShape) e->setPen(shape);
+        else e->setPen(RS_Pen(RS_Color(255, 255, 255), RS2::Width00, RS2::SolidLine));
+        graphic->addEntity(e);
+    };
+    const RS_Vector outline[]{p(0, 4.47), p(0, 11.1), p(5.64, 11.1), p(5.64, 9.8), p(11.2, 9.8), p(16.86, 0), p(4.47, 0)};
+    for (int i = 0; i < 6; ++i) add(new RS_Line(graphic, outline[i], outline[i + 1]), true);
+    add(new RS_Arc(graphic, RS_ArcData(p(4.47, 4.47), 4.47 * h, M_PI, 1.5 * M_PI, false)), true);
+    add(new RS_Circle(graphic, RS_CircleData(p(4.47, 4.47), 2.8 * h)), true);
+
+    const auto common = [](const RS_Vector& at) {
+        RS_DimensionData d;
+        d.definitionPoint = at;
+        return d;
+    };
+    add(new RS_DimLinear(graphic, common(p(5.64, 13.8)), RS_DimLinearData(outline[1], outline[2], 0.0, 0.0)), false);
+    add(new RS_DimLinear(graphic, common(p(-2.7, 11.1)), RS_DimLinearData(outline[0], outline[1], M_PI_2, 0.0)), false);
+    const RS_Vector out{std::cos(M_PI / 6.0) * 3.4 * h, std::sin(M_PI / 6.0) * 3.4 * h};
+    add(new RS_DimAligned(graphic, common(outline[5] + out), RS_DimAlignedData(outline[4], outline[5])), false);
+    add(new RS_DimAngular(graphic, common(outline[4]), RS_DimAngularData(outline[5], outline[6], outline[5], outline[5] + RS_Vector(M_PI * 5.0 / 6.0) * (7.0 * h))), false);
+    add(new RS_DimRadial(graphic, common(p(4.47, 4.47)), RS_DimRadialData(p(4.47 - 3.16, 4.47 - 3.16), 0.0)), false);
+    graphic->updateDimensions(true);
+    zoomAuto(false);
+}
+
+void LC_DimStylePreviewGraphicView::resizeEvent(QResizeEvent* event) {
+    QG_GraphicView::resizeEvent(event);
+    if (m_acadSample) zoomAuto(false);
+}
+
 void LC_DimStylePreviewGraphicView::updateDims() {
+    if (m_acadSample) {
+        rebuildSample();
+        redraw(RS2::RedrawAll);
+        return;
+    }
     const auto graphic = getGraphic();
     graphic->updateVisibleDimensions(true);
     redraw(RS2::RedrawDrawing);
@@ -253,6 +314,12 @@ void LC_DimStylePreviewGraphicView::setDimStyle(LC_DimStyle* dimStyle) const {
     auto* graphic = static_cast<LC_PreviewGraphic*>(getGraphic());
     graphic->clearDimStyles();
     graphic->setDimStyle(dimStyle);
+    if (m_acadSample) {
+        auto* self = const_cast<LC_DimStylePreviewGraphicView*>(this);
+        self->rebuildSample();
+        self->redraw(RS2::RedrawAll);
+        return;
+    }
     const RS2::EntityType dimType = dimStyle->getDimensionType();
     hideNonRelevantLayers(dimType);
 }

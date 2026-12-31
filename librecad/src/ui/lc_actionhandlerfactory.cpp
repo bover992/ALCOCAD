@@ -189,6 +189,8 @@
 #include "rs_actiondrawellipsefocipoint.h"
 #include "rs_actiondrawellipseinscribe.h"
 #include "lc_action_acad_hatch.h"
+#include "lc_action_acad_viewport.h"
+#include "lc_viewportentity.h"
 #include "rs_actiondrawlinehorvert.h"
 #include "rs_actiondrawlineorthtan.h"
 #include "rs_actiondrawlinetangent1.h"
@@ -644,6 +646,9 @@ namespace InnerFactory{
             }
             case RS2::ActionDrawText: {
                 return new LC_ActionDrawText(ctx);
+            }
+            case lc_acad::ActionDrawPaperViewport: {
+                return new LC_ActionAcadViewport(ctx);
             }
             case RS2::ActionDrawHatch: {
                 return new LC_ActionAcadHatch(ctx);

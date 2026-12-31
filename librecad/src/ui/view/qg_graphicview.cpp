@@ -24,6 +24,9 @@
 **
 **********************************************************************/
 
+#include "lc_viewportentity.h"
+#include "rs_dialogfactory.h"
+#include "rs_dialogfactoryinterface.h"
 #include "qg_graphicview.h"
 
 #include <QApplication>
@@ -632,7 +635,81 @@ bool QG_GraphicView::invokeContextMenuForMouseEvent(QMouseEvent* e) {
     return result;
 }
 
+// ALCOCAD: finestra di layout attiva (doppio clic dentro): rotella e tasto centrale
+// spostano il modello al suo interno, come nello spazio modello mobile di AutoCAD.
+LC_ViewportEntity* QG_GraphicView::activePaperViewport() const {
+    RS_Graphic* graphic = m_activePaperViewport != 0 ? getGraphic() : nullptr;
+    if (graphic == nullptr || graphic->shownLayoutHandle() == 0) {
+        return nullptr;
+    }
+    for (RS_Entity* e : *graphic) {
+        if (e->rtti() == lc_acad::EntityPaperViewport && e->getId() == m_activePaperViewport && !e->isDeleted()) {
+            return static_cast<LC_ViewportEntity*>(e);
+        }
+    }
+    return nullptr;
+}
+
+bool QG_GraphicView::activatePaperViewport(const bool on, const RS_Vector& at) {
+    LC_ViewportEntity* old = activePaperViewport();
+    if (old != nullptr) {
+        old->setActive(false);
+    }
+    m_activePaperViewport = 0;
+    m_paperViewportPan = false;
+    LC_ViewportEntity* found = nullptr;
+    RS_Graphic* graphic = getGraphic();
+    if (on && graphic != nullptr && graphic->shownLayoutHandle() != 0) {
+        for (RS_Entity* e : *graphic) {
+            if (e->rtti() != lc_acad::EntityPaperViewport || e->isDeleted()) {
+                continue;
+            }
+            auto* v = static_cast<LC_ViewportEntity*>(e);
+            const RS_Vector lo = v->data().paperMin(), hi = v->data().paperMax();
+            // Senza un punto si prende la prima; fra finestre sovrapposte la piu' piccola.
+            const bool hit = !at.valid || (at.x > lo.x && at.x < hi.x && at.y > lo.y && at.y < hi.y);
+            if (hit && (found == nullptr || (at.valid && v->data().width * v->data().height < found->data().width * found->data().height))) {
+                found = v;
+            }
+        }
+    }
+    if (found != nullptr) {
+        found->setActive(true);
+        m_activePaperViewport = found->getId();
+    }
+    if (found != nullptr || old != nullptr) {
+        redraw(RS2::RedrawAll);
+        if (RS_DIALOGFACTORY != nullptr) {
+            RS_DIALOGFACTORY->commandMessage(found == nullptr ? tr("Spazio carta.")
+                : found->isLocked() ? tr("Finestra attiva, ma con la visualizzazione bloccata: si sblocca da Proprietà.")
+                : tr("Finestra attiva: rotella e tasto centrale agiscono al suo interno. Doppio clic fuori per uscire."));
+        }
+    }
+    return found != nullptr || old != nullptr;
+}
+
+void QG_GraphicView::paperViewportChanged() {
+    if (RS_Graphic* graphic = getGraphic()) {
+        graphic->setModified(true);
+        if (graphic->getSelection() != nullptr) graphic->getSelection()->fireSelectionChanged();
+    }
+    redraw(RS2::RedrawDrawing);
+}
+
 void QG_GraphicView::mousePressEvent(QMouseEvent* event) {
+    m_skipRelease = false;
+    if (event->button() == Qt::MiddleButton && event->modifiers() == Qt::NoModifier) {
+        if (const LC_ViewportEntity* v = activePaperViewport(); v != nullptr && !v->isLocked()) {
+            const RS_Vector p = getViewPort()->toWorldFromUi(event->position().x(), event->position().y());
+            const RS_Vector lo = v->data().paperMin(), hi = v->data().paperMax();
+            if (p.x > lo.x && p.x < hi.x && p.y > lo.y && p.y < hi.y) {
+                m_paperViewportPan = true;
+                m_paperViewportPoint = p;
+                event->accept();
+                return;
+            }
+        }
+    }
     // LC_ERR << "MOUSE PRESS";
     // pan zoom with middle mouse button
     if (event->button() == Qt::MiddleButton && event->modifiers() == Qt::NoModifier) {
@@ -645,6 +722,23 @@ void QG_GraphicView::mousePressEvent(QMouseEvent* event) {
 }
 
 void QG_GraphicView::mouseDoubleClickEvent(QMouseEvent* e) {
+    if (e->button() == Qt::LeftButton && e->modifiers() == Qt::NoModifier && !getEventHandler()->hasAction()) {
+        const RS_Graphic* graphic = getGraphic();
+        if (graphic != nullptr && graphic->shownLayoutHandle() != 0) {
+            RS_Vector clickPos;
+            RS_Entity* under = catchContextEntity(e, clickPos);
+            if (under == nullptr || under->rtti() == lc_acad::EntityPaperViewport) {
+                m_skipRelease = true;
+                // Il primo clic aveva cominciato una finestra di selezione: si annulla.
+                if (RS_ActionInterface* action = getEventHandler()->getDefaultAction()) {
+                    action->init(RS_ActionInterface::InitialActionStatus);
+                }
+                activatePaperViewport(true, getViewPort()->toWorldFromUi(e->position().x(), e->position().y()));
+                e->accept();
+                return;
+            }
+        }
+    }
     if (e->button() == Qt::MiddleButton && e->modifiers() == Qt::NoModifier) {
         // Zoom the view directly so an in-progress drawing or editing action remains active.
         getViewPort()->zoomAuto(false, true);
@@ -684,6 +778,17 @@ void QG_GraphicView::mouseDoubleClickEvent(QMouseEvent* e) {
 }
 
 void QG_GraphicView::mouseReleaseEvent(QMouseEvent* event) {
+    if (m_skipRelease && event->button() == Qt::LeftButton) {
+        m_skipRelease = false;  // rilascio del doppio clic gia' usato
+        event->accept();
+        return;
+    }
+    if (m_paperViewportPan && event->button() == Qt::MiddleButton) {
+        m_paperViewportPan = false;
+        paperViewportChanged();
+        event->accept();
+        return;
+    }
     RS_DEBUG->print("QG_GraphicView::mouseReleaseEvent");
 
     event->accept();
@@ -774,6 +879,16 @@ bool QG_GraphicView::isMouseReleaseEventForDefaultAction(const QMouseEvent* even
 
 void QG_GraphicView::mouseMoveEvent(QMouseEvent* event) {
     if (isClosing()) {
+        event->accept();
+        return;
+    }
+    if (m_paperViewportPan) {
+        if (LC_ViewportEntity* v = activePaperViewport()) {
+            const RS_Vector p = getViewPort()->toWorldFromUi(event->position().x(), event->position().y());
+            v->pan(p - m_paperViewportPoint);
+            m_paperViewportPoint = p;
+            redraw(RS2::RedrawDrawing);
+        }
         event->accept();
         return;
     }
@@ -1079,6 +1194,19 @@ void QG_GraphicView::wheelEvent(QWheelEvent* e) {
     }
 
     const QPointF uiEventPosition = e->position();
+
+    if (LC_ViewportEntity* v = activePaperViewport(); v != nullptr && !v->isLocked() && e->angleDelta().y() != 0
+        && e->modifiers() == Qt::NoModifier) {
+        const RS_Vector p = getViewPort()->toWorldFromUi(uiEventPosition.x(), uiEventPosition.y());
+        const RS_Vector lo = v->data().paperMin(), hi = v->data().paperMax();
+        if (p.x > lo.x && p.x < hi.x && p.y > lo.y && p.y < hi.y) {
+            const double steps = e->angleDelta().y() / 120.0 * (m_invertZoomDirection ? -1.0 : 1.0);
+            v->zoomAt(p, std::pow(1.2, steps));
+            paperViewportChanged();
+            e->accept();
+            return;
+        }
+    }
 
     if (m_device == "Trackpad") {
         const bool zoom = e->modifiers() == Qt::ControlModifier;

@@ -22,7 +22,8 @@
 
 #include "lc_graphicviewportrenderer.h"
 #include "rs_layer.h"
-#include "lc_paperspace.h"
+#include "lc_viewportentity.h"
+#include "drw_entities.h"
 #include <QRectF>
 #include <QPen>
 #include <QPainter>
@@ -308,16 +309,22 @@ void LC_GraphicViewportRenderer::updateAnglesBasis(const RS_Graphic *g) {
 }
 
 // ALCOCAD ---------------------------------------------------------------------
-void LC_GraphicViewportRenderer::drawPaperViewports(RS_Painter* painter, RS_Graphic* graphic, LC_PaperSpace* paper) {
+void LC_GraphicViewportRenderer::drawPaperViewports(RS_Painter* painter, RS_Graphic* graphic, LC_PaperSpace*) {
     QPainter* qpainter = painter;
     const int width = m_viewport->getWidth();
     const int height = m_viewport->getHeight();
     RS_EntityContainer* model = graphic->modelSpaceEntities();
-    const int offsetX = m_viewport->getOffsetX();
-    const int offsetY = m_viewport->getOffsetY();
+    const double offsetX = m_viewport->toGuiX(0.0);
+    const double offsetY = m_viewport->getHeight() - m_viewport->toGuiY(0.0);
     const double factor = m_viewport->getFactor().x;
-    for (const LC_PaperViewport& vp : paper->viewports()) {
-        if (vp.isPaperSheet() || !vp.isOn() || vp.width <= 0.0 || vp.height <= 0.0 || vp.viewHeight <= 0.0) {
+    // Il foglio e' quello mostrato: le sue finestre sono oggetti del disegno.
+    for (const RS_Entity* e : *graphic) {
+        if (e->rtti() != lc_acad::EntityPaperViewport || e->isDeleted()) {
+            continue;
+        }
+        const auto* entity = static_cast<const LC_ViewportEntity*>(e);
+        const LC_PaperViewport& vp = entity->data();
+        if (!vp.isOn() || vp.width <= 0.0 || vp.height <= 0.0 || vp.viewHeight <= 0.0) {
             continue;
         }
         const double scale = vp.scale();
@@ -330,42 +337,51 @@ void LC_GraphicViewportRenderer::drawPaperViewports(RS_Painter* painter, RS_Grap
         }
 
         painter->save();
-        qpainter->setClipRect(clip);
-        const int vpOffsetX = qRound(offsetX + (vp.center.x - vp.viewCenter.x * scale) * factor);
-        const int vpOffsetY = qRound(offsetY + (vp.center.y - vp.viewCenter.y * scale) * factor);
-        m_viewport->justSetOffsetAndFactor(vpOffsetX, vpOffsetY, factor * scale);
+        qpainter->setClipRect(clip, Qt::IntersectClip);
+        // Vista ruotata (VIEWTWIST) e punto di mira: il centro e' nelle coordinate della vista.
+        const double twist = vp.twistAngle;
+        RS_Vector target(0.0, 0.0);
+        if (vp.source != nullptr) target = RS_Vector(vp.source->viewTarget.x, vp.source->viewTarget.y);
+        RS_Vector center = vp.viewCenter;
+        if (std::abs(twist) > 1.0e-9) {
+            // Si ruota il pennello attorno al centro della finestra; il centro torna nel modello.
+            center.rotate(-twist);
+            qpainter->translate(clip.center());
+            qpainter->rotate(-twist * 180.0 / M_PI);
+            qpainter->translate(-clip.center());
+        }
+        center = center + target;
+        m_viewport->justSetOffsetAndFactor(offsetX + (vp.center.x - center.x * scale) * factor,
+                                           offsetY + (vp.center.y - center.y * scale) * factor, factor * scale);
         painter->setViewPort(m_viewport);
         const LC_Rect savedClipRect = m_renderBoundingClipRect;
-        m_renderBoundingClipRect = prepareBoundingClipRect();
+        // Del modello serve solo quello che cade nella finestra.
+        double half = 0.5 * std::hypot(vp.width, vp.height) / scale;
+        const RS_Vector reach = std::abs(twist) > 1.0e-9 ? RS_Vector(half, half)
+                                                         : RS_Vector(0.5 * vp.width / scale, 0.5 * vp.height / scale);
+        m_renderBoundingClipRect = LC_Rect(center - reach, center + reach);
 
         m_lastPaintEntityPen = RS_Pen{};
         m_lastPaintEntityPen.setFlags(RS2::FlagInvalid);
+        // Layer congelati solo in questa finestra.
+        QList<RS_Layer*> hidden;
+        for (const QString& name : entity->frozenLayers()) {
+            RS_Layer* layer = graphic->findLayer(name);
+            if (layer != nullptr && !layer->isFrozen()) {
+                layer->freeze(true);
+                hidden << layer;
+            }
+        }
         justDrawEntity(painter, model);
+        for (RS_Layer* layer : hidden) {
+            layer->freeze(false);
+        }
 
         m_renderBoundingClipRect = savedClipRect;
         m_viewport->justSetOffsetAndFactor(offsetX, offsetY, factor);
         painter->setViewPort(m_viewport);
         painter->restore();
-
-        // Contorno della finestra, con il colore del suo layer (se il layer è visibile).
-        QColor frameColor(0x80, 0x80, 0x80);
-        if (RS_Layer* layer = graphic->findLayer(vp.layer); layer != nullptr) {
-            if (layer->isFrozen()) {
-                continue;
-            }
-            const RS_Color c = layer->getPen().getColor();
-            if (c.colorDistance(RS_Color(255, 255, 255)) >= RS_Color::MinColorDistance) {
-                frameColor = c.toQColor();
-            }
-            else {
-                frameColor = Qt::black;
-            }
-        }
-        qpainter->save();
-        qpainter->setPen(QPen(frameColor, 1.0));
-        qpainter->setBrush(Qt::NoBrush);
-        qpainter->drawRect(clip);
-        qpainter->restore();
+        m_lastPaintEntityPen = RS_Pen{};
+        m_lastPaintEntityPen.setFlags(RS2::FlagInvalid);
     }
-
 }

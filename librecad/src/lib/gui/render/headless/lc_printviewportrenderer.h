@@ -23,7 +23,10 @@
 #ifndef LC_PRINTVIEWPORTRENDERER_H
 #define LC_PRINTVIEWPORTRENDERER_H
 
+#include <memory>
+
 #include "lc_graphicviewportrenderer.h"
+#include "lc_plotstyle.h"
 
 class QPaintDevice;
 
@@ -43,10 +46,15 @@ public:
         return false;
     }
     void setPaperScale(const double p){m_paperScale = p;}
+    /** ALCOCAD: tabella stili di stampa (.ctb); vuota = colori e spessori degli oggetti. */
+    void setPlotStyle(std::shared_ptr<const LC_PlotStyle> style) {m_plotStyle = std::move(style);}
+    void setPlotLineWidths(const bool on) {m_plotLineWidths = on;}
     void loadSettings() override;
 protected:
     RS_Painter* m_painter {nullptr};
     double m_paperScale = 1.0;
+    std::shared_ptr<const LC_PlotStyle> m_plotStyle;
+    bool m_plotLineWidths = true;
     RS2::DrawingMode m_drawingMode = RS2::DrawingMode::ModeAuto;
     void setPenForPrintingEntity(RS_Painter *painter, RS_Entity *e);
     void doRender() override;

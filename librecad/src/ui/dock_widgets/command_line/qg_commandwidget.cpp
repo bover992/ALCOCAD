@@ -66,7 +66,7 @@ QString acadAutoComplete(const QString& typed) {
     for (const QChar ch : typed) {
         if (!ch.isLetter() && ch != QLatin1Char('_')) return {};
     }
-    static const char* const extra[] = {"salva", "salvacome", "apri", "nuovo", "chiudi", "stampa", "xrif", "allega"};
+    static const char* const extra[] = {"salva", "salvacome", "apri", "nuovo", "chiudi", "stampa", "xrif", "allega", "dimstile", "anteprima", "esportapdf"};
     QString best;
     const auto consider = [&](const QString& name) {
         if (name.size() > typed.size() && name.startsWith(typed, Qt::CaseInsensitive) &&

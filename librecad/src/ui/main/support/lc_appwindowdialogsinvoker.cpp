@@ -132,6 +132,7 @@ int LC_AppWindowDialogsInvoker::requestOptionsDrawingDialog(RS_Graphic& graphic,
     QG_DlgOptionsDrawing dlg(m_appWin);
     dlg.setGraphic(&graphic);
     dlg.showInitialTab(tabIndex);
+    if (tabIndex == QG_DlgOptionsDrawing::kDimensionsTabIndex) dlg.showAsDimStyleManager();
     const int result = dlg.exec();
     return result;
 }

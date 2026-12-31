@@ -38,6 +38,7 @@ inline const AliasGroup g_acadAliases[] = {
     {RS2::ActionDrawPoint,              {"punto", "po", "pt", "_point"}},
     {RS2::ActionDrawText,               {"testo", "t", "ts", "te", "td", "dt", "_text", "_dtext"}},
     {RS2::ActionDrawMText,              {"testom", "tsm", "tstm", "mtesto", "_mtext", "mtext", "mt"}},
+    {static_cast<RS2::ActionType>(RS2::ActionLast + 1), {"finestre", "finmult", "fm", "mv", "mview", "_mview", "vports", "_vports"}},
     {RS2::ActionDrawHatch,              {"tratteggio", "re", "ptr", "_hatch", "h"}},
 
     // Modifica

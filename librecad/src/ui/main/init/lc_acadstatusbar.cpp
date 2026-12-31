@@ -142,6 +142,12 @@ LC_AcadStatusBar::LC_AcadStatusBar(LC_ActionGroupManager* agm, LC_SnapManager* s
     m_model->setToolTip(tr("Spazio modello o carta"));
     connect(m_model, &QToolButton::clicked, this, [this]() { if (toggleModel) toggleModel(); });
     layout->addWidget(m_model);
+    auto* watch = new QTimer(this);
+    connect(watch, &QTimer::timeout, this, [this]() {
+        const QString text = isPaper && isPaper() ? tr("CARTA") : tr("MODELLO");
+        if (m_model->text() != text) m_model->setText(text);
+    });
+    watch->start(250);
     m_buttons.insert(QStringLiteral("model"), m_model);
     m_titles.insert(QStringLiteral("model"), tr("Modello o carta"));
 

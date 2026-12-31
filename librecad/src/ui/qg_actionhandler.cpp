@@ -26,6 +26,7 @@
 **********************************************************************/
 
 #include <QKeyEvent>
+#include "qg_graphicview.h"
 #include "rs_actionselectbase.h"
 #include "qg_actionhandler.h"
 #include "lc_acadaliases.h"
@@ -287,12 +288,24 @@ bool QG_ActionHandler::command(const QString& cmd) const {
             {"_saveas", "FileSaveAs"}, {"saveas", "FileSaveAs"}, {"apri", "FileOpen"}, {"_open", "FileOpen"},
             {"open", "FileOpen"}, {"nuovo", "FileNew"}, {"_new", "FileNew"}, {"_qnew", "FileNew"},
             {"chiudi", "FileClose"}, {"_close", "FileClose"}, {"stampa", "FilePrint"}, {"_plot", "FilePrint"},
-            {"plot", "FilePrint"},
+            {"plot", "FilePrint"}, {"anteprima", "FilePrintPreview"}, {"_preview", "FilePrintPreview"}, {"esportapdf", "FilePrintPDF"},
+            {"dimstile", "DimStyles"}, {"stiledim", "DimStyles"}, {"_dimstyle", "DimStyles"}, {"dimstyle", "DimStyles"},
+            {"dst", "DimStyles"}, {"ddim", "DimStyles"},
             // Riferimenti esterni come AutoCAD: XRIF tavolozza, ALLEGA file.
             {"xrif", "@xrefpalette"}, {"_xref", "@xrefpalette"}, {"xref", "@xrefpalette"},
             {"xr", "@xrefpalette"}, {"rifest", "@xrefpalette"}, {"allega", "@xrefattach"},
             {"_attach", "@xrefattach"}, {"xallega", "@xrefattach"}, {"_xattach", "@xrefattach"},
             {"xa", "@xrefattach"}};
+        // Spazio modello mobile: SPAZIOM entra nella finestra, SPAZIOC torna al foglio.
+        static const QStringList enter{"spaziom", "mspazio", "_mspace", "mspace", "sm", "ms"}, leave{"spazioc", "pspazio", "_pspace", "pspace", "ps"};
+        if (enter.contains(c) || leave.contains(c)) {
+            auto* view = dynamic_cast<QG_GraphicView*>(m_view);
+            const RS_Graphic* graphic = view != nullptr ? view->getGraphic() : nullptr;
+            if (graphic != nullptr && graphic->shownLayoutHandle() != 0) {
+                view->activatePaperViewport(enter.contains(c), RS_Vector(false));
+                return true;
+            }
+        }
         if (const auto it = fileCommands.constFind(c); it != fileCommands.constEnd()) {
             if (QC_ApplicationWindow* app = QC_ApplicationWindow::getAppWindow().get()) {
                 if (it.value().startsWith(QLatin1Char('@'))) {

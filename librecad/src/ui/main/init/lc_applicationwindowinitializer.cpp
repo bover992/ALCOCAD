@@ -19,6 +19,7 @@
  along with this program; if not, write to the Free Software
  Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  ******************************************************************************/
+#include "rs_graphic.h"
 #include "lc_acadstatusbar.h"
 #include "lc_layouttabbar.h"
 #include <QTabBar>
@@ -127,6 +128,11 @@ void LC_ApplicationWindowInitializer::initSnapManager() const {
     {
         QC_ApplicationWindow* app = m_appWin;
         acadStatus->cleanScreen = [app]() { app->alcoToggleCleanScreen(); };
+        acadStatus->isPaper = [app]() {
+            const auto* view = dynamic_cast<const QG_GraphicView*>(app->getCurrentGraphicView());
+            const RS_Graphic* graphic = view != nullptr ? view->getGraphic() : nullptr;
+            return graphic != nullptr && graphic->shownLayoutHandle() != 0 && view->activePaperViewport() == nullptr;
+        };
         acadStatus->toggleModel = [app]() {
             // Come il pulsante MODELLO/CARTA: passa dal modello al primo layout e viceversa.
             if (auto* bar = app->findChild<LC_LayoutTabBar*>()) {

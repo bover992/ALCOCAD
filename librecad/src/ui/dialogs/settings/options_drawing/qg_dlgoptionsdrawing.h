@@ -58,6 +58,8 @@ public:
     explicit QG_DlgOptionsDrawing(QWidget* parent = nullptr);
     ~QG_DlgOptionsDrawing() override;
     void showInitialTab(int tabIndex) const;
+    /** ALCOCAD: solo gli stili di quota, disposti come "Gestione stili di quota" di AutoCAD. */
+    void showAsDimStyleManager();
     void setGraphic(RS_Graphic* g);
     /// Reads a line type file; false when the file cannot be opened.
     static bool readLineTypeFile(const QString& path, QByteArray& data);

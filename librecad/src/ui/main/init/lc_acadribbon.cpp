@@ -633,6 +633,7 @@ void LC_AcadRibbon::build() {
     }
     {
         Panel p = addPanel(view, tr("Viste con nome"));
+        bigButton(p, "DrawPaperViewport", tr("Nuova\nfinestra"));
         bigButton(p, "ZoomViewSave", tr("Nuova\nvista"));
         smallButton(p, "ZoomViewRestore1", tr("Vista 1"));
         smallButton(p, "ZoomViewRestore2", tr("Vista 2"));

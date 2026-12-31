@@ -101,6 +101,7 @@
 #include "rs_blocklist.h"
 #include "rs_circle.h"
 #include "lc_hatchdefinitionlines.h"
+#include "lc_viewportentity.h"
 #include "lc_hatchdensity.h"
 #include "lc_hatchdensitytext.h"
 #include "rs_dialogfactory.h"
@@ -5378,7 +5379,31 @@ void RS_FilterDXFRW::addViewport(const DRW_Viewport &data) {
   vp.twistAngle = data.twistAngle;
   vp.layer = QString::fromUtf8(data.layer.c_str());
   vp.source = std::make_shared<DRW_Viewport>(data);
-  paper->viewports().push_back(vp);
+  if (vp.isPaperSheet() || vp.width <= 0.0 || vp.height <= 0.0) {
+    paper->viewports().push_back(vp);
+    return;
+  }
+  // ALCOCAD: la finestra e' un oggetto del foglio come gli altri.
+  auto *entity = new LC_ViewportEntity(paper->entities(), vp);
+  setEntityAttributes(entity, &data);
+  entity->setSourceHandle(0); // si scrive con writeDxfPaperSpaceContent()
+  entity->setReactorHandles({});
+  entity->setXDictHandle(0);
+  entity->setMaterialHandle(0);
+  entity->setPlotStyleHandle(0);
+  entity->setShadowHandle(0);
+  entity->setVisualStyleHandles(0, 0, 0);
+  if (!data.frozenLayerHandles.empty() && m_graphic->getLayerList() != nullptr) {
+    for (const RS_Layer *layer : *m_graphic->getLayerList()) {
+      const DRW_Layer *record = m_graphic->dwgAdvancedMetadata().findLayerTableEntryByName(
+          layer->getName().toStdString());
+      if (record != nullptr && std::find(data.frozenLayerHandles.begin(), data.frozenLayerHandles.end(),
+                                         static_cast<std::uint32_t>(record->handle)) != data.frozenLayerHandles.end())
+        entity->frozenLayers() << layer->getName();
+    }
+  }
+  entity->update();
+  paper->entities()->addEntity(entity);
 }
 
 void RS_FilterDXFRW::setBlock(const int handle) {
@@ -14024,9 +14049,58 @@ void RS_FilterDXFRW::writeDxfPaperSpaceContent(LC_PaperSpace *paper) {
       (m_dxfW != nullptr && m_version <= 1009))
     return;
   m_writingPaperSpace = true;
+  // La finestra del foglio (ID 1) per prima, poi quelle disegnate nel layout.
+  std::vector<std::pair<LC_PaperViewport, const LC_ViewportEntity *>> all;
+  for (const LC_PaperViewport &vp : paper->viewports())
+    all.emplace_back(vp, nullptr);
+  const bool hasSheet = std::any_of(all.begin(), all.end(), [](const auto &v) { return v.first.isPaperSheet(); });
+  for (const RS_Entity *e : *paper->entities()) {
+    if (e->rtti() != lc_acad::EntityPaperViewport || e->getFlag(RS2::FlagDeleted))
+      continue;
+    const auto *entity = static_cast<const LC_ViewportEntity *>(e);
+    all.emplace_back(entity->data(), entity);
+  }
+  if (!hasSheet && !all.empty()) {
+    // Senza la finestra del foglio AutoCAD non considera inizializzato il layout.
+    LC_PaperViewport sheet;
+    sheet.id = 1;
+    sheet.status = 1;
+    RS_Vector lo(0.0, 0.0), hi(420.0, 297.0);
+    for (const auto &layout : m_graphic->layouts()) {
+      if (m_graphic->paperSpaceForLayout(layout.handle) == paper)
+        m_graphic->layoutSheetExtents(layout.handle, lo, hi);
+    }
+    sheet.center = sheet.viewCenter = (lo + hi) * 0.5;
+    sheet.width = hi.x - lo.x;
+    sheet.height = sheet.viewHeight = hi.y - lo.y;
+    all.emplace(all.begin(), sheet, nullptr);
+  }
   int nextViewportId = 2;
-  for (const LC_PaperViewport &vp : paper->viewports()) {
+  for (const auto &[vp, entity] : all) {
     DRW_Viewport viewport = vp.source ? *vp.source : DRW_Viewport();
+    if (entity != nullptr) {
+      getEntityAttributes(&viewport, entity);
+      constexpr int displayLocked = 0x4000;
+      viewport.statusFlags = entity->isLocked() ? viewport.statusFlags | displayLocked
+                                                : viewport.statusFlags & ~displayLocked;
+      if (!vp.source)
+        viewport.statusFlags |= 0x8060;
+    }
+    // I layer congelati nella finestra: maniglie del file letto, da tradurre.
+    std::vector<std::uint32_t> frozen;
+#ifdef DWGSUPPORT
+    if (m_dwgW != nullptr) {
+      for (const std::uint32_t source : viewport.frozenLayerHandles) {
+        std::uint32_t output = 0;
+        DwgWriteSourceKind kind = DwgWriteSourceKind::Object;
+        const auto status = resolveDwgWriteCommonHandle(source, &output, &kind);
+        if (status != DwgWriteReferenceStatus::Ambiguous && status != DwgWriteReferenceStatus::Missing &&
+            status != DwgWriteReferenceStatus::Suppressed && kind == DwgWriteSourceKind::TableRecord && output != 0)
+          frozen.push_back(output);
+      }
+    }
+#endif
+    viewport.frozenLayerHandles = frozen;
     viewport.handle = DRW::NoHandle;
     viewport.parentHandle = DRW::NoHandle;
     viewport.space = DRW::PaperSpace;
@@ -14034,15 +14108,14 @@ void RS_FilterDXFRW::writeDxfPaperSpaceContent(LC_PaperSpace *paper) {
     viewport.pswidth = vp.width;
     viewport.psheight = vp.height;
     viewport.vpstatus = vp.status;
-    viewport.vpID = vp.id;
+    viewport.vpID = vp.isPaperSheet() ? 1 : 0;
     viewport.centerPX = vp.viewCenter.x;
     viewport.centerPY = vp.viewCenter.y;
     viewport.viewHeight = vp.viewHeight;
-    viewport.layer = vp.layer.isEmpty() ? std::string("0") : vp.layer.toUtf8().toStdString();
-    // ID 1 è la finestra del foglio; le altre hanno numeri da 2 in su.
-    if (viewport.vpID <= 0)
-      viewport.vpID = nextViewportId;
-    nextViewportId = std::max(nextViewportId, viewport.vpID) + 1;
+    if (entity == nullptr)
+      viewport.layer = vp.layer.isEmpty() ? std::string("0") : vp.layer.toUtf8().toStdString();
+    if (viewport.vpID != 1)
+      viewport.vpID = nextViewportId++; // le copie non devono ripetere il numero
     if (viewport.vpstatus == 0 && viewport.vpID != 1)
       viewport.vpstatus = 1;
 #ifdef DWGSUPPORT
@@ -18970,6 +19043,17 @@ void RS_FilterDXFRW::writeHeader(DRW_Header &data) {
     //        QString(RS_SYSTEM->localeToISO(QLocale::system().name().toLocal8Bit())),0
     //        );
     vars.insert(QString("$DWGCODEPAGE"), RS_Variable(m_codePage, 0));
+  }
+
+  // ALCOCAD: lo stile di quota corrente dev'essere uno di quelli salvati.
+  if (const auto current = vars.constFind("$DIMSTYLE"); current != vars.constEnd()) {
+    const QString name = current.value().getString();
+    const auto *styles = m_graphic->getDimStyleList()->getStylesList();
+    const bool known = std::any_of(styles->begin(), styles->end(), [&](const LC_DimStyle *s) {
+      return s != nullptr && s->getName().compare(name, Qt::CaseInsensitive) == 0;
+    });
+    if (!known)
+      vars.insert("$DIMSTYLE", RS_Variable(QString("Standard"), 2));
   }
 
   QHash<QString, RS_Variable>::iterator it = vars.begin();
@@ -35573,10 +35657,10 @@ LC_DimStyle *RS_FilterDXFRW::createDimStyle(const DRW_Dimstyle &s) {
   QString name = QString::fromUtf8(s.name.c_str());
   result->setName(name);
 
-  bool styleForEntityType = !result->isBaseStyle();
-  if (styleForEntityType) {
-    result->setModifyCheckMode(LC_DimStyle::ModificationAware::ALL);
-  }
+  // ALCOCAD: un valore scritto nel file e' dello stile anche se coincide con quello di
+  // partenza. Prima restava "non impostato" e prendeva quello dello stile corrente.
+  const bool styleForEntityType = true;
+  result->setModifyCheckMode(LC_DimStyle::ModificationAware::ALL);
 
   auto arrowStyle = result->arrowhead();
 

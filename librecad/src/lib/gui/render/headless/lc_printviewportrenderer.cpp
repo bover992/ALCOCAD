@@ -24,6 +24,7 @@
 
 #include <QPaintEngine>
 
+#include "lc_colornumbers.h"
 #include "lc_graphicviewport.h"
 #include "rs_document.h"
 #include "rs_graphic.h"
@@ -103,6 +104,18 @@ void LC_PrintViewportRenderer::setPenForPrintingEntity(RS_Painter *painter, RS_E
     m_lastPaintEntityPen.setDashOffset(patternOffset);
     // Avoid negative widths
     double width = pen.getWidth();
+    // ALCOCAD: la tabella stili di stampa decide spessore e colore secondo il colore ACI.
+    const LC_PlotStyle::Pen* plotPen = nullptr;
+    if (m_plotStyle != nullptr) {
+        int rgb = -1;
+        const RS_Color c = pen.getColor();
+        const int aci = c.toIntColor() == RS_Color::Black ? 7 : LC_ColorNumbers::colorToNumber(c, &rgb);
+        if (rgb == -1) {
+            plotPen = &m_plotStyle->pen(aci);
+            if (plotPen->width > 0.0) width = plotPen->width * 100.0;
+        }
+    }
+    if (!m_plotLineWidths) width = 0.0;
 //    int w = std::max(static_cast<int>(pen.getWidth()), 0);
 
 // - Scale pen width.
@@ -149,6 +162,7 @@ void LC_PrintViewportRenderer::setPenForPrintingEntity(RS_Painter *painter, RS_E
         (penColor.toIntColor() == RS_Color::Black && penColor.colorDistance(m_colorBackground) < RS_Color::MinColorDistance)) {
         pen.setColor(m_colorForeground);
     }
+    if (plotPen != nullptr) pen.setColor(RS_Color(LC_PlotStyle::plotted(*plotPen, pen.getColor().toQColor())));
 
     pen.setDashOffset(patternOffset);
 

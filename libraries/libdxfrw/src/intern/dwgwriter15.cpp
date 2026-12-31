@@ -508,6 +508,21 @@ void dwgWriter15::initHeaderControlHandles() {
     }
     m_header->clayerHandle = m_currentLayerHandle != 0 ? m_currentLayerHandle
                                                        : DRW::DwgLayer0Handle;
+    // ALCOCAD: lo stile di quota corrente, come il layer.
+    if (m_currentDimstyleHandle == 0) {
+        auto var = m_header->vars.find("$DIMSTYLE");
+        if (var == m_header->vars.end())
+            var = m_header->vars.find("DIMSTYLE");
+        if (var != m_header->vars.end() && var->second != nullptr
+            && var->second->type() == DRW_Variant::STRING) {
+            const std::string upper = toUpperCase(*var->second->content.s);
+            if (!upper.empty() && upper != "STANDARD") {
+                m_currentDimstyleName = upper;
+                m_currentDimstyleHandle = m_handles.next();
+            }
+        }
+    }
+    m_header->dimstyleHandle = m_currentDimstyleHandle;
 }
 
 bool dwgWriter15::writeDwgHeader() {
@@ -4372,7 +4387,8 @@ std::uint32_t dwgWriter15::addDimstyle(const DRW_Dimstyle& ds) {
         }
         return existing->second;
     }
-    std::uint32_t h = m_handles.next();
+    const std::uint32_t h = m_currentDimstyleHandle != 0 && upper == m_currentDimstyleName
+        ? m_currentDimstyleHandle : m_handles.next();
     m_writingCtx.dimstyleMap[upper] = h;
     m_pendingDimstyles.emplace_back(h, ds);
     return h;

@@ -2459,7 +2459,8 @@ private:
   }
   /** A text without a record of its own: an ATTRIB of its INSERT, or left out. */
   bool hasNoOwnRecord(const RS_Entity *entity) const {
-    return isInsertAttribChild(entity) ||
+    return static_cast<unsigned>(entity->rtti()) == static_cast<unsigned>(RS2::EntityDimArrowBlock) + 1u ||  // finestra di layout
+           isInsertAttribChild(entity) ||
            m_insertAttribPlan.leftOut.count(entity) != 0;
   }
   void writeEntity(RS_Entity *e);

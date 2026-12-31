@@ -100,6 +100,10 @@ class QG_GraphicView:   public RS_GraphicView,
                         public LC_UCSListListener{
     Q_OBJECT
 public:
+    /** ALCOCAD: finestra di layout attiva, o nullptr. */
+    class LC_ViewportEntity* activePaperViewport() const;
+    bool activatePaperViewport(bool on, const RS_Vector& at);
+
     void initRelativePointInputWidget();
     // fixme - sand - files - restore - what if action context is null?? As for hatch dialog?
     explicit QG_GraphicView(QWidget *parent,  RS_Document *doc = nullptr, LC_ActionContext* actionContext = nullptr);
@@ -214,6 +218,11 @@ signals:
     void xbutton1_released();
     void gridStatusChanged(QString);
 private:
+    unsigned long long m_activePaperViewport = 0;
+    bool m_paperViewportPan = false;
+    bool m_skipRelease = false;
+    RS_Vector m_paperViewportPoint{0., 0.};
+    void paperViewportChanged();
     void zoomAtPointer(const QPointF& pos, double ratio, Qt::MouseButtons buttons);
     void refreshStretchWindow(const QPointF& pos, Qt::MouseButtons buttons);
     QString m_device;

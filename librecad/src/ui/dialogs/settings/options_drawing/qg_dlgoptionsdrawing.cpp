@@ -26,6 +26,8 @@
 
 #include "qg_dlgoptionsdrawing.h"
 
+#include <QLabel>
+#include <QPushButton>
 #include <QDir>
 #include <QFile>
 #include <QSaveFile>
@@ -249,6 +251,66 @@ void QG_DlgOptionsDrawing::init() {
 }
 
 #define TO_MM(v) RS_Units::convert(v, RS2::Millimeter, unit)
+
+void QG_DlgOptionsDrawing::showAsDimStyleManager() {
+    tabWidget->hide();
+    buttonBox->hide();
+    setWindowTitle(tr("Gestione stili di quota"));
+    auto* page = new QWidget(this);
+    auto* grid = new QGridLayout(page);
+    auto* current = new QHBoxLayout();
+    current->addWidget(new QLabel(tr("Stile di quota corrente:"), page));
+    lblActiveStyle->setParent(page);
+    current->addWidget(lblActiveStyle, 1);
+    grid->addLayout(current, 0, 0, 1, 3);
+    grid->addWidget(new QLabel(tr("Stili:"), page), 1, 0);
+    auto* previewTitle = new QLabel(page);
+    grid->addWidget(previewTitle, 1, 1);
+    lvDimStyles->setParent(page);
+    lvDimStyles->setMinimumWidth(210);
+    lvDimStyles->setHeaderHidden(true);
+    for (int i = 1; i < lvDimStyles->model()->columnCount(); ++i) lvDimStyles->hideColumn(i);
+    grid->addWidget(lvDimStyles, 2, 0);
+    m_previewView->setParent(page);
+    m_previewView->setMinimumSize(380, 300);
+    grid->addWidget(m_previewView, 2, 1);
+    auto* buttons = new QVBoxLayout();
+    const auto add = [&](const QString& text, QToolButton* source) {
+        auto* b = new QPushButton(text, page);
+        b->setAutoDefault(false);
+        connect(b, &QPushButton::clicked, source, &QToolButton::click);
+        buttons->addWidget(b);
+    };
+    add(tr("Imposta corrente"), tbDimDefault);
+    add(tr("Nuovo..."), tbDimNew);
+    add(tr("Modifica..."), tbDimEdit);
+    add(tr("Rinomina..."), tbDimRename);
+    add(tr("Elimina"), tbDimRemove);
+    buttons->addSpacing(12);
+    add(tr("Importa..."), tbDimImport);
+    add(tr("Esporta..."), tbDimExport);
+    buttons->addStretch(1);
+    grid->addLayout(buttons, 2, 2);
+    grid->setColumnStretch(1, 1);
+    grid->setRowStretch(2, 1);
+    auto* bottom = new QHBoxLayout();
+    bottom->addStretch(1);
+    auto* done = new QPushButton(tr("Chiudi"), page);
+    done->setDefault(true);
+    connect(done, &QPushButton::clicked, buttonBox->button(QDialogButtonBox::Ok), &QPushButton::click);
+    bottom->addWidget(done);
+    grid->addLayout(bottom, 3, 0, 1, 3);
+    const auto title = [this, previewTitle](const QModelIndex& index) {
+        const LC_DimStyleItem* item = index.isValid() ? getDimStylesModel()->getItemForIndex(index) : nullptr;
+        previewTitle->setText(item != nullptr ? tr("Anteprima di: %1").arg(LC_DimStyleItem::getDisplayDimStyleName(item->dimStyle())) : QString());
+    };
+    connect(lvDimStyles->selectionModel(), &QItemSelectionModel::currentChanged, page, title);
+    title(lvDimStyles->currentIndex());
+    for (QWidget* w : std::initializer_list<QWidget*>{lvDimStyles, lblActiveStyle, m_previewView}) w->show();
+    if (auto* own = qobject_cast<QGridLayout*>(layout())) own->addWidget(page, own->rowCount(), 0, 1, -1);
+    else layout()->addWidget(page);
+    resize(760, 440);
+}
 
 void QG_DlgOptionsDrawing::prepareDimStyleItems(QList<LC_DimStyleItem*>& items) const {
     const QString defaultDimStyleName = m_graphic->getDefaultDimStyleName();
@@ -619,7 +681,7 @@ void QG_DlgOptionsDrawing::doCreateDimStyle(const QString& newStyleName, LC_DimS
         }
     }
 
-    dimStyleManager.setWindowTitle(tr("Style to Create - ") + LC_DimStyleItem::getDisplayDimStyleName(styleCopyToEdit));
+    dimStyleManager.setWindowTitle(tr("Nuovo stile di quota: ") + LC_DimStyleItem::getDisplayDimStyleName(styleCopyToEdit));
     QApplication::restoreOverrideCursor();
     dimStyleManager.refreshPreview();
 
@@ -671,7 +733,7 @@ void QG_DlgOptionsDrawing::onDimStyleEdit([[maybe_unused]] bool checked) {
         }
 
         dimStyleManager.refreshPreview();
-        dimStyleManager.setWindowTitle(tr("Dimension style editing - ") + LC_DimStyleItem::getDisplayDimStyleName(originalStyleToEdit));
+        dimStyleManager.setWindowTitle(tr("Modifica stile di quota: ") + LC_DimStyleItem::getDisplayDimStyleName(originalStyleToEdit));
         QApplication::restoreOverrideCursor();
 
         if (dimStyleManager.exec() == QDialog::Accepted) {

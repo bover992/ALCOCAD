@@ -34,6 +34,7 @@
 #include "lc_graphicviewport.h"
 #include "lc_linetypelist.h"
 #include "lc_textstylelist.h"
+#include "lc_viewportentity.h"
 #include "qc_applicationwindow.h"
 #include "qg_linetypebox.h"
 #include "qg_pentoolbar.h"
@@ -59,6 +60,7 @@
 #include "rs_polyline.h"
 #include "rs_settings.h"
 #include "rs_text.h"
+#include "rs_units.h"
 
 namespace {
 constexpr int PropRole = Qt::UserRole;
@@ -363,7 +365,7 @@ QString LC_AcadPropertiesPalette::typeName(const RS2::EntityType type) {
         {RS2::EntityDimAligned, tr("Quota allineata")}, {RS2::EntityDimAngular, tr("Quota angolare")},
         {RS2::EntityDimRadial, tr("Quota radiale")}, {RS2::EntityDimDiametric, tr("Quota diametrica")},
         {RS2::EntityDimOrdinate, tr("Quota coordinata")}, {RS2::EntityDimArc, tr("Quota lunghezza arco")},
-        {RS2::EntityDimLeader, tr("Direttrice")}};
+        {RS2::EntityDimLeader, tr("Direttrice")}, {lc_acad::EntityPaperViewport, tr("Finestra")}};
     return names.value(type, tr("Oggetto"));
 }
 
@@ -873,6 +875,64 @@ void LC_AcadPropertiesPalette::addFor(const RS2::EntityType type) {
                 return true;
             });
             number(geo, tr("Area"), [h](const RS_Entity* e) { return h(e)->getTotalArea(); });
+            break;
+        }
+        case lc_acad::EntityPaperViewport: {
+            using E = LC_ViewportEntity;
+            const auto w = [](const RS_Entity* e) { return static_cast<const E*>(e); };
+            // Cambia un campo dei dati della finestra.
+            const auto edit = [](RS_Entity* e, const auto& change) {
+                LC_PaperViewport data = static_cast<E*>(e)->data();
+                change(data);
+                static_cast<E*>(e)->setData(data);
+            };
+            xy(geo, tr("X centro"), tr("Y centro"), [w](const RS_Entity* e) { return w(e)->data().center; },
+               [edit](RS_Entity* e, const RS_Vector& v) { edit(e, [&](LC_PaperViewport& d) { d.center = v; }); });
+            for (const bool isWidth : {false, true}) {
+                number(geo, isWidth ? tr("Larghezza") : tr("Altezza"), [w, isWidth](const RS_Entity* e) { return isWidth ? w(e)->data().width : w(e)->data().height; },
+                       [edit, isWidth](RS_Entity* e, const double v) {
+                           if (!(v > 0.0)) return false;
+                           edit(e, [&](LC_PaperViewport& d) {
+                               const double s = d.scale();
+                               (isWidth ? d.width : d.height) = v;
+                               if (s > 0.0) d.viewHeight = d.height / s;
+                           });
+                           return true;
+                       });
+            }
+            m_props << Prop{misc, tr("Attiva"), [w](const RS_Entity* e) { return yesNo(w(e)->data().isOn()); },
+                            [edit](RS_Entity* e, const QString& s) { edit(e, [&](LC_PaperViewport& d) { d.status = s == "No" ? 0 : 2; if (d.id == 0) d.id = 2; }); return true; },
+                            []() { return QStringList{yesNo(true), yesNo(false)}; }, {}};
+            m_props << Prop{misc, tr("Visualizzazione bloccata"), [w](const RS_Entity* e) { return yesNo(w(e)->isLocked()); },
+                            [](RS_Entity* e, const QString& s) { static_cast<E*>(e)->setLocked(s != "No"); return true; },
+                            []() { return QStringList{yesNo(true), yesNo(false)}; }, {}};
+            // Nei disegni in metri o centimetri 1:100 vale 10 o 0.1 mm per unita'.
+            const RS2::Unit unit = m_document->getGraphic() != nullptr ? m_document->getGraphic()->getUnit() : RS2::None;
+            const double toMm = unit == RS2::Meter || unit == RS2::Centimeter ? RS_Units::getFactorToMM(unit) : 1.0;
+            const auto scales = [toMm]() {
+                QStringList l;
+                for (const int n : {1, 2, 5, 10, 20, 25, 50, 75, 100, 200, 250, 500, 1000, 2000, 5000, 10000}) l << QStringLiteral("1:%1").arg(n);
+                return l;
+            };
+            m_props << Prop{misc, toMm == 1.0 ? tr("Scala standard") : unit == RS2::Meter ? tr("Scala standard (metri)") : tr("Scala standard (cm)"),
+                            [w, toMm, scales](const RS_Entity* e) {
+                                const double n = toMm / w(e)->data().scale();
+                                const QString text = QStringLiteral("1:%1").arg(std::round(n));
+                                return std::abs(n - std::round(n)) < 1.0e-4 * n && scales().contains(text) ? text : tr("Personalizzata");
+                            },
+                            [toMm](RS_Entity* e, const QString& s) {
+                                const double n = s.section(':', 1).toDouble();
+                                if (!(n > 0.0)) return false;
+                                static_cast<E*>(e)->setScale(toMm / n);
+                                return true;
+                            }, scales, {}};
+            m_props << Prop{misc, tr("Scala personalizzata"), [w](const RS_Entity* e) { return QString::number(w(e)->data().scale(), 'g', 8); },
+                            [](RS_Entity* e, const QString& s) {
+                                double v = 0.0;
+                                if (!parse(s, v) || !(v > 0.0)) return false;
+                                static_cast<E*>(e)->setScale(v);
+                                return true;
+                            }};
             break;
         }
         case RS2::EntitySpline:

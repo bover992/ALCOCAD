@@ -43,6 +43,9 @@ public:
     static LC_DimStylePreviewGraphicView* init(QWidget* parent,RS_Graphic* originalGraphic, RS2::EntityType dimensionType);
     static LC_DimStylePreviewGraphicView* init(QWidget* parent,RS_Graphic* originalGraphic, const RS_Dimension* dimension);
 protected:
+    bool m_acadSample = false;
+    void rebuildSample();
+    void resizeEvent(QResizeEvent* event) override;
     LC_DimStylePreviewGraphicView(QWidget* parent,LC_ActionContext* actionContext);
     ~LC_DimStylePreviewGraphicView() override;
     bool proceedEvent(QEvent* event) override;

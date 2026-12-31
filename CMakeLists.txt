@@ -2048,6 +2048,14 @@ set (SHARED_SOURCES
      librecad/src/ui/main/init/lc_acadribbon.cpp
      librecad/src/ui/main/init/lc_acadicons.cpp
      librecad/src/ui/dialogs/acad/lc_acadpickers.cpp
+     librecad/src/lib/engine/document/entities/lc_viewportentity.cpp
+     librecad/src/lib/engine/document/entities/lc_viewportentity.h
+     librecad/src/actions/drawing/draw/lc_action_acad_viewport.cpp
+     librecad/src/actions/drawing/draw/lc_action_acad_viewport.h
+     librecad/src/ui/dialogs/acad/lc_acadplotdialog.cpp
+     librecad/src/ui/dialogs/acad/lc_acadplotdialog.h
+     librecad/src/lib/printing/lc_plotstyle.cpp
+     librecad/src/lib/printing/lc_plotstyle.h
      librecad/src/ui/main/init/lc_acadhatchtab.cpp
      librecad/src/ui/main/init/lc_acadhatchtab.h
      librecad/src/actions/drawing/draw/hatch/lc_action_acad_hatch.cpp

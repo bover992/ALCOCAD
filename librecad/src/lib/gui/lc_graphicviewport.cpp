@@ -787,7 +787,7 @@ void LC_GraphicViewport::setOffsetAndFactor(const int ox, const int oy, const do
     fireViewportChanged();
 }
 
-void LC_GraphicViewport::justSetOffsetAndFactor(const int ox, const int oy, const double f){
+void LC_GraphicViewport::justSetOffsetAndFactor(const double ox, const double oy, const double f){
     m_offsetX = ox;
     m_offsetY = oy;
     m_factor.x = std::abs(f);

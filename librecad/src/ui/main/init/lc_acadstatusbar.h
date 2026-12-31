@@ -30,6 +30,7 @@ public:
 
     std::function<void()> cleanScreen;   ///< Ctrl+0
     std::function<void()> toggleModel;   ///< MODELLO / CARTA
+    std::function<bool()> isPaper;  // vero in un layout, fuori dalle finestre
 
 private:
     QToolButton* addButton(const QString& id, const QString& iconKind, const QString& tip, bool checkable);

@@ -32,6 +32,7 @@
 struct LC_UCSMarkOptions{
     /** coordinate origin marker */
     bool showUcsZeroMarker = false;
+    bool hideIcon = false;  ///< ALCOCAD: anteprime senza icona UCS
     bool showWcsZeroMarker = true;
     int csZeroMarkerSize = 30;
     int csZeroMarkerFontSize = 10;

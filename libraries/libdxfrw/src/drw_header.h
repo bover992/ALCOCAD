@@ -124,6 +124,8 @@ public:
           vportCtrl(h.vportCtrl),
           vpEntHeaderCtrl(h.vpEntHeaderCtrl),
           clayerHandle(h.clayerHandle),
+          dimstyleHandle(h.dimstyleHandle),
+          textstyleHandle(h.textstyleHandle),
           handSeed(h.handSeed),
           m_dwgHandseedBitOffset(h.m_dwgHandseedBitOffset) {
         h.curr = nullptr;
@@ -227,6 +229,8 @@ private:
         vportCtrl = h.vportCtrl;
         vpEntHeaderCtrl = h.vpEntHeaderCtrl;
         clayerHandle = h.clayerHandle;
+        dimstyleHandle = h.dimstyleHandle;
+        textstyleHandle = h.textstyleHandle;
     }
 
     void swap(DRW_Header& other) noexcept {
@@ -249,6 +253,8 @@ private:
         swap(vportCtrl, other.vportCtrl);
         swap(vpEntHeaderCtrl, other.vpEntHeaderCtrl);
         swap(clayerHandle, other.clayerHandle);
+        swap(dimstyleHandle, other.dimstyleHandle);
+        swap(textstyleHandle, other.textstyleHandle);
         swap(dwgFlags, other.dwgFlags);
         swap(handSeed, other.handSeed);
         swap(m_dwgHandseedBitOffset, other.m_dwgHandseedBitOffset);
@@ -326,6 +332,8 @@ private:
     /// DWG reader turns it into the "CLAYER" name once the LAYER table is read;
     /// the DWG writer sets it to the handle it gives the layer $CLAYER names.
     std::uint32_t clayerHandle {0};
+    std::uint32_t dimstyleHandle {0};   // ALCOCAD: stile di quota corrente
+    std::uint32_t textstyleHandle {0};  // ALCOCAD: stile di testo corrente
     /// HANDSEED: the document's high-water-mark allocated handle.
     /// parseDwg captures it from the data stream; a fresh DWG encode writes a
     /// fixed-width placeholder and finalizes it after object handles exist.

@@ -7560,6 +7560,12 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
   if (!ret)
     return abortTablePhase();
 
+  // ALCOCAD: come per CLAYER, stile di quota e di testo correnti per nome.
+  if (const auto ds = dimstylemap.find(hdr.dimstyleHandle); ds != dimstylemap.end())
+    hdr.addStr("DIMSTYLE", ds->second->name, 2);
+  if (const auto ts = stylemap.find(hdr.textstyleHandle); ts != stylemap.end())
+    hdr.addStr("TEXTSTYLE", ts->second->name, 7);
+
   // parse vports, start with vports Control
   mit = ObjectMap.find(hdr.vportCtrl);
   if (mit == ObjectMap.end()) {
