@@ -1235,8 +1235,12 @@ bool dwgWriter15::emitBlockRecord(std::uint32_t handle,
         body.putBitShort(0);               // xrefindex BS (R2004-)
         body.putBit(0);                    // flags bit 4 (xref dep)
     }
-    body.putBit(0);                        // anon (*U bit)
-    body.putBit(0);                        // attdefs
+    // ALCOCAD: blocchi anonimi (*U, *D, *T...) segnati come in AutoCAD.
+    body.putBit(!name.empty() && name[0] == '*'
+                && handle != reservedHandle::BLOCK_MODEL_SPACE
+                && name.rfind("*Paper_Space", 0) != 0 && name.rfind("*PAPER_SPACE", 0) != 0
+                && name.rfind("*Model_Space", 0) != 0 && name.rfind("*MODEL_SPACE", 0) != 0 ? 1 : 0);
+    body.putBit(m_alcoBlocksWithAttdef.count(handle) != 0 ? 1 : 0); // attdefs (ALCOCAD)
     body.putBit(isXref ? 1 : 0);           // xref
     body.putBit(xrefOverlay ? 1 : 0);      // overlaid xref
     body.putBit(isXref ? 1 : 0);           // R2000+ loaded-xref
@@ -4552,6 +4556,17 @@ bool dwgWriter15::recordBlockOwnedEntity(const DRW_Entity& entity) {
         return false;
     }
     handles->push_back(entity.handle);
+    if (dynamic_cast<const DRW_Attdef*>(&entity) != nullptr) {
+        // ALCOCAD: il blocco dichiara di contenere definizioni di attributi.
+        if (handles == &m_modelSpaceEntityHandles)
+            m_alcoBlocksWithAttdef.insert(reservedHandle::BLOCK_MODEL_SPACE);
+        else if (handles == &m_paperSpaceEntityHandles)
+            m_alcoBlocksWithAttdef.insert(reservedHandle::BLOCK_PAPER_SPACE);
+        else
+            for (const PendingUserBlock& block : m_userBlocks)
+                if (handles == &block.entityHandles)
+                    m_alcoBlocksWithAttdef.insert(block.blockRecordHandle);
+    }
     return true;
 }
 

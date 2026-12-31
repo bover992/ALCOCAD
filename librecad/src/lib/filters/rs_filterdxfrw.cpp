@@ -5445,6 +5445,8 @@ constexpr const char *k3dFaceMarker = "LibreCAD_3DFACE";
 // INSERT by lineage (RS_Entity::ownerLineage()) and is tagged with what a
 // text does not model, so the writer can rebuild the native child sequence.
 constexpr const char *kInsertAttribMarker = "LibreCAD_INSERT_ATTRIB";
+// ALCOCAD: definizione di attributo (ATTDEF) tenuta come testo con i suoi dati.
+constexpr const char *kAlcoAttdefMarker = "ALCOCAD_ATTDEF";
 constexpr const char *kInsertAttribMTextMarker = "LibreCAD_INSERT_ATTRIB_MTEXT";
 constexpr const char *kInsertAttribMTextXDataMarker =
     "LibreCAD_INSERT_ATTRIB_MTEXT_XDATA";
@@ -6882,7 +6884,8 @@ extractInsertAttribSidecar(const RS_Entity *entity) {
 // The names under which a text keeps what it was read with as a block
 // attribute.
 bool isInsertAttribSidecarMarker(const std::string &marker) {
-  return marker == kInsertAttribMarker || marker == kInsertAttribMTextMarker ||
+  return marker == kInsertAttribMarker || marker == kAlcoAttdefMarker ||
+         marker == kInsertAttribMTextMarker ||
          marker == kInsertAttribMTextXDataMarker ||
          marker == kInsertAttribMTextCommonMarker;
 }
@@ -8797,6 +8800,56 @@ void RS_FilterDXFRW::addMText(const DRW_MText &data) {
  * Implementation of the method which handles
  * texts (TEXT).
  */
+namespace {
+struct AlcoAttdef {
+  int flags = 0, fieldLength = 0, lock = 0, textgen = 0, visible = 1;
+  std::string tag, prompt, value;
+};
+RS_Text *s_alcoLastText = nullptr; // ultimo testo creato da addText()
+
+std::optional<AlcoAttdef> extractAlcoAttdef(const RS_Entity *entity) {
+  if (entity == nullptr || !entity->hasDrwExtData())
+    return std::nullopt;
+  AlcoAttdef a;
+  bool in = false, found = false;
+  int ints = 0, strings = 0;
+  for (const auto &v : entity->getDrwExtData()) {
+    if (!v)
+      continue;
+    if (v->code() == 1001) {
+      in = v->type() == DRW_Variant::STRING && v->content.s != nullptr &&
+           *v->content.s == kAlcoAttdefMarker;
+      found = found || in;
+      continue;
+    }
+    if (!in)
+      continue;
+    if (v->code() == 1070 && v->type() == DRW_Variant::INTEGER) {
+      const int n = static_cast<int>(v->content.i);
+      switch (ints++) {
+      case 0: a.flags = n; break;
+      case 1: a.fieldLength = n; break;
+      case 2: a.lock = n; break;
+      case 3: a.textgen = n; break;
+      case 4: a.visible = n; break;
+      default: break;
+      }
+    } else if (v->code() == 1000 && v->type() == DRW_Variant::STRING &&
+               v->content.s != nullptr) {
+      switch (strings++) {
+      case 0: a.tag = *v->content.s; break;
+      case 1: a.prompt = *v->content.s; break;
+      case 2: a.value = *v->content.s; break;
+      default: break;
+      }
+    }
+  }
+  if (!found || ints < 5 || strings < 3)
+    return std::nullopt;
+  return a;
+}
+} // namespace
+
 void RS_FilterDXFRW::addText(const DRW_Text &data) {
   RS_DEBUG->print("RS_FilterDXFRW::addText");
   auto refPoint = RS_Vector(data.basePoint.x, data.basePoint.y);
@@ -8851,13 +8904,39 @@ void RS_FilterDXFRW::addText(const DRW_Text &data) {
   }
   entity->update();
   addToTargetContainer(entity);
+  s_alcoLastText = entity;
 }
 
 void RS_FilterDXFRW::addAttDef(const DRW_Attdef &data) {
-  // LibreCAD has no standalone attribute-definition model. Preserve the
-  // visible BLOCK definition as text instead of silently dropping it; the
-  // original DXF/DWG attribute fields remain available to libdxfrw callers.
-  addText(data);
+  // ALCOCAD: l'attributo resta una vera definizione. Si vede come in AutoCAD
+  // (l'etichetta nel disegno, niente dentro i blocchi inseriti, tranne le
+  // costanti) e si riscrive come ATTDEF con etichetta, richiesta e valore.
+  const bool constant = (data.attribFlags & 2) != 0;
+  const std::string value =
+      data.text.empty() && data.mtext ? data.mtext->text : data.text;
+  DRW_Text shown(static_cast<const DRW_Text &>(data));
+  shown.text = constant || data.tag.empty() ? value : data.tag;
+  s_alcoLastText = nullptr;
+  addText(shown);
+  RS_Text *entity = s_alcoLastText;
+  s_alcoLastText = nullptr;
+  if (entity == nullptr)
+    return;
+  std::vector<std::shared_ptr<DRW_Variant>> payload;
+  for (const std::int32_t n :
+       {std::int32_t{data.attribFlags}, std::int32_t{data.m_fieldLength},
+        std::int32_t{data.lockPosition ? 1 : 0},
+        static_cast<std::int32_t>(data.textgen),
+        std::int32_t{data.visible ? 1 : 0}})
+    payload.push_back(std::make_shared<DRW_Variant>(1070, n));
+  for (const std::string &t : {std::string(data.tag), std::string(data.prompt),
+                               std::string(value)})
+    payload.push_back(std::make_shared<DRW_Variant>(1000, t));
+  appendTypeSidecar(entity, kAlcoAttdefMarker, std::move(payload));
+  const bool inBlock = entity->getParent() != nullptr &&
+                       entity->getParent()->rtti() == RS2::EntityBlock;
+  if (inBlock && (!constant || (data.attribFlags & 1) != 0))
+    entity->setVisible(false);
 }
 
 /**
@@ -13896,6 +13975,12 @@ void RS_FilterDXFRW::writeBlocks() {
         noteDxfWrite(m_dxfW->writeBlock(&block));
         continue;
       }
+      for (RS_Entity *e :
+           lc::LC_ContainerTraverser{*blk, RS2::ResolveNone}.entities())
+        if (!e->getFlag(RS2::FlagDeleted) && extractAlcoAttdef(e)) {
+          block.flags |= 2; // ALCOCAD: contiene definizioni di attributi
+          break;
+        }
       noteDxfWrite(m_dxfW->writeBlock(&block));
       for (RS_Entity *e :
            lc::LC_ContainerTraverser{*blk, RS2::ResolveNone}.entities()) {
@@ -33043,6 +33128,42 @@ void RS_FilterDXFRW::writeText(RS_Text *t) {
      { text.secPoint.x = t->getSecondPoint().x; text.secPoint.y =
      t->getSecondPoint().y;
       }*/
+
+  if (const auto def = extractAlcoAttdef(t)) {
+    // ALCOCAD: definizione di attributo.
+    DRW_Attdef att;
+    const auto type = att.eType;
+    static_cast<DRW_Text &>(att) = text;
+    att.eType = type;
+    att.attribFlags = static_cast<std::uint8_t>(def->flags);
+    att.m_fieldLength = def->fieldLength;
+    att.lockPosition = def->lock != 0;
+    att.textgen = def->textgen;
+    att.visible = def->visible != 0;
+    att.tag = def->tag;
+    att.prompt = def->prompt;
+    att.text = def->value;
+    // Testo cambiato nel disegno: e' l'etichetta (o il valore, se costante).
+    const bool constant = (def->flags & 2) != 0 || def->tag.empty();
+    const std::string &shown = constant ? def->value : def->tag;
+    if (t->getText() != toNativeSingleLineString(QString::fromUtf8(shown.c_str()))) {
+      const std::string now =
+          toDxfSingleLineString(t->getText(), m_dwgW == nullptr).toUtf8().toStdString();
+      if (constant)
+        att.text = now;
+      else
+        att.tag = now;
+    }
+    if (m_dwgW) {
+      att.styleH.ref =
+          dwgWriteHandleByName(m_dwgWriteTextStyleHandleByName, att.style);
+      if (!m_dwgW->writeAttdef(&att))
+        ALCO_FAIL();
+      return;
+    }
+    noteDxfWrite(m_dxfW->writeAttdef(&att));
+    return;
+  }
 
   if (!t->getText().isEmpty()) {
     text.text =

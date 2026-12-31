@@ -1647,10 +1647,7 @@ bool dwgRW::writeAttrib(DRW_Attrib *ent) {
 }
 
 bool dwgRW::writeAttdef(DRW_Attdef *ent) {
-    if (writer == nullptr || !writer->hasActiveBlockContent()) {
-        markDwgWriteFailure();
-        return recordWriteResult(WriteSkipKind::Entity, false);
-    }
+    // ALCOCAD: anche nello spazio modello (disegni usati come cartiglio).
     return encodeEntityForWrite(ent);
 }
 

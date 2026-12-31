@@ -647,6 +647,7 @@ private:
     std::vector<std::uint32_t> m_paperSpaceInsertHandles;
     std::map<std::uint32_t, std::uint32_t> m_alcoLayoutByBlockRecord; // ALCOCAD
     std::vector<std::uint32_t> m_alcoPaperViewports; // ALCOCAD
+    std::set<std::uint32_t> m_alcoBlocksWithAttdef; // ALCOCAD
 public:
     std::uint32_t alcoDefaultVisualStyle() const;
     void alcoAddPaperViewport(std::uint32_t h) { if (h != 0) m_alcoPaperViewports.push_back(h); }
