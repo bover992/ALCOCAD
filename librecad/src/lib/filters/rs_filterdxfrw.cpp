@@ -5388,6 +5388,18 @@ void RS_FilterDXFRW::addViewport(const DRW_Viewport &data) {
   vp.twistAngle = data.twistAngle;
   vp.layer = QString::fromUtf8(data.layer.c_str());
   vp.source = std::make_shared<DRW_Viewport>(data);
+  // ALCOCAD: nel DWG il numero della finestra non c'e'. Quella del foglio (che
+  // AutoCAD non mostra) guarda la carta stessa: vista e finestra coincidono.
+  const double tolerance = 1e-6 * (1.0 + std::abs(vp.height));
+  if (vp.id == 0 && vp.height > 0.0 && std::abs(vp.twistAngle) < 1e-9 &&
+      vp.viewCenter.distanceTo(vp.center) < tolerance &&
+      std::abs(vp.viewHeight - vp.height) < tolerance) {
+    const auto &known = paper->viewports();
+    if (std::any_of(known.cbegin(), known.cend(),
+                    [](const LC_PaperViewport &v) { return v.isPaperSheet(); }))
+      return;
+    vp.id = 1;
+  }
   if (vp.isPaperSheet() || vp.width <= 0.0 || vp.height <= 0.0) {
     paper->viewports().push_back(vp);
     return;
