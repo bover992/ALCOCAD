@@ -51,16 +51,19 @@ class LC_AcadPlotDialog : public QDialog {
 public:
     /** Punto d'ingresso del comando STAMPA; pdf propone il file PDF, preview apre subito l'anteprima. */
     static void run(QWidget* parent, RS_GraphicView* view, const QString& fileName, bool pdf, bool preview);
+    /** Impostazione di pagina del layout mostrato (foglio, plotter, scala, stile): vero se e' cambiata. */
+    static bool setupPage(QWidget* parent, RS_GraphicView* view, const QString& fileName);
     /** Disegna su stampante, PDF o immagine (gia' grande quanto il foglio). */
     static bool render(RS_Graphic& graphic, QPaintDevice& device, const LC_PlotSetup& setup, QPrinter* printer);
 
 private:
     enum Result { PickWindow = 2 };
-    LC_AcadPlotDialog(QWidget* parent, RS_GraphicView* view, const QString& fileName);
+    LC_AcadPlotDialog(QWidget* parent, RS_GraphicView* view, const QString& fileName, bool pageOnly = false);
     RS_GraphicView* m_view;
     RS_Graphic* m_graphic;
     QString m_fileName;
     bool m_layout = false;
+    bool m_pageOnly = false;  ///< "Imposta pagina": non stampa, salva nel layout
     bool m_updating = false;
     RS_Vector m_windowLo{false}, m_windowHi{false};
 
@@ -74,6 +77,11 @@ private:
 
     void fillPapers();
     QSizeF paperSize() const;
+    QString printerName() const;     ///< vuoto = file PDF
+    QString plotterFile() const;     ///< .pc3 scelto
+    void pickCustomPaper();
+    void loadLayout();
+    void applyToLayout();
     QMarginsF margins() const;
     bool areaRect(RS_Vector& lo, RS_Vector& hi) const;
     void update();

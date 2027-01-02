@@ -125,6 +125,9 @@
 #include "rs_fileio.h"
 #include "rs_settings.h"
 #include "lc_xrefpalette.h"
+#include "lc_acadoptionsdialog.h"
+#include "lc_layouttabbar.h"
+#include "lc_viewportentity.h"
 #include "rs_blocklist.h"
 #include "rs_units.h"
 #include "twostackedlabels.h"
@@ -202,7 +205,7 @@ QC_ApplicationWindow::QC_ApplicationWindow() {
         appButton->setAutoRaise(true);
         appButton->setToolTip(tr("Menu dell'applicazione"));
         lay->addWidget(appButton);
-        for (const char* name : {"FileNew", "FileOpen", "FileSave", "FileSaveAs", "FilePrint", "EditUndo", "EditRedo"}) {
+        for (const char* name : {"FileNew", "FileOpen", "FileSave", "FileSaveAs", "FilePrint", "FilePrintPreview", "EditUndo", "EditRedo"}) {
             if (QAction* a = getAction(QString::fromLatin1(name))) {
                 auto* b = new QToolButton(corner);
                 b->setDefaultAction(a);
@@ -1495,6 +1498,9 @@ void QC_ApplicationWindow::setupWidgetsByWindow(const QC_MDIWindow* w) const {
     // fixme - sand - files - replace by updating list of instances, to simplify introduction of new widgets
 
     m_layerWidget->setGraphicView(gv);
+    if (auto* layouts = findChild<LC_LayoutTabBar*>(QStringLiteral("layoutTabBarHost"))) {
+        layouts->setGraphic(gv != nullptr && !gv->isPrintPreview() ? gv->getGraphic() : nullptr);
+    }
     m_layerTreeWidget->setGraphicView(gv);
     m_namedViewsWidget->setGraphicView(gv);
     m_ucsListWidget->setGraphicView(gv);
@@ -2611,6 +2617,18 @@ void QC_ApplicationWindow::openPlotDialog(const bool pdf, const bool preview) {
     LC_AcadPlotDialog::run(this, w->getGraphicView(), w->getFileName(), pdf, preview);
 }
 
+void QC_ApplicationWindow::slotPageSetup() {
+    QC_MDIWindow* w = getCurrentMDIWindow();
+    if (w == nullptr || w->getGraphic() == nullptr) return;
+    w->getGraphicView()->leaveFloatingViewport();
+    if (w->getGraphic()->shownLayoutHandle() == 0) {
+        // Dal Modello si imposta la stampa nella finestra Stampa.
+        openPlotDialog(false, false);
+        return;
+    }
+    if (LC_AcadPlotDialog::setupPage(this, w->getGraphicView(), w->getFileName())) w->getGraphicView()->zoomAuto(false);
+}
+
 void QC_ApplicationWindow::doPrint(const LC_Printing::PrinterType printerType) {
     QC_MDIWindow* w = getCurrentMDIWindow();
     if (w == nullptr) {
@@ -2841,7 +2859,10 @@ void QC_ApplicationWindow::rebuildMenuIfNecessary() const {
  * Shows the dialog for general application preferences.
  */
 void QC_ApplicationWindow::slotOptionsGeneral() {
-    const int dialogResult = m_dlgHelpr->showGeneralOptionsDialog();
+    // ALCOCAD: finestra Opzioni come in AutoCAD; il resto sta in "Altre impostazioni...".
+    LC_AcadOptionsDialog options(this);
+    int dialogResult = options.exec();
+    if (dialogResult == QDialog::Accepted && options.wantsMore()) m_dlgHelpr->showGeneralOptionsDialog();
     if (dialogResult == QDialog::Accepted) {
         m_actionOptionsManager->update();
         if (m_actionHandler != nullptr) {
@@ -3418,6 +3439,16 @@ QDockWidget* QC_ApplicationWindow::ensureXrefDock() {
             if (RS_DIALOGFACTORY != nullptr) RS_DIALOGFACTORY->commandMessage(m);
         };
         palette->openFile = [this](const QString& f) { openFile(f); };
+        palette->viewport = [this]() -> const LC_ViewportEntity* {
+            const auto* v = dynamic_cast<const QG_GraphicView*>(getCurrentGraphicView());
+            return v != nullptr ? v->currentPaperViewport() : nullptr;
+        };
+        palette->changeViewports = [this](const std::function<void(LC_ViewportEntity*)>& change) {
+            if (auto* v = dynamic_cast<QG_GraphicView*>(getCurrentGraphicView())) {
+                v->modifyPaperViewports(change);
+                v->redraw(RS2::RedrawAll);
+            }
+        };
         palette->insertBlock = [this](RS_Block* b) {
             QC_MDIWindow* w = getCurrentMDIWindow();
             RS_Graphic* g = w != nullptr ? w->getGraphic() : nullptr;
@@ -3434,7 +3465,7 @@ QDockWidget* QC_ApplicationWindow::ensureXrefDock() {
         resizeDocks({dock}, {440}, Qt::Horizontal);
         // Elenco aggiornato al cambio di disegno e dopo i caricamenti.
         auto* timer = new QTimer(palette);
-        timer->setInterval(1500);
+        timer->setInterval(400);
         connect(timer, &QTimer::timeout, palette, [palette, dock]() {
             if (dock->isVisible()) palette->refresh();
         });

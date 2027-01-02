@@ -148,9 +148,20 @@ LC_AcadStatusBar::LC_AcadStatusBar(LC_ActionGroupManager* agm, LC_SnapManager* s
     m_model->setFocusPolicy(Qt::NoFocus);
     m_model->setToolTip(tr("Spazio modello o carta"));
     connect(m_model, &QToolButton::clicked, this, [this]() { if (toggleModel) toggleModel(); });
+    auto* sheet = new QToolButton(this);
+    sheet->setObjectName("AcadStatusSheet");
+    sheet->setAutoRaise(true);
+    sheet->setFocusPolicy(Qt::NoFocus);
+    sheet->setToolTip(tr("Formato del foglio del layout: clic per Imposta pagina"));
+    sheet->hide();
+    connect(sheet, &QToolButton::clicked, this, [this]() { if (pageSetup) pageSetup(); });
+    layout->addWidget(sheet);
     layout->addWidget(m_model);
     auto* watch = new QTimer(this);
-    connect(watch, &QTimer::timeout, this, [this]() {
+    connect(watch, &QTimer::timeout, this, [this, sheet]() {
+        const QString format = sheetText ? sheetText() : QString();
+        if (sheet->text() != format) sheet->setText(format);
+        if (sheet->isHidden() != format.isEmpty()) sheet->setVisible(!format.isEmpty());
         const QString text = isPaper && isPaper() ? tr("CARTA") : tr("MODELLO");
         if (m_model->text() != text) m_model->setText(text);
     });

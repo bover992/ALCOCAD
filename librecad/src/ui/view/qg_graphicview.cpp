@@ -25,6 +25,7 @@
 **********************************************************************/
 
 #include "lc_viewportentity.h"
+#include "lc_viewportlayers.h"
 #include "rs_dialogfactory.h"
 #include "rs_dialogfactoryinterface.h"
 #include "qg_graphicview.h"
@@ -608,6 +609,42 @@ bool QG_GraphicView::invokeContextMenuForMouseEvent(QMouseEvent* e) {
                 RS_Selection::unselectAllInDocument(getDocument(), getViewPort());
                 redraw(RS2::RedrawDrawing);
             });
+            menu.addSeparator();
+        }
+        // Finestra di layout: XRIF visibili al suo interno, blocco, vista massima.
+        if (const LC_ViewportEntity* window = currentPaperViewport(); window != nullptr && getGraphic() != nullptr) {
+            RS_Graphic* g = getGraphic();
+            const QStringList xrefs = lc_acad::xrefNames(*g);
+            QMenu* visible = menu.addMenu(tr("XRIF visibili nella finestra"));
+            visible->setEnabled(!xrefs.isEmpty());
+            const auto apply = [this, g, xrefs](const std::function<bool(const QString&, const LC_ViewportEntity&)>& shown) {
+                modifyPaperViewports([&](LC_ViewportEntity* v) {
+                    for (const QString& x : xrefs) lc_acad::freezeIn(*v, lc_acad::xrefLayers(*g, x), !shown(x, *v));
+                });
+                redraw(RS2::RedrawAll);
+            };
+            connect(visible->addAction(tr("Tutti")), &QAction::triggered, this, [apply]() { apply([](const QString&, const LC_ViewportEntity&) { return true; }); });
+            visible->addSeparator();
+            for (const QString& name : xrefs) {
+                QAction* a = visible->addAction(name);
+                a->setCheckable(true);
+                a->setChecked(lc_acad::xrefShown(*g, *window, name) != 0);
+                connect(a, &QAction::triggered, this, [this, g, name](const bool on) {
+                    modifyPaperViewports([&](LC_ViewportEntity* v) { lc_acad::freezeIn(*v, lc_acad::xrefLayers(*g, name), !on); });
+                    redraw(RS2::RedrawAll);
+                });
+            }
+            QMenu* only = menu.addMenu(tr("Mostra solo l'XRIF"));
+            only->setEnabled(xrefs.size() > 1);
+            for (const QString& name : xrefs) {
+                connect(only->addAction(name), &QAction::triggered, this, [apply, name]() {
+                    apply([name](const QString& x, const LC_ViewportEntity&) { return x == name; });
+                });
+            }
+            QAction* lock = menu.addAction(tr("Visualizzazione bloccata"));
+            lock->setCheckable(true);
+            lock->setChecked(window->isLocked());
+            connect(lock, &QAction::triggered, this, [this](const bool on) { modifyPaperViewports([on](LC_ViewportEntity* v) { v->setLocked(on); }); });
             menu.addSeparator();
         }
         QMenu* clip = menu.addMenu(tr("Appunti"));

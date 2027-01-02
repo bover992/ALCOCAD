@@ -214,6 +214,8 @@ public slots:
     void slotFilePrint();
     void slotFilePrintPDF();
     void openPlotDialog(bool pdf, bool preview);
+    /** ALCOCAD: "Imposta pagina" del layout corrente (comando IMPOSTAPAG). */
+    void slotPageSetup();
     /** shows print preview of the current file */
     void slotFilePrintPreview(bool on);
     /** exits the application */

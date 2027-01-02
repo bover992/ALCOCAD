@@ -31,6 +31,8 @@ public:
     static QColor plotted(const Pen& pen, const QColor& object);
 
     /** Nomi disponibili: monochrome, grayscale e i .ctb trovati nelle cartelle di AutoCAD. */
+    /** Cerca altre tabelle in @p folder (es. la cartella PlotCfgs di un eTransmit). */
+    static void addFolder(const QString& folder);
     static QStringList names();
     static std::shared_ptr<const LC_PlotStyle> load(const QString& name);
     static std::shared_ptr<const LC_PlotStyle> parse(const QByteArray& file);

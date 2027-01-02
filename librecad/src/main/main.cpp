@@ -580,8 +580,9 @@ int main(int argc, char** argv) {
     }
 
 #ifdef Q_OS_WIN
-    if (LC_GET_ONE_STR("Paths", "Template", "").trimmed().isEmpty()
-        || LC_GET_ONE_BOOL("ALCOCAD", "TemplateFromAcad", false)) {
+    if (!LC_GET_ONE_BOOL("ALCOCAD", "TemplateChosen", false)
+        && (LC_GET_ONE_STR("Paths", "Template", "").trimmed().isEmpty()
+            || LC_GET_ONE_BOOL("ALCOCAD", "TemplateFromAcad", false))) {
         const QString acadTemplate = alcoAcadQnewTemplate();
         if (!acadTemplate.isEmpty()) {
             LC_SET_ONE("Paths", "Template", acadTemplate);

@@ -186,14 +186,7 @@ void QC_MDIWindow::setupGraphicView([[maybe_unused]]const QWidget* parent, const
         containerLayout->setSpacing(0);
         containerLayout->addWidget(m_graphicView, /*stretch=*/1);
 
-        m_layoutTabBar = new LC_LayoutTabBar(container);
-        m_layoutTabBar->setObjectName("layoutTabBarHost");
-        containerLayout->addWidget(m_layoutTabBar, /*stretch=*/0);
-
-        if (m_document != nullptr) {
-            m_layoutTabBar->setGraphic(m_document->getGraphic());
-        }
-        connect(m_layoutTabBar, &LC_LayoutTabBar::tabClicked, this, &QC_MDIWindow::switchLayout);
+        // ALCOCAD: le schede Modello/Layout stanno nella barra di stato (una per tutti i disegni).
         // Prove automatiche: ALCOCAD_SHOW_LAYOUT=<nome> apre direttamente quel layout.
         if (const QString wanted = qEnvironmentVariable("ALCOCAD_SHOW_LAYOUT"); !wanted.isEmpty()) {
             QTimer::singleShot(4000, this, [this, wanted]() {

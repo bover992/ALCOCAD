@@ -312,6 +312,7 @@ void LC_MenuFactoryMain::createFileMenu(QMenuBar* menuBar, QList<QMenu*>& topMen
 
     addActions(menuFile, {
                    "",
+                   "FilePageSetup",
                    "FilePrint",
                    "FilePrintPreview",
                    "",

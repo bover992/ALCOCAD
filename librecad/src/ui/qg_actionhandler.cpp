@@ -290,6 +290,7 @@ bool QG_ActionHandler::command(const QString& cmd) const {
             {"open", "FileOpen"}, {"nuovo", "FileNew"}, {"_new", "FileNew"}, {"_qnew", "FileNew"},
             {"chiudi", "FileClose"}, {"_close", "FileClose"}, {"stampa", "FilePrint"}, {"_plot", "FilePrint"},
             {"plot", "FilePrint"}, {"anteprima", "FilePrintPreview"}, {"_preview", "FilePrintPreview"}, {"esportapdf", "FilePrintPDF"},
+            {"impostapag", "FilePageSetup"}, {"opzioni", "OptionsGeneral"}, {"_options", "OptionsGeneral"}, {"options", "OptionsGeneral"}, {"_pagesetup", "FilePageSetup"}, {"pagesetup", "FilePageSetup"},
             {"dimstile", "DimStyles"}, {"stiledim", "DimStyles"}, {"_dimstyle", "DimStyles"}, {"dimstyle", "DimStyles"},
             {"dst", "DimStyles"}, {"ddim", "DimStyles"},
             // Riferimenti esterni come AutoCAD: XRIF tavolozza, ALLEGA file.

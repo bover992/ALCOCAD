@@ -22,6 +22,8 @@
 #include <QFileInfo>
 #include <QGridLayout>
 #include <QGroupBox>
+#include <QInputDialog>
+#include <QRegularExpression>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
@@ -44,6 +46,7 @@
 
 #include "lc_graphicviewport.h"
 #include "lc_plotstyle.h"
+#include "lc_plotters.h"
 #include "lc_printviewportrenderer.h"
 #include "rs_dialogfactory.h"
 #include "rs_dialogfactoryinterface.h"
@@ -253,12 +256,17 @@ bool LC_AcadPlotDialog::render(RS_Graphic& graphic, QPaintDevice& device, const 
     return true;
 }
 
-LC_AcadPlotDialog::LC_AcadPlotDialog(QWidget* parent, RS_GraphicView* view, const QString& fileName)
-    : QDialog(parent), m_view(view), m_graphic(view->getGraphic()), m_fileName(fileName) {
+LC_AcadPlotDialog::LC_AcadPlotDialog(QWidget* parent, RS_GraphicView* view, const QString& fileName, const bool pageOnly)
+    : QDialog(parent), m_view(view), m_graphic(view->getGraphic()), m_fileName(fileName), m_pageOnly(pageOnly) {
+    const QString folder = fileName.isEmpty() ? QString() : QFileInfo(fileName).absolutePath();
+    if (!folder.isEmpty()) {
+        LC_PlotStyle::addFolder(folder);
+        LC_PlotStyle::addFolder(QDir(folder).filePath("PlotCfgs"));
+    }
     const std::uint32_t shown = m_graphic->shownLayoutHandle();
     m_layout = shown != 0;
     const LC_Layout* layout = m_layout ? m_graphic->findLayout(shown) : nullptr;
-    setWindowTitle(tr("Stampa - %1").arg(layout != nullptr ? QString::fromStdString(layout->name) : tr("Modello")));
+    setWindowTitle((pageOnly ? tr("Imposta pagina - %1") : tr("Stampa - %1")).arg(layout != nullptr ? QString::fromStdString(layout->name) : tr("Modello")));
 
     auto* columns = new QHBoxLayout();
     auto* left = new QVBoxLayout();
@@ -281,6 +289,8 @@ LC_AcadPlotDialog::LC_AcadPlotDialog(QWidget* parent, RS_GraphicView* view, cons
     grid = new QGridLayout(g);
     m_printer = new QComboBox(g);
     m_printer->addItem(PDF_NAME, QString());
+    // I plotter PDF dell'utente con i suoi formati di foglio.
+    for (const lc_acad::Plotter& plotter : lc_acad::pdfPlotters(folder)) m_printer->addItem(plotter.file, QString("pc3:" + plotter.file));
     for (const QString& name : QPrinterInfo::availablePrinterNames()) m_printer->addItem(name, name);
     m_plotter = new QLabel(g);
     m_where = new QLabel(g);
@@ -412,16 +422,33 @@ LC_AcadPlotDialog::LC_AcadPlotDialog(QWidget* parent, RS_GraphicView* view, cons
     auto* previewButton = new QPushButton(tr("Anteprima..."), this);
     previewButton->setAutoDefault(false);
     m_ok = new QPushButton(tr("OK"), this);
+    auto* toLayout = new QPushButton(tr("Applica al layout"), this);
+    toLayout->setAutoDefault(false);
+    toLayout->setToolTip(tr("Salva queste impostazioni nel layout, senza stampare"));
+    toLayout->setVisible(m_layout && !pageOnly);
+    connect(toLayout, &QPushButton::clicked, this, [this]() { applyToLayout(); });
+    if (pageOnly) {
+        m_copies->parentWidget()->hide();
+        m_setup->parentWidget()->hide();
+    }
     m_ok->setDefault(true);
     auto* cancel = new QPushButton(tr("Annulla"), this);
     cancel->setAutoDefault(false);
     row->addWidget(previewButton);
     row->addStretch(1);
+    row->addWidget(toLayout);
     row->addWidget(m_ok);
     row->addWidget(cancel);
     outer->addLayout(row);
     connect(previewButton, &QPushButton::clicked, this, [this]() { if (preview()) accept(); });
-    connect(m_ok, &QPushButton::clicked, this, [this]() { if (print()) accept(); });
+    connect(m_ok, &QPushButton::clicked, this, [this]() {
+        if (m_pageOnly) {
+            applyToLayout();
+            accept();
+        } else if (print()) {
+            accept();
+        }
+    });
     connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
     connect(m_window, &QPushButton::clicked, this, [this]() { done(PickWindow); });
 
@@ -431,7 +458,13 @@ LC_AcadPlotDialog::LC_AcadPlotDialog(QWidget* parent, RS_GraphicView* view, cons
         if (m_area->currentData() == "window" && !m_windowLo.valid) done(PickWindow);
         else update();
     });
-    for (QComboBox* b : {m_paper, m_style}) connect(b, &QComboBox::activated, this, [this]() { update(); });
+    connect(m_style, &QComboBox::activated, this, [this]() { update(); });
+    connect(m_paper, &QComboBox::activated, this, [this]() {
+        if (m_paper->currentData(Qt::UserRole + 2).toBool()) pickCustomPaper();
+        // Un formato che nasce orizzontale o verticale porta con se' l'orientamento.
+        else if (const QVariant wide = m_paper->currentData(Qt::UserRole + 3); wide.isValid()) (wide.toBool() ? m_landscape : m_portrait)->setChecked(true);
+        update();
+    });
     connect(m_scale, &QComboBox::activated, this, [this]() {
         if (const double n = m_scale->currentData().toDouble(); n > 0.0) {
             const QSignalBlocker b1(m_mm), b2(m_units);
@@ -453,25 +486,7 @@ LC_AcadPlotDialog::LC_AcadPlotDialog(QWidget* parent, RS_GraphicView* view, cons
 
     fillPapers();
     if (layout != nullptr) {
-        // Il layout porta con se' foglio, scala 1:1 e origine.
-        RS_Vector lo, hi;
-        m_graphic->layoutSheetExtents(shown, lo, hi);
-        const double w = hi.x - lo.x, h = hi.y - lo.y;
-        m_landscape->setChecked(w >= h);
-        m_portrait->setChecked(w < h);
-        int found = -1;
-        for (int i = 0; i < m_paper->count(); ++i) {
-            const QSizeF s = m_paper->itemData(i).toSizeF();
-            if (std::abs(s.width() - std::min(w, h)) < 1.5 && std::abs(s.height() - std::max(w, h)) < 1.5) found = i;
-        }
-        if (found < 0) {
-            m_paper->insertItem(0, tr("Foglio del layout (%1 x %2 mm)").arg(std::round(w)).arg(std::round(h)), QSizeF(std::min(w, h), std::max(w, h)));
-            found = 0;
-        }
-        m_paper->setCurrentIndex(found);
-        m_scale->setCurrentIndex(1);
-        const QString style = QString::fromStdString(layout->currentStyleSheet);
-        if (const int i = m_style->findText(style, Qt::MatchFixedString); i >= 0) m_style->setCurrentIndex(i);
+        loadLayout();
     } else {
         m_fit->setChecked(true);
         m_center->setChecked(true);
@@ -482,7 +497,7 @@ LC_AcadPlotDialog::LC_AcadPlotDialog(QWidget* parent, RS_GraphicView* view, cons
 void LC_AcadPlotDialog::fillPapers() {
     const QSizeF before = m_paper->currentData().toSizeF();
     m_paper->clear();
-    const QString name = m_printer->currentData().toString();
+    const QString name = printerName();
     const QPrinterInfo info = name.isEmpty() ? QPrinterInfo() : QPrinterInfo::printerInfo(name);
     if (!info.isNull()) {
         for (const QPageSize& s : info.supportedPageSizes()) {
@@ -491,18 +506,218 @@ void LC_AcadPlotDialog::fillPapers() {
             m_paper->addItem(QStringLiteral("%1 (%2 x %3 mm)").arg(s.name()).arg(std::round(mm.width())).arg(std::round(mm.height())), mm);
         }
     }
+    for (const lc_acad::Plotter& plotter : lc_acad::pdfPlotters(m_fileName.isEmpty() ? QString() : QFileInfo(m_fileName).absolutePath())) {
+        if (plotter.file != plotterFile()) continue;
+        for (const lc_acad::Sheet& sheet : plotter.sheets) {
+            const bool wide = sheet.size.width() > sheet.size.height();
+            m_paper->addItem(sheet.label, wide ? sheet.size.transposed() : sheet.size);
+            m_paper->setItemData(m_paper->count() - 1, sheet.name, Qt::UserRole + 1);
+            m_paper->setItemData(m_paper->count() - 1, wide, Qt::UserRole + 3);
+        }
+    }
     if (m_paper->count() == 0) {
         for (const Paper& p : ISO) m_paper->addItem(QStringLiteral("%1 (%2 x %3 mm)").arg(QLatin1String(p.name)).arg(p.w).arg(p.h), QSizeF(p.w, p.h));
+    }
+    if (info.isNull()) {
+        // Formati scritti dall'utente, per le tavole allungate.
+        for (const QString& text : LC_GET_ONE_STR(GROUP, "CustomPapers", "").split(';', Qt::SkipEmptyParts)) {
+            const double w = text.section('x', 0, 0).toDouble(), h = text.section('x', 1).toDouble();
+            if (w < 10.0 || h < 10.0) continue;
+            m_paper->addItem(lc_acad::sheetName(w, h), QSizeF(std::min(w, h), std::max(w, h)));
+            m_paper->setItemData(m_paper->count() - 1, w > h, Qt::UserRole + 3);
+        }
+        m_paper->addItem(tr("Formato personalizzato..."), QSizeF(210, 297));
+        m_paper->setItemData(m_paper->count() - 1, true, Qt::UserRole + 2);
     }
     int best = 0;
     for (int i = 0; i < m_paper->count(); ++i) {
         const QSizeF s = m_paper->itemData(i).toSizeF();
         const QSizeF want = before.isEmpty() ? QSizeF(210, 297) : before;
-        if (std::abs(s.width() - want.width()) < 1.5 && std::abs(s.height() - want.height()) < 1.5) best = i;
+        if (!m_paper->itemData(i, Qt::UserRole + 2).toBool() && best == 0 &&
+            std::abs(s.width() - want.width()) < 1.5 && std::abs(s.height() - want.height()) < 1.5) best = i;
     }
     m_paper->setCurrentIndex(best);
-    m_plotter->setText(name.isEmpty() ? tr("File PDF") : (info.isNull() ? name : info.makeAndModel()));
+    m_plotter->setText(name.isEmpty() ? (plotterFile().isEmpty() ? tr("File PDF") : tr("File PDF - %1 formati").arg(m_paper->count() - 1)) : (info.isNull() ? name : info.makeAndModel()));
     m_where->setText(name.isEmpty() ? tr("File") : (info.isNull() ? QString() : info.location()));
+}
+
+QString LC_AcadPlotDialog::printerName() const {
+    const QString data = m_printer->currentData().toString();
+    return data.startsWith("pc3:") ? QString() : data;
+}
+
+QString LC_AcadPlotDialog::plotterFile() const {
+    const QString data = m_printer->currentData().toString();
+    return data.startsWith("pc3:") ? data.mid(4) : QString();
+}
+
+void LC_AcadPlotDialog::pickCustomPaper() {
+    bool ok = false;
+    const QString text = QInputDialog::getText(this, tr("Formato personalizzato"), tr("Larghezza x altezza in millimetri (es. 630x297):"),
+                                               QLineEdit::Normal, QString(), &ok);
+    static const QRegularExpression numbers(QStringLiteral("([0-9]+(?:[.,][0-9]+)?)[^0-9.,]+([0-9]+(?:[.,][0-9]+)?)"));
+    const QRegularExpressionMatch m = numbers.match(text);
+    const double w = m.captured(1).replace(',', '.').toDouble(), h = m.captured(2).replace(',', '.').toDouble();
+    if (!ok || w < 10.0 || h < 10.0 || w > 20000.0 || h > 20000.0) {
+        m_paper->setCurrentIndex(0);
+        return;
+    }
+    const QString entry = QStringLiteral("%1x%2").arg(w).arg(h);
+    QStringList known = LC_GET_ONE_STR(GROUP, "CustomPapers", "").split(';', Qt::SkipEmptyParts);
+    known.removeAll(entry);
+    known.prepend(entry);
+    LC_SET_ONE(GROUP, "CustomPapers", known.mid(0, 20).join(';'));
+    const int at = m_paper->count() - 1;
+    m_paper->insertItem(at, lc_acad::sheetName(w, h), QSizeF(std::min(w, h), std::max(w, h)));
+    m_paper->setItemData(at, w > h, Qt::UserRole + 3);
+    m_paper->setCurrentIndex(at);
+    (w > h ? m_landscape : m_portrait)->setChecked(true);
+}
+
+void LC_AcadPlotDialog::loadLayout() {
+    const std::uint32_t shown = m_graphic->shownLayoutHandle();
+    const LC_Layout* layout = m_graphic->findLayout(shown);
+    if (layout == nullptr) return;
+    m_updating = true;
+    // Plotter: quello del layout se c'e', altrimenti il PDF.
+    const QString config = QString::fromStdString(layout->printerConfig);
+    for (int i = 0; i < m_printer->count(); ++i) {
+        const QString data = m_printer->itemData(i).toString();
+        if ((data == "pc3:" + config || (!data.isEmpty() && data == config) || (i == 0 && config.compare("DWG To PDF.pc3", Qt::CaseInsensitive) == 0))) {
+            m_printer->setCurrentIndex(i);
+            break;
+        }
+    }
+    fillPapers();
+    RS_Vector lo, hi;
+    m_graphic->layoutSheetExtents(shown, lo, hi);
+    const double w = hi.x - lo.x, h = hi.y - lo.y;
+    int found = -1;
+    for (int i = m_paper->count() - 1; i >= 0; --i) {
+        const QSizeF s = m_paper->itemData(i).toSizeF();
+        if (m_paper->itemData(i, Qt::UserRole + 2).toBool()) continue;
+        if (std::abs(s.width() - std::min(w, h)) < 1.5 && std::abs(s.height() - std::max(w, h)) < 1.5) found = i;
+    }
+    if (found < 0) {
+        m_paper->insertItem(0, lc_acad::sheetName(w, h), QSizeF(std::min(w, h), std::max(w, h)));
+        found = 0;
+    }
+    m_paper->setCurrentIndex(found);
+    m_landscape->setChecked(w >= h);
+    m_portrait->setChecked(w < h);
+    m_upside->setChecked(layout->plotRotation == 2 || layout->plotRotation == 3);
+    const QString area = layout->plotType == 5 ? "layout" : layout->plotType == 1 ? "extents" : layout->plotType == 4 ? "window" : layout->plotType == 0 ? "display" : "layout";
+    if (layout->plotType == 4) {
+        m_windowLo = RS_Vector(layout->windowMinX, layout->windowMinY);
+        m_windowHi = RS_Vector(layout->windowMaxX, layout->windowMaxY);
+    }
+    if (const int i = m_area->findData(area); i >= 0) m_area->setCurrentIndex(i);
+    m_fit->setChecked((layout->plotLayoutFlags & 16) != 0 && layout->scaleType == 0);
+    m_center->setChecked((layout->plotLayoutFlags & 4) != 0);
+    m_offX->setValue(layout->plotOriginX);
+    m_offY->setValue(layout->plotOriginY);
+    const double mm = layout->realWorldUnits > 0.0 ? layout->realWorldUnits : 1.0, units = layout->drawingUnits > 0.0 ? layout->drawingUnits : 1.0;
+    m_mm->setValue(mm);
+    m_units->setValue(units);
+    m_scale->setCurrentIndex(0);
+    for (int i = 1; i < m_scale->count(); ++i) {
+        if (const double n = m_scale->itemData(i).toDouble(); std::abs(n * mm - units) < 1.0e-6 * units) {
+            m_scale->setCurrentIndex(i);
+            break;
+        }
+    }
+    m_widths->setChecked((layout->plotLayoutFlags & 128) != 0);
+    m_useStyle->setChecked((layout->plotLayoutFlags & 32) != 0);
+    m_scaleWidths->setChecked((layout->plotLayoutFlags & 64) != 0);
+    const QString style = QString::fromStdString(layout->currentStyleSheet);
+    if (const int i = m_style->findText(style, Qt::MatchFixedString); i >= 0) {
+        m_style->setCurrentIndex(i);
+    } else if (!style.isEmpty()) {
+        m_style->addItem(tr("%1 (non trovata)").arg(style), style);
+        m_style->setCurrentIndex(m_style->count() - 1);
+    }
+    m_updating = false;
+}
+
+void LC_AcadPlotDialog::applyToLayout() {
+    const std::uint32_t shown = m_graphic->shownLayoutHandle();
+    const LC_PlotSetup s = setup();
+    const QSizeF sheet = s.sheet();
+    const QString area = m_area->currentData().toString();
+    m_graphic->editLayout(shown, [&](LC_Layout& l) {
+        // Cambia solo cio' che e' diverso: nomi del plotter e del foglio restano quelli di AutoCAD.
+        const bool turned = l.plotRotation == 1 || l.plotRotation == 3;
+        const double oldW = turned ? l.paperHeight : l.paperWidth, oldH = turned ? l.paperWidth : l.paperHeight;
+        const QString chosen = m_paper->currentData(Qt::UserRole + 1).toString();
+        const QString plotter = !plotterFile().isEmpty() ? plotterFile() : printerName().isEmpty() ? PDF_NAME + ".pc3" : printerName();
+        const QString known = QString::fromStdString(l.printerConfig);
+        // Un plotter del disegno che qui non c'e' e' mostrato come PDF: il suo nome si conserva.
+        const bool missing = printerName().isEmpty() && plotterFile().isEmpty() && known.contains("PDF", Qt::CaseInsensitive);
+        if (!missing) l.printerConfig = plotter.toStdString();
+        const bool samePaper = std::abs(oldW - sheet.width()) < 0.05 && std::abs(oldH - sheet.height()) < 0.05;
+        if (!samePaper || l.paperSize.empty()) {
+            l.paperWidth = sheet.width();
+            l.paperHeight = sheet.height();
+            l.plotRotation = 0;
+            l.paperSize = (chosen.isEmpty() ? lc_acad::canonicalSheet(sheet.width(), sheet.height()) : chosen).toStdString();
+            l.paperImageOriginX = l.paperImageOriginY = 0.0;
+        }
+        if (!samePaper || !printerName().isEmpty()) {
+            l.plotRotation = 0;
+            l.paperWidth = sheet.width();
+            l.paperHeight = sheet.height();
+            l.marginLeft = s.margins.left();
+            l.marginRight = s.margins.right();
+            l.marginTop = s.margins.top();
+            l.marginBottom = s.margins.bottom();
+        }
+        if (s.upsideDown != (l.plotRotation == 2 || l.plotRotation == 3)) l.plotRotation = (l.plotRotation + 2) % 4;
+        l.paperUnits = 1;
+        l.plotType = area == "layout" ? 5 : area == "extents" ? 1 : area == "window" ? 4 : 0;
+        if (area == "window" && m_windowLo.valid) {
+            l.windowMinX = m_windowLo.x;
+            l.windowMinY = m_windowLo.y;
+            l.windowMaxX = m_windowHi.x;
+            l.windowMaxY = m_windowHi.y;
+        }
+        const bool sheetArea = area == "layout";
+        const bool fit = m_fit->isChecked() && !sheetArea, center = m_center->isChecked() && !sheetArea;
+        l.plotOriginX = m_offX->value();
+        l.plotOriginY = m_offY->value();
+        l.realWorldUnits = m_mm->value();
+        l.drawingUnits = m_units->value();
+        const bool one = std::abs(m_mm->value() - m_units->value()) < 1.0e-9;
+        l.scaleType = one && !fit ? 16 : 0;
+        l.scaleFactor = m_mm->value() / m_units->value();
+        const auto flag = [&l](const int bit, const bool on) { l.plotLayoutFlags = on ? l.plotLayoutFlags | bit : l.plotLayoutFlags & ~bit; };
+        flag(4, center);
+        flag(16, one || fit);
+        flag(32, m_useStyle->isChecked());
+        flag(64, m_scaleWidths->isChecked());
+        flag(128, m_widths->isChecked());
+        l.currentStyleSheet = m_style->currentData().toString().toStdString();
+        l.limMinX = -l.marginLeft - l.paperImageOriginX - l.plotOriginX;
+        l.limMinY = -l.marginBottom - l.paperImageOriginY - l.plotOriginY;
+        l.limMaxX = l.limMinX + sheet.width();
+        l.limMaxY = l.limMinY + sheet.height();
+    });
+    m_view->redraw(RS2::RedrawAll);
+    if (RS_DIALOGFACTORY != nullptr) {
+        RS_DIALOGFACTORY->commandMessage(tr("Foglio del layout: %1.").arg(lc_acad::sheetName(sheet.width(), sheet.height())));
+    }
+}
+
+bool LC_AcadPlotDialog::setupPage(QWidget* parent, RS_GraphicView* view, const QString& fileName) {
+    if (view == nullptr || view->getGraphic() == nullptr || view->getGraphic()->shownLayoutHandle() == 0) return false;
+    LC_AcadPlotDialog dialog(parent, view, fileName, true);
+    int result;
+    while ((result = dialog.exec()) == PickWindow) {
+        const int index = dialog.m_area->findData("window");
+        if (dialog.pickWindow()) dialog.m_area->setCurrentIndex(index);
+        else if (!dialog.m_windowLo.valid) dialog.m_area->setCurrentIndex(dialog.m_area->findData("layout"));
+        dialog.update();
+    }
+    return result == Accepted;
 }
 
 QSizeF LC_AcadPlotDialog::paperSize() const {
@@ -511,8 +726,19 @@ QSizeF LC_AcadPlotDialog::paperSize() const {
 }
 
 QMarginsF LC_AcadPlotDialog::margins() const {
-    const QString name = m_printer->currentData().toString();
-    if (name.isEmpty()) return {0, 0, 0, 0};
+    const QString name = printerName();
+    if (name.isEmpty()) {
+        // Il layout fatto per un foglio con margini li conserva: il disegno non si sposta.
+        const LC_Layout* l = m_layout ? m_graphic->findLayout(m_graphic->shownLayoutHandle()) : nullptr;
+        if (l != nullptr) {
+            const QSizeF s = paperSize();
+            if (std::abs(s.width() - std::min(l->paperWidth, l->paperHeight)) < 0.05 && std::abs(s.height() - std::max(l->paperWidth, l->paperHeight)) < 0.05) {
+                return l->plotRotation == 1 || l->plotRotation == 3 ? QMarginsF(l->marginBottom, l->marginLeft, l->marginTop, l->marginRight)
+                                                                    : QMarginsF(l->marginLeft, l->marginTop, l->marginRight, l->marginBottom);
+            }
+        }
+        return {0, 0, 0, 0};
+    }
     QPrinter printer(QPrinterInfo::printerInfo(name), QPrinter::HighResolution);
     printer.setPageSize(QPageSize(paperSize(), QPageSize::Millimeter, QString(), QPageSize::FuzzyMatch));
     printer.setPageOrientation(m_landscape->isChecked() ? QPageLayout::Landscape : QPageLayout::Portrait);
@@ -524,11 +750,12 @@ QMarginsF LC_AcadPlotDialog::margins() const {
 bool LC_AcadPlotDialog::areaRect(RS_Vector& lo, RS_Vector& hi) const {
     const QString area = m_area->currentData().toString();
     if (area == "layout") {
-        m_graphic->layoutSheetExtents(m_graphic->shownLayoutHandle(), lo, hi);
-        // L'origine del layout e' l'angolo dell'area stampabile.
+        // L'origine del layout e' l'angolo dell'area stampabile; il foglio e' quello scelto qui.
+        const LC_Layout* l = m_graphic->findLayout(m_graphic->shownLayoutHandle());
         const QMarginsF m = margins();
-        lo = lo + RS_Vector(m.left(), m.bottom());
-        hi = hi - RS_Vector(m.right(), m.top());
+        const QSizeF sheet = m_landscape->isChecked() ? paperSize().transposed() : paperSize();
+        lo = l != nullptr ? RS_Vector(-l->paperImageOriginX, -l->paperImageOriginY) : RS_Vector(0.0, 0.0);
+        hi = lo + RS_Vector(sheet.width() - m.left() - m.right(), sheet.height() - m.top() - m.bottom());
     } else if (area == "window" && m_windowLo.valid) {
         lo = m_windowLo;
         hi = m_windowHi;
@@ -547,7 +774,7 @@ bool LC_AcadPlotDialog::areaRect(RS_Vector& lo, RS_Vector& hi) const {
 
 LC_PlotSetup LC_AcadPlotDialog::setup() const {
     LC_PlotSetup s;
-    s.printer = m_printer->currentData().toString();
+    s.printer = printerName();
     s.paper = paperSize();
     s.landscape = m_landscape->isChecked();
     s.upsideDown = m_upside->isChecked();
@@ -754,15 +981,17 @@ void LC_AcadPlotDialog::run(QWidget* parent, RS_GraphicView* view, const QString
     if (view == nullptr || view->getGraphic() == nullptr) return;
     LC_AcadPlotDialog dialog(parent, view, fileName);
     if (pdf) {
-        dialog.m_printer->setCurrentIndex(0);
+        if (!dialog.printerName().isEmpty()) dialog.m_printer->setCurrentIndex(0);
+    } else if (dialog.m_layout) {
+        // Il plotter e il foglio sono quelli del layout.
     } else if (const int i = dialog.m_printer->findText(LC_GET_ONE_STR(GROUP, "Printer", PDF_NAME)); i > 0) {
         dialog.m_printer->setCurrentIndex(i);
     }
     // La tabella penne usata l'ultima volta, se il layout non ne indica una.
-    if (dialog.m_style->currentIndex() == 0) {
+    if (dialog.m_style->currentIndex() == 0 && !dialog.m_layout) {
         if (const int i = dialog.m_style->findText(LC_GET_ONE_STR(GROUP, "Style", "")); i > 0) dialog.m_style->setCurrentIndex(i);
     }
-    dialog.fillPapers();
+    if (!dialog.m_layout) dialog.fillPapers();
     dialog.update();
     if (previewNow) QTimer::singleShot(0, &dialog, [&dialog]() { if (dialog.preview()) dialog.accept(); });
     while (dialog.exec() == PickWindow) {

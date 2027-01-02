@@ -25,6 +25,8 @@
 **********************************************************************/
 
 #include "rs_dimension.h"
+#include "rs_fontlist.h"
+#include "rs_graphic.h"
 
 #include <QRegularExpression>
 #include <QLocale>
@@ -804,7 +806,8 @@ void RS_Dimension::createAlignedTextDimensionLine(const RS_Vector& p1, const RS_
     RS_Vector textPos = m_dimGenericData.middleOfText;
     if (autoText) {
         const double normal = dimAngle1 + (corrected ? -M_PI_2 : M_PI_2);
-        const double offset = getVerticalDistanceToDimLine() * dimscale + dimtxt / 2.;
+        // ALCOCAD: fra testo e linea resta sempre DIMGAP.
+        const double offset = std::max(getVerticalDistanceToDimLine() * dimscale, dimgap) + dimtxt / 2.;
         textPos = (p1 + p2) * 0.5 + RS_Vector::polar(offset, normal);
         m_dimGenericData.middleOfText = textPos;
     }
@@ -942,6 +945,13 @@ double RS_Dimension::getVerticalDistanceToDimLine() const {
  * @return Dimension labels text height. // text height (DIMTXT)
  */
 double RS_Dimension::getTextHeight() const {
+    // ALCOCAD: uno stile di testo ad altezza fissa comanda su DIMTXT, senza DIMSCALE.
+    const QString style = getTextStyle();
+    double fixed = RS_FONTLIST->styleHeight(style);
+    if (const RS_Graphic* graphic = getGraphic(); graphic != nullptr) {
+        if (const auto* entry = graphic->dwgAdvancedMetadata().findTextStyleTableEntryByName(style.toStdString())) fixed = entry->height;
+    }
+    if (const double scale = getGeneralScale(); fixed > 0.0 && scale > 0.0) return fixed / scale;
     return m_dimStyleTransient->text()->height();
     // return getGraphicVariable("$DIMTXT", 2.5, 40);
 }

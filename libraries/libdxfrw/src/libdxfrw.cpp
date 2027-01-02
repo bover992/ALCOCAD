@@ -2490,6 +2490,7 @@ bool dxfRW::writeLayer(DRW_Layer *ent){
     if (version > DRW::AC1009 && !isLayerZero
         && !allocateDxfHandle(allocatedHandle))
         return false;
+    m_lastLayerHandle = isLayerZero ? 0x10 : allocatedHandle;
     write(writer->writeString(0, "LAYER"));
     if (isLayerZero) {
         wlayer0 = true;

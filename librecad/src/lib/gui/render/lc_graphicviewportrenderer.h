@@ -112,6 +112,8 @@ class LC_GraphicViewportRenderer{
     // painting cached values
     double m_unitFactor = 1.0;
     double m_unitFactor100 = 0.01;
+    /** ALCOCAD: dentro una finestra gli spessori restano quelli del foglio (1 / scala della finestra). */
+    double m_viewportWidthFactor = 1.0;
 
     bool m_scaleLineWidth = true;
 

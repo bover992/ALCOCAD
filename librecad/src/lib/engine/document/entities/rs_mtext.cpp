@@ -25,6 +25,7 @@
 **********************************************************************/
 
 #include "rs_mtext.h"
+#include "lc_colornumbers.h"
 #include "lc_textbidi.h"
 
 #include <algorithm>
@@ -803,6 +804,439 @@ QString RS_MText::toPlainLine(const QString& text) {
     return plain;
 }
 
+namespace {
+/** Un elemento del testo multilinea: lettera, spazio, tabulazione o pila. */
+struct AcadGlyph {
+    enum Kind { Letter, Space, Tab, Stack };
+    Kind kind = Letter;
+    QString text;              // lettera, oppure parte alta della pila
+    QString lower;             // parte bassa della pila
+    QChar separator;           // ^ / # della pila
+    bool breaks = true;        // lo spazio \~ non va a capo
+    RS_Font* font = nullptr;
+    double height = 1.0;       // rispetto all'altezza del testo
+    double widthFactor = 1.0;
+    RS_Color color{RS2::FlagInvalid};
+    bool colored = false;
+    bool underlined = false;
+    double advance = 0.0;
+    std::vector<RS_Entity*> ink;  // disegnato con l'origine in (0, 0)
+};
+
+/** Formato di paragrafo ("\pxi-3,l4,qc,t4;"); le lunghezze sono in altezze di testo. */
+struct AcadParagraph {
+    double first = 0.0, left = 0.0, right = 0.0, before = 0.0, after = 0.0;
+    double spacing = 0.0;      // 0 = quella del testo
+    bool exact = false;
+    char align = 0;            // l c r j d; 0 = secondo il punto di aggancio
+    std::vector<double> tabs;
+};
+
+void readParagraph(const QString& command, AcadParagraph& p) {
+    const auto number = [&command](qsizetype& at, const double ifStar) {
+        if (at < command.size() && command.at(at) == QChar('*')) {
+            ++at;
+            return ifStar;
+        }
+        const qsizetype from = at;
+        while (at < command.size() && (command.at(at).isDigit() || QStringLiteral("+-.").contains(command.at(at)))) ++at;
+        return command.mid(from, at - from).toDouble();
+    };
+    for (qsizetype i = 0; i < command.size();) {
+        switch (command.at(i++).unicode()) {
+            case 'i': p.first = number(i, 0.0); break;
+            case 'l': p.left = number(i, 0.0); break;
+            case 'r': p.right = number(i, 0.0); break;
+            case 'b': p.before = number(i, 0.0); break;
+            case 'a': p.after = number(i, 0.0); break;
+            case 'q':
+                if (i < command.size()) p.align = command.at(i++).toLatin1();
+                if (p.align == '*') p.align = 0;
+                break;
+            case 's': {
+                char mode = 'm';
+                if (i < command.size() && QStringLiteral("mea").contains(command.at(i))) mode = command.at(i++).toLatin1();
+                const double value = number(i, 0.0);
+                p.exact = mode == 'e';
+                // multiplo dell'interlinea; gli altri due modi danno la distanza in altezze di testo
+                p.spacing = mode == 'm' ? value : value * 3.0 / 5.0;
+                break;
+            }
+            case 't':
+                p.tabs.clear();
+                while (i < command.size()) {
+                    const QChar c = command.at(i);
+                    if (c.isDigit() || c == QChar('-') || c == QChar('.') || c == QChar('+')) p.tabs.push_back(number(i, 0.0));
+                    else ++i;
+                }
+                break;
+            default: break;
+        }
+    }
+}
+}
+
+bool RS_MText::layoutLikeAutoCad() {
+    const QString& text = m_data.text;
+    for (const QChar c : text) {
+        const QChar::Direction d = c.direction();
+        if (d == QChar::DirR || d == QChar::DirAL || d == QChar::DirRLE || d == QChar::DirRLO || d == QChar::DirRLI) return false;
+    }
+    if (!(m_data.height > 0.0)) return false;
+    RS_Font* const styleFont = RS_FONTLIST->requestFont(m_data.style);
+    RS_Font* const standard = RS_FONTLIST->requestFont(QStringLiteral("standard"));
+    if (styleFont == nullptr) return false;
+
+    struct State {
+        RS_Font* font;
+        double height = 1.0, widthFactor = 1.0;
+        RS_Color color{RS2::FlagInvalid};
+        bool colored = false, underlined = false;
+    };
+    State state{styleFont};
+    std::vector<State> groups;
+    AcadParagraph format;
+    struct Paragraph {
+        AcadParagraph format;
+        std::vector<AcadGlyph> glyphs;
+        double height = 1.0;   // di una riga vuota
+    };
+    std::vector<Paragraph> paragraphs(1);
+    const auto add = [&](const AcadGlyph::Kind kind, const QString& value) -> AcadGlyph& {
+        AcadGlyph g;
+        g.kind = kind;
+        g.text = value;
+        g.font = state.font;
+        g.height = state.height;
+        g.widthFactor = state.widthFactor;
+        g.color = state.color;
+        g.colored = state.colored;
+        g.underlined = state.underlined;
+        paragraphs.back().glyphs.push_back(std::move(g));
+        return paragraphs.back().glyphs.back();
+    };
+    const auto closeParagraph = [&]() {
+        paragraphs.back().format = format;
+        paragraphs.back().height = state.height;
+        paragraphs.emplace_back();
+    };
+
+    const qsizetype size = text.size();
+    for (qsizetype i = 0; i < size; ++i) {
+        const QChar c = text.at(i);
+        if (c == QChar('{')) { groups.push_back(state); continue; }
+        if (c == QChar('}')) {
+            if (!groups.empty()) {
+                state = groups.back();
+                groups.pop_back();
+            }
+            continue;
+        }
+        if (c == QChar('\n')) { closeParagraph(); continue; }
+        if (c == QChar('\r')) continue;
+        if (c == QChar('\t')) { add(AcadGlyph::Tab, {}); continue; }
+        if (c == QChar(' ')) { add(AcadGlyph::Space, {}); continue; }
+        if (c == QChar(0x00A0)) { add(AcadGlyph::Space, {}).breaks = false; continue; }
+        if (c == QChar('\\') && i + 1 < size) {
+            const char16_t code = text.at(i + 1).unicode();
+            qsizetype end = -1;
+            switch (code) {
+                case '\\': case '{': case '}':
+                    add(AcadGlyph::Letter, QString(text.at(i + 1)));
+                    ++i;
+                    continue;
+                case 'P': case 'N': case 'X':
+                    closeParagraph();
+                    ++i;
+                    continue;
+                case '~':
+                    add(AcadGlyph::Space, {}).breaks = false;
+                    ++i;
+                    continue;
+                case 'L': state.underlined = true; ++i; continue;
+                case 'l': state.underlined = false; ++i; continue;
+                case 'O': case 'o': case 'K': case 'k': ++i; continue;
+                case 'p':
+                    end = paragraphCommandEnd(text, i + 1);
+                    if (end < 0) break;
+                    readParagraph(text.mid(i + 2, end - i - 2), format);
+                    m_hasParagraphCommands = true;
+                    i = end;
+                    continue;
+                case 'H': case 'W': case 'T': case 'Q': case 'C': case 'c': case 'A': {
+                    end = valueCommandEnd(text, i + 1);
+                    if (end < 0) break;
+                    QString value = text.mid(i + 2, end - i - 2);
+                    const bool relative = value.endsWith(QChar('x'));
+                    if (relative) value.chop(1);
+                    const double number = value.toDouble();
+                    if (code == 'H' && number > 0.0) state.height = relative ? state.height * number : number / m_data.height;
+                    if (code == 'W' && number > 0.0) state.widthFactor = relative ? state.widthFactor * number : number;
+                    if (code == 'C') {
+                        const int index = value.toInt();
+                        state.colored = index > 0 && index < 256;
+                        if (state.colored) state.color = LC_ColorNumbers::numberToColor(index);
+                    }
+                    if (code == 'c') {
+                        const uint bgr = value.toUInt();
+                        state.colored = true;
+                        state.color = RS_Color(int(bgr & 0xff), int((bgr >> 8) & 0xff), int((bgr >> 16) & 0xff));
+                    }
+                    i = end;
+                    continue;
+                }
+                case 'f': case 'F': {
+                    QString name;
+                    if (i + 2 < size && text.at(i + 2) == QChar('{')) {
+                        end = text.indexOf(QChar('}'), i + 3);
+                        if (end < 0) break;
+                        name = text.mid(i + 3, end - i - 3);
+                    } else {
+                        end = fontCommandEnd(text, i + 2);
+                        if (end < 0) break;
+                        name = text.mid(i + 2, end - i - 2).section(QChar('|'), 0, 0);
+                    }
+                    // Un font che manca non cambia quello in uso.
+                    if (RS_Font* font = name.isEmpty() ? styleFont : RS_FONTLIST->requestFont(name); font != nullptr && font != standard) state.font = font;
+                    i = end;
+                    continue;
+                }
+                case 'S': {
+                    // parti separate da ^ / #
+                    QString upper, lower;
+                    QChar separator;
+                    for (end = i + 2; end < size && text.at(end) != QChar(';') && text.at(end) != QChar('\n'); ++end) {
+                        QChar part = text.at(end);
+                        if (part == QChar('\\') && end + 1 < size) part = text.at(++end);
+                        else if (separator.isNull() && (part == QChar('^') || part == QChar('/') || part == QChar('#'))) {
+                            separator = part;
+                            continue;
+                        }
+                        (separator.isNull() ? upper : lower).append(part);
+                    }
+                    if (separator.isNull() || end >= size || text.at(end) != QChar(';')) { end = -1; break; }
+                    AcadGlyph& g = add(AcadGlyph::Stack, upper.trimmed());
+                    g.lower = lower.trimmed();
+                    g.separator = separator;
+                    i = end;
+                    continue;
+                }
+                default: break;
+            }
+            add(AcadGlyph::Letter, QStringLiteral("\\"));
+            continue;
+        }
+        if (c.isHighSurrogate() && i + 1 < size) {
+            add(AcadGlyph::Letter, text.mid(i, 2));
+            ++i;
+            continue;
+        }
+        if (c.category() == QChar::Other_Control || c.category() == QChar::Other_Format) continue;
+        add(AcadGlyph::Letter, QString(c));
+    }
+    paragraphs.back().format = format;
+    paragraphs.back().height = state.height;
+
+    // Ogni elemento si disegna da solo, poi si sposta al suo posto.
+    LC_TextLine scratch(this, false);
+    const auto drawLetter = [&](AcadGlyph& g, const QString& letter, const RS_Vector& at) {
+        const RS_Vector spacing{g.font->getLetterSpacing(), 0.0};
+        RS_Vector pen{0.0, 0.0};
+        const unsigned before = scratch.count();
+        addLetter(scratch, letter, *g.font, spacing, pen, g.widthFactor);
+        if (scratch.count() > before) {
+            RS_Entity* e = scratch.entityAt(static_cast<int>(before));
+            if (g.height != 1.0) e->scale(RS_Vector(0.0, 0.0), RS_Vector(g.height, g.height));
+            e->move(at);
+            if (g.colored) e->setPen(RS_Pen(g.color, RS2::WidthByLayer, RS2::LineByLayer));
+            g.ink.push_back(e);
+        }
+        return pen.x * g.height;
+    };
+    const auto plainWidth = [&](AcadGlyph& g, const QString& part, const double baseline) {
+        double x = 0.0;
+        for (const QChar c : part) {
+            if (c == QChar(' ')) x += g.font->getWordSpacing() * g.widthFactor * g.height;
+            else x += drawLetter(g, QString(c), {x, baseline});
+        }
+        return x;
+    };
+    double previousHeight = 1.0;
+    for (Paragraph& p : paragraphs) {
+        for (AcadGlyph& g : p.glyphs) {
+            switch (g.kind) {
+                case AcadGlyph::Letter:
+                    g.advance = drawLetter(g, g.text, {0.0, 0.0});
+                    previousHeight = g.height;
+                    break;
+                case AcadGlyph::Space: g.advance = g.font->getWordSpacing() * g.widthFactor * g.height; break;
+                case AcadGlyph::Tab: break;
+                case AcadGlyph::Stack: {
+                    const double middle = 0.5 * g_layoutHeight * std::max(previousHeight, g.height);
+                    const double gap = g.separator == QChar('^') ? 0.0 : 0.15 * g_layoutHeight * g.height;
+                    const double top = plainWidth(g, g.text, middle + gap);
+                    const size_t lowerFrom = g.ink.size();
+                    const double bottom = plainWidth(g, g.lower, middle - gap - g_layoutHeight * g.height);
+                    g.advance = std::max(top, bottom);
+                    if (g.separator != QChar('^')) {
+                        for (size_t k = 0; k < g.ink.size(); ++k) {
+                            g.ink[k]->move({0.5 * (g.advance - (k < lowerFrom ? top : bottom)), 0.0});
+                        }
+                        auto* bar = new RS_Line(this, {0.0, middle}, {g.advance, middle});
+                        bar->setPen(g.colored ? RS_Pen(g.color, RS2::WidthByLayer, RS2::LineByLayer) : RS_Pen(RS2::FlagInvalid));
+                        bar->setLayer(nullptr);
+                        g.ink.push_back(bar);
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    // Righe: si va a capo agli spazi.
+    const double unit = m_data.height / g_layoutHeight;  // unita' di impaginazione -> disegno
+    const double boxWidth = m_data.width > 0.0 ? m_data.width / unit : 0.0;
+    struct Line {
+        const Paragraph* paragraph;
+        size_t from, to;       // elementi
+        double start;          // dove comincia, dal bordo sinistro
+        double width;          // ingombro da start, senza gli spazi finali
+        std::vector<double> x; // posizione di ogni elemento
+        bool first, last;
+    };
+    std::vector<Line> lines;
+    for (const Paragraph& p : paragraphs) {
+        const double left = p.format.left * g_layoutHeight;
+        const double limit = boxWidth > 0.0 ? boxWidth - p.format.right * g_layoutHeight : 0.0;
+        size_t from = 0;
+        bool first = true;
+        do {
+            Line line{&p, from, from, first ? left + p.format.first * g_layoutHeight : left, 0.0, {}, first, false};
+            double x = line.start;
+            double inkEnd = x;
+            size_t breakAt = 0;  // primo elemento della riga dopo
+            double breakEnd = x;
+            size_t k = from;
+            bool overflow = false;
+            for (; k < p.glyphs.size(); ++k) {
+                const AcadGlyph& g = p.glyphs[k];
+                line.x.push_back(x);
+                if (g.kind == AcadGlyph::Tab) {
+                    double stop = -1.0;
+                    for (const double t : p.format.tabs) {
+                        if (t * g_layoutHeight > x + 1.0e-6 && (stop < 0.0 || t * g_layoutHeight < stop)) stop = t * g_layoutHeight;
+                    }
+                    if (left > x + 1.0e-6 && (stop < 0.0 || left < stop)) stop = left;
+                    x = stop > 0.0 ? stop : nextTabStop(x);
+                } else {
+                    x += g.advance;
+                }
+                if (g.kind == AcadGlyph::Letter || g.kind == AcadGlyph::Stack) {
+                    if (limit > 0.0 && x > limit + 1.0e-3 * limit && breakAt > from) {
+                        overflow = true;
+                        break;
+                    }
+                    inkEnd = x;
+                } else if (g.breaks) {
+                    breakAt = k + 1;
+                    breakEnd = inkEnd;
+                }
+            }
+            line.to = overflow ? breakAt : p.glyphs.size();
+            line.width = (overflow ? breakEnd : inkEnd) - line.start;
+            line.last = !overflow;
+            from = line.to;
+            lines.push_back(std::move(line));
+            first = false;
+        } while (from < p.glyphs.size());
+    }
+    double widest = 0.0;
+    for (const Line& line : lines) widest = std::max(widest, line.start + line.width);
+    const double box = boxWidth > 0.0 ? boxWidth : widest;
+    const double boxLeft = m_data.halign == RS_MTextData::HACenter ? -0.5 * box : m_data.halign == RS_MTextData::HARight ? -box : 0.0;
+
+    double baseline = 0.0;
+    bool firstLine = true;
+    for (Line& line : lines) {
+        const AcadParagraph& f = line.paragraph->format;
+        const std::vector<AcadGlyph>& glyphs = line.paragraph->glyphs;
+        double tallest = 0.0;
+        for (size_t k = line.from; k < line.to; ++k) tallest = std::max(tallest, glyphs[k].height);
+        if (tallest <= 0.0) tallest = line.paragraph->height;
+        if (firstLine) {
+            baseline = -g_layoutHeight * tallest;
+        } else {
+            const double factor = f.spacing > 0.0 ? f.spacing : m_data.lineSpacingFactor > 0.0 ? m_data.lineSpacingFactor : 1.0;
+            const bool exact = f.exact || (f.spacing <= 0.0 && m_data.lineSpacingStyle == RS_MTextData::Exact);
+            baseline -= g_layoutHeight * (exact ? 1.0 : tallest) * 5.0 / 3.0 * factor;
+            if (line.first) baseline -= f.before * g_layoutHeight;
+        }
+        firstLine = false;
+        char align = f.align;
+        if (align == 0) align = m_data.halign == RS_MTextData::HACenter ? 'c' : m_data.halign == RS_MTextData::HARight ? 'r' : 'l';
+        const double room = box - f.right * g_layoutHeight - line.start - line.width;
+        double shift = boxLeft;
+        double perSpace = 0.0;
+        size_t lastInk = line.from;
+        for (size_t k = line.from; k < line.to; ++k) {
+            if (!glyphs[k].ink.empty()) lastInk = k;
+        }
+        if (align == 'c') shift += 0.5 * room;
+        else if (align == 'r') shift += room;
+        else if ((align == 'j' || align == 'd') && !line.last && room > 0.0) {
+            int spaces = 0;
+            for (size_t k = line.from; k < lastInk; ++k) spaces += glyphs[k].kind == AcadGlyph::Space ? 1 : 0;
+            if (spaces > 0) perSpace = room / spaces;
+        }
+        auto* container = new LC_TextLine(this);
+        double stretched = 0.0;
+        double underlineFrom = 0.0, underlineTo = 0.0, underlineHeight = 0.0;
+        bool underline = false;
+        const auto closeUnderline = [&]() {
+            if (!underline) return;
+            auto* rule = new RS_Line(container, {underlineFrom, baseline - 0.21 * g_layoutHeight * underlineHeight},
+                                     {underlineTo, baseline - 0.21 * g_layoutHeight * underlineHeight});
+            rule->setPen(RS_Pen(RS2::FlagInvalid));
+            rule->setLayer(nullptr);
+            container->addEntity(rule);
+            underline = false;
+        };
+        for (size_t k = line.from; k < line.to; ++k) {
+            const AcadGlyph& g = glyphs[k];
+            const double x = shift + line.x[k - line.from] + stretched;
+            for (RS_Entity* e : g.ink) {
+                e->move({x, baseline});
+                container->addEntity(e);
+                e->setParent(container);
+            }
+            if (g.kind == AcadGlyph::Space) stretched += perSpace;
+            if (g.underlined && k <= lastInk) {
+                if (!underline) {
+                    underline = true;
+                    underlineFrom = x;
+                    underlineHeight = 0.0;
+                }
+                underlineHeight = std::max(underlineHeight, g.height);
+                underlineTo = k + 1 < line.to ? shift + line.x[k + 1 - line.from] + stretched : x + g.advance;
+            } else {
+                closeUnderline();
+            }
+        }
+        closeUnderline();
+        container->setPen(RS_Pen(RS2::FlagInvalid));
+        container->setLayer(nullptr);
+        container->scale(RS_Vector{0., 0.}, RS_Vector(unit, unit));
+        container->move(m_data.insertionPoint);
+        container->forcedCalculateBorders();
+        addEntity(container);
+        if (line.last) baseline -= f.after * g_layoutHeight;
+    }
+    m_usedTextWidth = widest * unit;
+    m_usedTextHeight = -baseline * unit;
+    alignVertically();
+    return true;
+}
+
 /**
  * Updates the Inserts (letters) of this text. Called when the
  * text or it's m_data, position, alignment, .. changes.
@@ -824,6 +1258,7 @@ void RS_MText::update() {
     if (nullptr == font) {
         return;
     }
+    if (m_data.wrapText && layoutLikeAutoCad()) return;
 
     RS_Vector letterPos{0.0, -9.0};
     const RS_Vector letterSpace{font->getLetterSpacing(), 0.0};

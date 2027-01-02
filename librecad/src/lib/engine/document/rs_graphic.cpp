@@ -1218,6 +1218,65 @@ bool RS_Graphic::renameLayout(std::uint32_t handle, const QString& name) {
     return false;
 }
 
+bool RS_Graphic::editLayout(const std::uint32_t handle, const std::function<void(LC_Layout&)>& change) {
+    for (auto& layout : m_dwgAdvancedMetadata.layouts()) {
+        if (layout.handle != handle || handle == 0) continue;
+        change(layout);
+        setModified(true);
+        return true;
+    }
+    return false;
+}
+
+std::uint32_t RS_Graphic::copyLayout(const std::uint32_t handle, const QString& name) {
+    const LC_Layout* found = findLayout(handle);
+    if (found == nullptr || !canAddLayout()) return 0;
+    const LC_Layout source = *found;
+    const std::uint32_t copy = addNewLayout(name);
+    editLayout(copy, [&source](LC_Layout& layout) {
+        const LC_Layout own = layout;
+        layout = source;
+        layout.handle = own.handle;
+        layout.parentHandle = own.parentHandle;
+        layout.paperSpaceBlockRecordHandle = own.paperSpaceBlockRecordHandle;
+        layout.name = own.name;
+        layout.tabOrder = own.tabOrder;
+        layout.appData.clear();
+        layout.extData.clear();
+        layout.reactorHandles.clear();
+        layout.numReactors = 0;
+        layout.xDictHandle = 0;
+        layout.xDictFlag = 0;
+        layout.viewportHandles.clear();
+        layout.viewportCount = 0;
+        layout.lastActiveViewportHandle = 0;
+        layout.replayState = own.replayState;
+    });
+    LC_PaperSpace* to = paperSpaceForLayout(copy);
+    LC_PaperSpace* from = paperSpaceForLayout(handle);
+    if (to == nullptr || from == nullptr) return copy;
+    // Il layout mostrato ha le sue entita' nel disegno.
+    const RS_EntityContainer* content = m_shownLayoutHandle == handle ? this : from->entities();
+    for (const RS_Entity* e : *content) {
+        if (e == nullptr || e->isDeleted()) continue;
+        RS_Entity* clone = e->clone();
+        clone->setSourceHandle(0);
+        clone->setReactorHandles({});
+        clone->setXDictHandle(0);
+        clone->setSelectionFlag(false);
+        clone->reparent(to->entities());
+        to->entities()->addEntity(clone);
+    }
+    return copy;
+}
+
+void RS_Graphic::orderLayouts(const std::vector<std::uint32_t>& handles) {
+    int order = 1;
+    for (const std::uint32_t handle : handles) {
+        editLayout(handle, [&order](LC_Layout& layout) { layout.tabOrder = order++; });
+    }
+}
+
 bool RS_Graphic::removeLayout(std::uint32_t handle) {
     auto& records = m_dwgAdvancedMetadata.layouts();
     int paperCount = 0;
@@ -1355,7 +1414,9 @@ void RS_Graphic::layoutSheetExtents(std::uint32_t layoutHandle, RS_Vector& sheet
                 bottom = layout->marginRight;
             }
             // Le dimensioni in pollici (paperUnits 0) sono comunque salvate in mm nel DWG.
-            sheetMin = RS_Vector(-left, -bottom);
+            // Lo spazio carta comincia dall'angolo dell'area stampabile, spostato dell'offset di stampa.
+            sheetMin = RS_Vector(-left - layout->paperImageOriginX - layout->plotOriginX,
+                                 -bottom - layout->paperImageOriginY - layout->plotOriginY);
             sheetMax = sheetMin + RS_Vector(w, h);
             return;
         }

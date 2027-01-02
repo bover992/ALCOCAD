@@ -683,6 +683,7 @@ void LC_AcadRibbon::build() {
         Panel p = addPanel(output, tr("Stampa"));
         bigButton(p, "FilePrint", tr("Stampa"));
         bigButton(p, "FilePrintPreview", tr("Anteprima"));
+        bigButton(p, "FilePageSetup", tr("Imposta\npagina"));
     }
     {
         Panel p = addPanel(output, tr("Esporta in DWF/PDF"));

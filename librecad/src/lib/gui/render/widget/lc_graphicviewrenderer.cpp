@@ -448,7 +448,7 @@ void LC_GraphicViewRenderer::setupRefSnapEntityPen(const RS_Painter* painter, RS
         if (width > 0) {
             // todo - sand - ucs - investigate were it's possible to cache calculated screen width at least during the same render pass.
             // The amount of pens widths is limited - so probably accessing precalculated width will be slightly faster
-            double screenWidth = painter->toGuiDX(width * m_unitFactor100);
+            double screenWidth = painter->toGuiDX(width * m_unitFactor100 * m_viewportWidthFactor);
             // prevent drawing with 1-width which is slow:
             /* if (RS_Math::round(screenWidth) == 1) {
                  screenWidth = 0.0;
@@ -612,7 +612,7 @@ void LC_GraphicViewRenderer::setPenForEntity(RS_Painter* painter, const RS_Entit
         if (width > 0) {
             // todo - sand - ucs - investigate were it's possible to cache calculated screen width at least during the same render pass.
             // The amount of pens widths is limited - so probably accessing precalculated width will be slightly faster
-            double screenWidth = painter->toGuiDX(width * m_unitFactor100);
+            double screenWidth = painter->toGuiDX(width * m_unitFactor100 * m_viewportWidthFactor);
             // prevent drawing with 1-width which is slow:
             /* if (RS_Math::round(screenWidth) == 1) {
                  screenWidth = 0.0;

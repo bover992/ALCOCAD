@@ -380,7 +380,9 @@ void LC_GraphicViewportRenderer::drawPaperViewports(RS_Painter* painter, RS_Grap
         m_lastPaintEntityPen.setFlags(RS2::FlagInvalid);
         // Layer congelati solo in questa finestra.
         const QList<RS_Layer*> hidden = freezeViewportLayers(graphic, entity);
+        m_viewportWidthFactor = 1.0 / scale;
         justDrawEntity(painter, model);
+        m_viewportWidthFactor = 1.0;
         for (RS_Layer* layer : hidden) {
             layer->freeze(false);
         }

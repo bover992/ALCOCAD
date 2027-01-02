@@ -31,6 +31,8 @@ public:
 
     std::function<void()> cleanScreen;   ///< Ctrl+0
     std::function<void()> toggleModel;   ///< MODELLO / CARTA
+    std::function<QString()> sheetText;  ///< formato del foglio del layout, vuoto nel Modello
+    std::function<void()> pageSetup;
     std::function<bool()> isPaper;  // vero in un layout, fuori dalle finestre
 
     std::function<QList<lc_acad::Scale>()> scales;       ///< elenco scale del disegno

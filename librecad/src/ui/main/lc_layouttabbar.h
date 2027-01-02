@@ -69,6 +69,10 @@ signals:
     /** Emitted when the user clicks a tab.  Provided for QC_MDIWindow
      *  to hook custom behavior alongside the handle setter. */
     void tabClicked(std::uint32_t handle);
+    /** ALCOCAD: Imposta pagina... del layout mostrato. */
+    void pageSetupRequested();
+    /** ALCOCAD: stampa o anteprima di quello che si vede. */
+    void plotRequested(bool preview);
 
 protected:
     void changeEvent(QEvent* event) override;
@@ -84,6 +88,10 @@ private:
      *  No-op when m_graphic == nullptr. */
     void rebuildTabs();
     void createLayout();
+    void showMenu(const QPoint& pos);
+    void renameLayout(std::uint32_t handle);
+    void moveOrCopy(std::uint32_t handle);
+    std::vector<std::uint32_t> paperHandles() const;
     static constexpr std::uint32_t kNewLayoutTab = 0xFFFFFFFFu;
 
     RS_Graphic* m_graphic = nullptr;
@@ -96,6 +104,8 @@ private:
     /** Cached state used to suppress redundant rebuilds. */
     std::size_t m_lastLayoutCount = 0;
     std::uint32_t m_lastActiveHandle = 0;
+    QString m_lastSheets;
+    QString sheetsText() const;
 };
 
 #endif  // LC_LAYOUTTABBAR_H

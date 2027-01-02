@@ -292,8 +292,11 @@ void LC_WidgetViewPortRenderer::drawLayerEntities(RS_Painter* painter) {
     bool inLayout = false;
     QRectF activeFrame;
     QList<RS_Layer*> hidden;
+    // Sul foglio un'unita' e' un millimetro, qualunque sia l'unita' del modello.
+    const double savedUnit = m_unitFactor100;
     if (RS_Graphic* graphic = m_viewport->getGraphic(); graphic != nullptr) {
         if (LC_PaperSpace* paper = graphic->shownPaperSpace(); paper != nullptr) {
+            m_unitFactor100 = 0.01;
             drawPaperSpaceLayout(painter, graphic, paper);
             setBackground(RS_Color(255, 255, 255));
             inLayout = true;
@@ -309,6 +312,7 @@ void LC_WidgetViewPortRenderer::drawLayerEntities(RS_Painter* painter) {
                 const double ox = m_viewport->offsetXExact(), oy = m_viewport->offsetYExact(), f = m_viewport->getFactor().x;
                 const double paperFactor = f / scale;
                 const LC_Rect modelRect = m_renderBoundingClipRect;
+                m_unitFactor100 = 0.01;
                 m_viewport->justSetOffsetAndFactor(ox - (vp.center.x - center.x * scale) * paperFactor,
                                                    oy - (vp.center.y - center.y * scale) * paperFactor, paperFactor);
                 painter->setViewPort(m_viewport);
@@ -328,6 +332,7 @@ void LC_WidgetViewPortRenderer::drawLayerEntities(RS_Painter* painter) {
                 painter->QPainter::save();
                 painter->QPainter::setClipRect(activeFrame, Qt::IntersectClip);
                 hidden = freezeViewportLayers(graphic, active);
+                m_viewportWidthFactor = 1.0 / scale;
                 inLayout = true;
             }
         }
@@ -347,6 +352,8 @@ void LC_WidgetViewPortRenderer::drawLayerEntities(RS_Painter* painter) {
     for (RS_Layer* layer : std::as_const(hidden)) {
         layer->freeze(false);
     }
+    m_unitFactor100 = savedUnit;
+    m_viewportWidthFactor = 1.0;
     if (!activeFrame.isNull()) {
         // Come in AutoCAD la finestra attiva ha il bordo spesso.
         painter->QPainter::restore();

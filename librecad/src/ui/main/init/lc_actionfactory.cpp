@@ -697,6 +697,7 @@ void LC_ActionFactory::createFileActionsUncheckable(QMap<QString, QAction *> &ma
         {"FileSaveAs",      &QC_ApplicationWindow::slotFileSaveAs,      tr("Save &as..."),        ":/icons/save_as.lci",           "document-save-as"},
         {"FileSaveAll",     &QC_ApplicationWindow::slotFileSaveAll,     tr("Save A&ll..."),       ":/icons/save_all.lci"},
         {"FilePrint",       &QC_ApplicationWindow::slotFilePrint,       tr("&Print..."),          ":/icons/print.lci",             "document-print"},
+        {"FilePageSetup",   &QC_ApplicationWindow::slotPageSetup,       tr("Imposta pagina..."),  ":/icons/print.lci"},
         {"FileQuit",        &QC_ApplicationWindow::slotFileQuit,        tr("&Quit"),              ":/icons/quit.lci",              "application-exit"},
     });
 

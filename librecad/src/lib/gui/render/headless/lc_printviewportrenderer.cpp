@@ -131,7 +131,7 @@ void LC_PrintViewportRenderer::setPenForPrintingEntity(RS_Painter *painter, RS_E
             if (m_paperScale > RS_TOLERANCE && !m_scaleLineWidth) {
                 wf = 1.0 / m_paperScale;
             }
-            double screenWidth = painter->toGuiDX(width * m_unitFactor100 * wf);
+            double screenWidth = painter->toGuiDX(width * m_unitFactor100 * m_viewportWidthFactor * wf);
 
             /*// prevent drawing with 1-width which is slow:
             if (RS_Math::round(pen.getScreenWidth()) == 1) {

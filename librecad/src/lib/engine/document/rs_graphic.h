@@ -26,6 +26,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <vector>
 #include <QByteArray>
@@ -140,6 +141,12 @@ public:
     /** ALCOCAD: rinomina o elimina un layout (non il Modello). */
     bool renameLayout(std::uint32_t handle, const QString& name);
     bool removeLayout(std::uint32_t handle);
+    /** ALCOCAD: cambia i dati di un layout (impostazione di pagina); false se non c'e'. */
+    bool editLayout(std::uint32_t handle, const std::function<void(LC_Layout&)>& change);
+    /** ALCOCAD: copia un layout con tutto il suo contenuto; 0 se non riesce. */
+    std::uint32_t copyLayout(std::uint32_t handle, const QString& name);
+    /** ALCOCAD: nuovo ordine delle schede. */
+    void orderLayouts(const std::vector<std::uint32_t>& handles);
     /** Il layout record è lo spazio modello? */
     bool isModelLayout(const LC_Layout& layout) const;
     /** Layout mostrato nella vista: 0 = Modello. Non modifica il disegno. */

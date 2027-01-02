@@ -10,6 +10,7 @@
 class QTreeWidget;
 class QTreeWidgetItem;
 class QLabel;
+class QMenu;
 class RS_Graphic;
 class RS_Block;
 
@@ -24,6 +25,9 @@ public:
     std::function<void(const QString&)> openFile;     ///< apre un file in una nuova scheda
     std::function<void(const QString&)> message;      ///< messaggio nella riga di comando
 
+    std::function<const class LC_ViewportEntity*()> viewport;  ///< finestra di layout attiva o selezionata
+    std::function<void(const std::function<void(class LC_ViewportEntity*)>&)> changeViewports;
+
     /// Comando ALLEGA: sceglie un DWG/DXF e lo allega come riferimento esterno.
     void attachDwg();
     /// Aggiorna l'elenco (cambio disegno, caricamento, ...).
@@ -31,6 +35,8 @@ public:
 
 private:
     RS_Block* selectedXref() const;
+    void showInViewport(const QString& name, bool on);
+    void addViewportActions(QMenu& menu, const QString& name);
     RS_Block* loadXrefFile(RS_Graphic* g, const QString& file, bool overlay, bool& created);
     void reload(RS_Block* block);
     void unload(RS_Block* block);

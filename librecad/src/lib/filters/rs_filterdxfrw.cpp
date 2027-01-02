@@ -4794,6 +4794,8 @@ void RS_FilterDXFRW::addTextStyle(const DRW_Textstyle &data) {
   if (!data.name.empty() && !data.font.empty())
     RS_FONTLIST->registerStyleFont(QString::fromStdString(data.name),
                                    QString::fromStdString(data.font));
+  if (!data.name.empty())
+    RS_FONTLIST->registerStyleHeight(QString::fromStdString(data.name), data.height);
 }
 
 void RS_FilterDXFRW::addAppId(const DRW_AppId &data) {
@@ -8836,6 +8838,8 @@ RS_MText *RS_FilterDXFRW::mtextEntityFromDRW(const DRW_MText &data) {
   RS_MTextData d(ip, data.height, data.widthscale, valign, halign, dir, lss,
                  interlin, mtext, sty, angle, RS2::NoUpdate);
   d.legacyRtlLayout = rtlLayout == kLegacyRtlLayout;
+  // ALCOCAD: si impagina come AutoCAD, a capo nella larghezza del riquadro.
+  d.wrapText = rtlLayout == 0;
   return new RS_MText(nullptr, d);
 }
 
@@ -11754,7 +11758,7 @@ void RS_FilterDXFRW::linkImage(const DRW_ImageDef *data) {
   const int handle = data->handle;
   QString sfile(QString::fromUtf8(data->name.c_str()));
   const QFileInfo fiDxf(m_file);
-  const QFileInfo fiBitmap(sfile);
+  const QFileInfo fiBitmap(QString(sfile).replace(QChar('\\'), QChar('/')));
 
   // try to find the image file:
 
@@ -11763,7 +11767,7 @@ void RS_FilterDXFRW::linkImage(const DRW_ImageDef *data) {
     RS_DEBUG->print("File %s doesn't exist.",
                     (const char *)QFile::encodeName(sfile));
     // try relative path:
-    const QString f1 = fiDxf.absolutePath() + "/" + sfile;
+    const QString f1 = QDir::cleanPath(fiDxf.absolutePath() + "/" + fiBitmap.filePath());
     if (QFileInfo::exists(f1)) {
       sfile = f1;
     } else {
@@ -11789,6 +11793,22 @@ void RS_FilterDXFRW::linkImage(const DRW_ImageDef *data) {
         img->setFile(sfile);
         RS_DEBUG->print("image found: %s",
                         (const char *)QFile::encodeName(img->getFile()));
+        img->update();
+      }
+    }
+  }
+
+  // ALCOCAD: e quelle dei layout (i loghi dei cartigli).
+  for (const auto &layout : m_graphic->layouts()) {
+    LC_PaperSpace *paper = m_graphic->paperSpaceOfLayout(layout.handle);
+    if (paper == nullptr)
+      continue;
+    for (RS_Entity *e : lc::LC_ContainerTraverser{*paper->entities(), RS2::ResolveNone}.entities()) {
+      if (e->rtti() != RS2::EntityImage)
+        continue;
+      const auto img = static_cast<RS_Image *>(e);
+      if (img->getHandle() == handle) {
+        img->setFile(sfile);
         img->update();
       }
     }
@@ -14244,8 +14264,17 @@ void RS_FilterDXFRW::writeDxfPaperSpaceContent(LC_PaperSpace *paper) {
     }
     // I layer congelati nella finestra: maniglie del file letto, da tradurre.
     std::vector<std::uint32_t> frozen;
+    if (entity != nullptr) {
+      if (qEnvironmentVariableIsSet("ALCOCAD_FAILDBG"))
+        std::cerr << "VP frozen " << entity->frozenLayers().size() << " map " << m_dwgWriteLayerHandleByName.size() << std::endl;
+      for (const QString &name : entity->frozenLayers()) {
+        const auto it = m_dwgWriteLayerHandleByName.find(normalizeDwgTableName(name.toUtf8().toStdString()));
+        if (it != m_dwgWriteLayerHandleByName.end() && it->second != 0)
+          frozen.push_back(it->second);
+      }
+    }
 #ifdef DWGSUPPORT
-    if (m_dwgW != nullptr) {
+    if (m_dwgW != nullptr && entity == nullptr) {
       for (const std::uint32_t source : viewport.frozenLayerHandles) {
         std::uint32_t output = 0;
         DwgWriteSourceKind kind = DwgWriteSourceKind::Object;
@@ -20870,6 +20899,13 @@ bool RS_FilterDXFRW::writeLTypeRecord(DRW_LType &ltype) {
       ALCO_FAIL();
       return false;
     }
+    if (const auto bar = ltype.name.find('|'); bar != std::string::npos && bar > 0) {
+      const RS_Block *owner = m_graphic->findBlock(QString::fromUtf8(ltype.name.substr(0, bar).c_str()));
+      if (owner == nullptr || !owner->isXref())
+        return false; // dipendeva da un riferimento che non c'e' piu'
+      ltype.flags |= 0x10 | 0x40;
+      ltype.xrefBlockHandle.ref = m_dwgW->reserveBlockRecordHandle(owner->getName().toUtf8().toStdString());
+    }
     const std::uint32_t sourceHandle = ltype.handle;
     if (m_dwgW->addLType(&ltype) && ltype.handle != 0 &&
         stageDwgTableRecordIdentity(RS_FilterDXFRW_DwgWriteIdentityRegistry::
@@ -21035,15 +21071,15 @@ void RS_FilterDXFRW::writeLayers() {
   for (unsigned int i = 0; i < ll->count(); i++) {
     lay.reset();
     RS_Layer *l = ll->at(i);
-    {
-      // ALCOCAD: i layer "XRIF|layer" del file esterno non si salvano
-      // (li ricrea il caricamento del riferimento, come in AutoCAD).
-      const int bar = l->getName().indexOf(QLatin1Char('|'));
-      if (bar > 0) {
-        const RS_Block *xb = m_graphic->findBlock(l->getName().left(bar));
-        if (xb != nullptr && xb->isXref())
-          continue;
-      }
+    // ALCOCAD: i layer "XRIF|layer" dipendono dal file esterno, ma si salvano
+    // come fa AutoCAD: portano colori e congelamenti scelti in questo disegno.
+    const RS_Block *xrefOwner = nullptr;
+    if (const int bar = l->getName().indexOf(QLatin1Char('|')); bar > 0) {
+      xrefOwner = m_graphic->findBlock(l->getName().left(bar));
+      if (xrefOwner != nullptr && !xrefOwner->isXref())
+        xrefOwner = nullptr;
+      if (xrefOwner == nullptr)
+        continue; // senza il suo riferimento il nome non e' valido
     }
     RS_Pen pen = l->getPen();
     lay.name = l->getName().toUtf8().data();
@@ -21106,6 +21142,11 @@ void RS_FilterDXFRW::writeLayers() {
       // RS_DEBUG->print(RS_Debug::D_WARNING, "RS_FilterDXF::writeLayers: layer
       // %s saved as construction layer", lay.name.c_str());
     }
+    if (xrefOwner != nullptr) {
+      lay.flags |= 0x10 | 0x40; // dipendente da un riferimento esterno
+      if (m_dwgW != nullptr)
+        lay.xrefBlockHandle.ref = m_dwgW->reserveBlockRecordHandle(xrefOwner->getName().toUtf8().toStdString());
+    }
     if (m_dwgW) {
       const std::uint32_t sourceHandle = lay.handle;
       if (!m_dwgW->addLayer(&lay) ||
@@ -21130,6 +21171,8 @@ void RS_FilterDXFRW::writeLayers() {
               m_dxfW->toHexStrHandle(m_dxfW->remapHandle(plotStyle));
       }
       noteDxfWrite(m_dxfW->writeLayer(&lay));
+      // Serve alle finestre di layout per i layer congelati.
+      m_dwgWriteLayerHandleByName[normalizeDwgTableName(lay.name)] = m_dxfW->lastLayerHandle();
     }
   }
 }
@@ -33433,8 +33476,9 @@ void RS_FilterDXFRW::writeMText(const RS_MText *t) {
 
     text->text = toDxfString(t->getText(), m_dwgW == nullptr).toUtf8().data();
     //        text->widthscale =t->getWidth();
-    text->widthscale = t->getUsedTextWidth(); // getSize().x;
-    if (t->hasParagraphCommands()) {
+    // ALCOCAD: il riquadro letto o scelto dall'utente resta quello.
+    text->widthscale = t->isWrapped() ? t->getWidth() : t->getUsedTextWidth();
+    if (!t->isWrapped() && t->hasParagraphCommands()) {
       // The indentations of a paragraph command are not laid out here, but a
       // program that reads this file needs the room for them. A box of width
       // 0 does not wrap and stays so; any other is not made narrower.

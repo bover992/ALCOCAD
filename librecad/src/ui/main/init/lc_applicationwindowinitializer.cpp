@@ -21,6 +21,8 @@
  ******************************************************************************/
 #include "rs_graphic.h"
 #include "lc_acadstatusbar.h"
+#include "lc_plotters.h"
+#include "qc_mdiwindow.h"
 #include "lc_viewportentity.h"
 #include "lc_layouttabbar.h"
 #include <QTabBar>
@@ -134,6 +136,15 @@ void LC_ApplicationWindowInitializer::initSnapManager() const {
             const RS_Graphic* graphic = view != nullptr ? view->getGraphic() : nullptr;
             return graphic != nullptr && graphic->shownLayoutHandle() != 0 && view->activePaperViewport() == nullptr;
         };
+        acadStatus->sheetText = [app]() {
+            const RS_GraphicView* view = app->getCurrentGraphicView();
+            const RS_Graphic* graphic = view != nullptr ? view->getGraphic() : nullptr;
+            if (graphic == nullptr || graphic->displayedLayoutHandle() == 0) return QString();
+            RS_Vector lo, hi;
+            graphic->layoutSheetExtents(graphic->displayedLayoutHandle(), lo, hi);
+            return lc_acad::sheetName(hi.x - lo.x, hi.y - lo.y);
+        };
+        acadStatus->pageSetup = [app]() { app->slotPageSetup(); };
         const auto paperView = [app]() { return dynamic_cast<QG_GraphicView*>(app->getCurrentGraphicView()); };
         acadStatus->scales = [paperView]() {
             const auto* view = paperView();
@@ -173,9 +184,19 @@ void LC_ApplicationWindowInitializer::initSnapManager() const {
     statusTb->setObjectName("acad_status_toolbar");
     statusTb->setMovable(false);
     statusTb->setFloatable(false);
-    auto* spacer = new QWidget(statusTb);
-    spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-    statusTb->addWidget(spacer);
+    // Modello e layout sulla stessa riga dei pulsanti di stato, come in AutoCAD.
+    auto* layouts = new LC_LayoutTabBar(statusTb);
+    layouts->setObjectName("layoutTabBarHost");
+    layouts->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    {
+        QC_ApplicationWindow* app = m_appWin;
+        QObject::connect(layouts, &LC_LayoutTabBar::tabClicked, app, [app](const std::uint32_t handle) {
+            if (QC_MDIWindow* w = app->getCurrentMDIWindow()) w->switchLayout(handle);
+        });
+        QObject::connect(layouts, &LC_LayoutTabBar::pageSetupRequested, app, [app]() { app->slotPageSetup(); });
+        QObject::connect(layouts, &LC_LayoutTabBar::plotRequested, app, [app](const bool preview) { app->openPlotDialog(false, preview); });
+    }
+    statusTb->addWidget(layouts);
     statusTb->addWidget(acadStatus);
     statusTb->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     m_appWin->addToolBar(Qt::BottomToolBarArea, statusTb);

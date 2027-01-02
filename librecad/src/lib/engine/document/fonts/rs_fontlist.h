@@ -64,6 +64,12 @@ public:
     static QString getDefaultFont();
     /** ALCOCAD: font usato da uno stile di testo del disegno (es. "100_paragrafo" -> "calibri.ttf"). */
     void registerStyleFont(const QString& styleName, const QString& fontFile);
+    /** ALCOCAD: altezza fissa di uno stile di testo (0 = libera). */
+    void registerStyleHeight(const QString& styleName, double height) { m_styleHeights[styleName.toLower()] = height; }
+    double styleHeight(const QString& styleName) const {
+        const auto it = m_styleHeights.find(styleName.toLower());
+        return it != m_styleHeights.end() ? it->second : 0.0;
+    }
     /** ALCOCAD: percorso di un font TrueType installato (vuoto se non c'e'). */
     static QString findTrueTypeFont(const QString& fontFile);
 
@@ -77,6 +83,7 @@ private:
     //! m_fonts in the graphic
     std::vector<std::unique_ptr<RS_Font>> m_fonts;
     std::map<QString, QString> m_styleFonts;
+    std::map<QString, double> m_styleHeights;
     RS_Font* requestTrueTypeFont(const QString& fontFile);
 };
 

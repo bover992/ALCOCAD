@@ -27,6 +27,8 @@
 #include "lc_acadicons.h"
 #include "lc_acadpickers.h"
 #include "lc_linetypelist.h"
+#include "lc_viewportlayers.h"
+#include "qg_graphicview.h"
 #include "rs_block.h"
 #include "rs_blocklist.h"
 #include "rs_dialogfactory.h"
@@ -38,7 +40,7 @@
 #include "rs_settings.h"
 
 namespace {
-enum Column { ColState, ColName, ColOn, ColFreeze, ColLock, ColPrint, ColColor, ColLineType, ColWidth, ColCount };
+enum Column { ColState, ColName, ColOn, ColFreeze, ColLock, ColPrint, ColColor, ColLineType, ColWidth, ColVpFreeze, ColCount };
 
 /** LibreCAD ha un solo "nascosto"; come lo salva il file distingue spento e congelato. */
 bool isOff(const RS_Layer* l) { return l->isFrozen() && l->getHiddenAs() != RS_Layer::HiddenAs::Frozen; }
@@ -77,7 +79,8 @@ public:
         static const QStringList titles{LC_AcadLayerPalette::tr("Stato"), LC_AcadLayerPalette::tr("Nome"), LC_AcadLayerPalette::tr("On"),
                                         LC_AcadLayerPalette::tr("Congela"), LC_AcadLayerPalette::tr("Blocca"),
                                         LC_AcadLayerPalette::tr("Stampa"), LC_AcadLayerPalette::tr("Colore"),
-                                        LC_AcadLayerPalette::tr("Tipo di linea"), LC_AcadLayerPalette::tr("Spessore di linea")};
+                                        LC_AcadLayerPalette::tr("Tipo di linea"), LC_AcadLayerPalette::tr("Spessore di linea"),
+                                        LC_AcadLayerPalette::tr("Congela finestra")};
         return titles.value(section);
     }
 
@@ -100,6 +103,10 @@ public:
                     return lc_acad::icon(isCurrent(l) ? "LayCurrent" : used.contains(l) ? "LayUsed" : "LayUnused");
                 case ColOn: return lc_acad::icon(isOff(l) ? "LayOff" : "LayOn");
                 case ColFreeze: return lc_acad::icon(isCold(l) ? "LayFreeze" : "LayThaw");
+                case ColVpFreeze: {
+                    const LC_ViewportEntity* v = m_palette->viewport();
+                    return v != nullptr ? QVariant(lc_acad::icon(lc_acad::frozenIn(*v, l->getName()) ? "LayFreeze" : "LayThaw")) : QVariant();
+                }
                 case ColLock: return lc_acad::icon(l->isLocked() ? "LayLock" : "LayUnlock");
                 case ColPrint: return lc_acad::icon(l->isPrint() ? "LayPrint" : "LayNoPrint");
                 case ColColor: {
@@ -113,6 +120,10 @@ public:
                 default: return {};
             }
         }
+        if (role == Qt::ToolTipRole && index.column() == ColVpFreeze) {
+            return m_palette->viewport() != nullptr ? LC_AcadLayerPalette::tr("Congela il layer solo nella finestra attiva o selezionata")
+                                                    : LC_AcadLayerPalette::tr("Seleziona una finestra o fai doppio clic al suo interno");
+        }
         if (role == Qt::ToolTipRole && index.column() == ColState) {
             return isCurrent(l) ? LC_AcadLayerPalette::tr("Layer corrente")
                                 : used.contains(l) ? LC_AcadLayerPalette::tr("Layer in uso") : LC_AcadLayerPalette::tr("Layer non utilizzato");
@@ -123,6 +134,10 @@ public:
                 case ColState: return isCurrent(l) ? 0 : used.contains(l) ? 1 : 2;
                 case ColOn: return int(isOff(l));
                 case ColFreeze: return int(isCold(l));
+                case ColVpFreeze: {
+                    const LC_ViewportEntity* v = m_palette->viewport();
+                    return int(v != nullptr && lc_acad::frozenIn(*v, l->getName()));
+                }
                 case ColLock: return int(l->isLocked());
                 case ColPrint: return int(!l->isPrint());
                 case ColWidth: return int(pen.getWidth());
@@ -152,6 +167,7 @@ public:
     }
     QString text;
     bool usedOnly{false};
+    QString xref;  ///< "*" = tutti i layer degli XRIF
     bool invert{false};
     void refresh() { invalidate(); }
 
@@ -159,6 +175,10 @@ protected:
     bool filterAcceptsRow(const int row, const QModelIndex&) const override {
         const RS_Layer* l = m_layers->at(row);
         if (l == nullptr) return false;
+        if (!xref.isEmpty()) {
+            const bool mine = xref == "*" ? l->getName().contains('|') : l->getName().startsWith(xref + '|', Qt::CaseInsensitive);
+            if (mine == invert) return false;
+        }
         if (!text.isEmpty()) {
             const QString pattern = text.contains('*') || text.contains('?') ? text : '*' + text + '*';
             if (!QRegularExpression::fromWildcard(pattern, Qt::CaseInsensitive).match(l->getName()).hasMatch()) return false;
@@ -233,7 +253,12 @@ LC_AcadLayerPalette::LC_AcadLayerPalette(QWidget* parent) : QWidget(parent) {
     all->setIcon(0, lc_acad::icon("LayerPalette"));
     auto* inUse = new QTreeWidgetItem(all, {tr("Layer in uso")});
     inUse->setIcon(0, lc_acad::icon("LayUsed"));
+    m_xrefFilters = new QTreeWidgetItem(all, {tr("XRIF")});
+    m_xrefFilters->setIcon(0, lc_acad::icon("Xref"));
+    m_xrefFilters->setHidden(true);
     all->setExpanded(true);
+    m_tree->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_tree, &QTreeWidget::customContextMenuRequested, this, &LC_AcadLayerPalette::showFilterMenu);
     m_tree->setCurrentItem(all);
     m_invert = new QCheckBox(tr("Inverti filtro"), m_side);
     sideColumn->addWidget(m_tree, 1);
@@ -260,12 +285,12 @@ LC_AcadLayerPalette::LC_AcadLayerPalette(QWidget* parent) : QWidget(parent) {
     m_table->setSortingEnabled(true);
     m_table->sortByColumn(ColName, Qt::AscendingOrder);
     m_table->setContextMenuPolicy(Qt::CustomContextMenu);
-    const int widths[ColCount] = {28, 104, 26, 26, 26, 26, 70, 92, 78};
+    const int widths[ColCount] = {28, 104, 26, 26, 26, 26, 70, 92, 78, 60};
     for (int i = 0; i < ColCount; ++i) m_table->setColumnWidth(i, widths[i]);
-    const QByteArray state = QByteArray::fromBase64(LC_GET_ONE_STR("AcadLayers", "Header", "").toLatin1());
+    const QByteArray state = QByteArray::fromBase64(LC_GET_ONE_STR("AcadLayers", "Header2", "").toLatin1());
     if (!state.isEmpty()) m_table->horizontalHeader()->restoreState(state);
     const auto saveHeader = [this]() {
-        LC_SET_ONE("AcadLayers", "Header", QString::fromLatin1(m_table->horizontalHeader()->saveState().toBase64()));
+        LC_SET_ONE("AcadLayers", "Header2", QString::fromLatin1(m_table->horizontalHeader()->saveState().toBase64()));
     };
     connect(m_table->horizontalHeader(), &QHeaderView::sectionResized, this, saveHeader);
     connect(m_table->horizontalHeader(), &QHeaderView::sectionMoved, this, saveHeader);
@@ -289,12 +314,17 @@ LC_AcadLayerPalette::LC_AcadLayerPalette(QWidget* parent) : QWidget(parent) {
     connect(m_tree, &QTreeWidget::currentItemChanged, this, [this, inUse](QTreeWidgetItem* item) {
         updateUsed();
         m_filter->usedOnly = item == inUse;
+        m_filter->xref = item == m_xrefFilters ? QStringLiteral("*") : item != nullptr && item->parent() == m_xrefFilters ? item->text(0) : QString();
         m_filter->refresh();
         updateCount();
     });
     connect(m_table, &QTableView::clicked, this, [this](const QModelIndex& i) { onClicked(m_filter->mapToSource(i)); });
     connect(m_table, &QTableView::doubleClicked, this, [this](const QModelIndex& i) { onDoubleClicked(m_filter->mapToSource(i)); });
     connect(m_table, &QTableView::customContextMenuRequested, this, &LC_AcadLayerPalette::showMenu);
+    auto* watch = new QTimer(this);
+    connect(watch, &QTimer::timeout, this, &LC_AcadLayerPalette::watchViewport);
+    watch->start(300);
+    m_table->setColumnHidden(ColVpFreeze, true);
     reload();
 }
 
@@ -305,6 +335,64 @@ LC_AcadLayerPalette::~LC_AcadLayerPalette() {
 void LC_AcadLayerPalette::showSide(const bool on) {
     m_side->setVisible(on);
     LC_SET_ONE("AcadLayers", "Side", on);
+}
+
+const LC_ViewportEntity* LC_AcadLayerPalette::viewport() const {
+    const auto* view = dynamic_cast<const QG_GraphicView*>(m_view);
+    return view != nullptr ? view->currentPaperViewport() : nullptr;
+}
+
+void LC_AcadLayerPalette::changeViewport(const std::function<void(LC_ViewportEntity*)>& change) {
+    auto* view = dynamic_cast<QG_GraphicView*>(m_view);
+    if (view == nullptr || viewport() == nullptr) {
+        message(tr("Selezionare una finestra del layout, o fare doppio clic al suo interno."));
+        return;
+    }
+    view->modifyPaperViewports(change);
+    view->redraw(RS2::RedrawAll);
+    watchViewport();
+}
+
+void LC_AcadLayerPalette::watchViewport() {
+    if (!isVisible()) return;
+    const bool layout = m_graphic != nullptr && m_graphic->displayedLayoutHandle() != 0;
+    if (m_table->isColumnHidden(ColVpFreeze) == layout) m_table->setColumnHidden(ColVpFreeze, !layout);
+    const LC_ViewportEntity* v = viewport();
+    const QString state = v != nullptr ? QStringLiteral("%1;%2").arg(v->getId()).arg(v->frozenLayers().join(',')) : QString();
+    if (state != m_viewportState) {
+        m_viewportState = state;
+        if (m_model->rowCount() > 0) emit m_model->dataChanged(m_model->index(0, ColVpFreeze), m_model->index(m_model->rowCount() - 1, ColVpFreeze));
+    }
+    updateXrefFilters();
+}
+
+void LC_AcadLayerPalette::updateXrefFilters() {
+    const QStringList names = m_graphic != nullptr ? lc_acad::xrefNames(*m_graphic) : QStringList();
+    if (names == m_xrefs) return;
+    m_xrefs = names;
+    if (QTreeWidgetItem* now = m_tree->currentItem(); now == m_xrefFilters || (now != nullptr && now->parent() == m_xrefFilters)) {
+        m_tree->setCurrentItem(m_tree->topLevelItem(0));
+    }
+    qDeleteAll(m_xrefFilters->takeChildren());
+    for (const QString& name : names) new QTreeWidgetItem(m_xrefFilters, {name});
+    m_xrefFilters->setHidden(names.isEmpty());
+    m_xrefFilters->setExpanded(true);
+}
+
+void LC_AcadLayerPalette::showFilterMenu(const QPoint& pos) {
+    const QTreeWidgetItem* item = m_tree->itemAt(pos);
+    if (item == nullptr || m_graphic == nullptr || item->parent() != m_xrefFilters) return;
+    const QStringList layers = lc_acad::xrefLayers(*m_graphic, item->text(0));
+    QMenu menu(this);
+    QMenu* window = menu.addMenu(tr("Congela finestra"));
+    window->setEnabled(viewport() != nullptr);
+    connect(window->addAction(tr("Congela")), &QAction::triggered, this, [this, layers]() {
+        changeViewport([&layers](LC_ViewportEntity* v) { lc_acad::freezeIn(*v, layers, true); });
+    });
+    connect(window->addAction(tr("Scongela")), &QAction::triggered, this, [this, layers]() {
+        changeViewport([&layers](LC_ViewportEntity* v) { lc_acad::freezeIn(*v, layers, false); });
+    });
+    menu.exec(m_tree->viewport()->mapToGlobal(pos));
 }
 
 void LC_AcadLayerPalette::setGraphicView(RS_GraphicView* view) {
@@ -365,6 +453,11 @@ void LC_AcadLayerPalette::updateUsed() {
             }
         };
         collect(m_graphic);
+        // In un layout il disegno mostrato e' il foglio: contano anche il modello e gli altri fogli.
+        if (const RS_EntityContainer* model = m_graphic->modelSpaceEntities(); model != nullptr && model != m_graphic) collect(model);
+        for (const auto& layout : m_graphic->layouts()) {
+            if (const LC_PaperSpace* paper = m_graphic->paperSpaceOfLayout(layout.handle)) collect(paper->entities());
+        }
         if (const RS_BlockList* blocks = m_graphic->getBlockList()) {
             for (int i = 0; i < blocks->count(); ++i) collect(blocks->at(i));
         }
@@ -512,6 +605,14 @@ void LC_AcadLayerPalette::onClicked(const QModelIndex& index) {
                 setHidden(l, isOff(l), cold);
             }
             break;
+        }
+        case ColVpFreeze: {
+            const LC_ViewportEntity* v = viewport();
+            const bool cold = v == nullptr || !lc_acad::frozenIn(*v, clicked->getName());
+            QStringList names;
+            for (const RS_Layer* l : list) names << l->getName();
+            changeViewport([&names, cold](LC_ViewportEntity* w) { lc_acad::freezeIn(*w, names, cold); });
+            return;
         }
         case ColLock: {
             const bool lock = !clicked->isLocked();

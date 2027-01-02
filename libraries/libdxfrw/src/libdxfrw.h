@@ -124,6 +124,8 @@ public:
                                     bool bin, DRW_StagedFileVerifier verifier,
                                     void* context);
     bool writeLineType(DRW_LType *ent);
+    /** Maniglia data all'ultimo LAYER scritto. */
+    std::uint32_t lastLayerHandle() const { return m_lastLayerHandle; }
     bool writeLayer(DRW_Layer *ent);
     bool writeDimstyle(DRW_Dimstyle *ent);
     bool writeTextstyle(DRW_Textstyle *ent);
@@ -684,6 +686,7 @@ private:
     std::uint64_t m_consumedReservationFailureGeneration {0};
     std::vector<DRW_Class> m_dxfClasses;
     bool m_dxfClassesFrozen {false};
+    std::uint32_t m_lastLayerHandle {0};
     std::vector<DRW_RawDxfSection> m_rawDxfSections;
     std::vector<std::pair<std::string, std::string>> m_rootDictEntries;
     /// Named-dictionary OBJECTS to emit verbatim in writeObjects (DXF path).

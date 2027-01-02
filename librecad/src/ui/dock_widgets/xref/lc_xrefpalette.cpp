@@ -32,11 +32,14 @@
 #include <QLabel>
 #include <QMenu>
 #include <QMessageBox>
+#include <QSignalBlocker>
+#include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
+#include "lc_viewportlayers.h"
 #include "rs_block.h"
 #include "rs_blocklist.h"
 #include "rs_entitycontainer.h"
@@ -95,7 +98,12 @@ LC_XrefPalette::LC_XrefPalette(QWidget* parent) : QWidget(parent) {
     m_tree = new QTreeWidget(this);
     m_tree->setRootIsDecorated(false);
     m_tree->setHeaderLabels({tr("Nome riferimento"), tr("Stato"), tr("Dimensione"), tr("Tipo"),
-                             tr("Data"), tr("Percorso salvato")});
+                             tr("Data"), tr("Percorso salvato"), tr("Nella finestra")});
+    // La colonna della finestra sta accanto al nome.
+    m_tree->header()->moveSection(6, 1);
+    connect(m_tree, &QTreeWidget::itemChanged, this, [this](QTreeWidgetItem* it, const int column) {
+        if (column == 6) showInViewport(it->data(0, Qt::UserRole).toString(), it->checkState(6) == Qt::Checked);
+    });
     m_tree->header()->setSectionResizeMode(QHeaderView::Interactive);
     m_tree->setContextMenuPolicy(Qt::CustomContextMenu);
     m_tree->setSelectionMode(QAbstractItemView::SingleSelection);
@@ -146,11 +154,17 @@ void LC_XrefPalette::refresh() {
                            b->xrefPath() + (b->isXrefOverlay() ? QStringLiteral("o") : QString());
             }
         }
+        const LC_ViewportEntity* v = viewport ? viewport() : nullptr;
+        sig += v != nullptr ? QStringLiteral("@%1;%2").arg(v->getId()).arg(v->frozenLayers().join(',')) : QStringLiteral("@");
+        if (g != nullptr) sig += QString::number(g->displayedLayoutHandle());
         for (const QString& c : m_changed) sig += QStringLiteral("#") + c;
         if (sig == m_lastSig && m_tree->topLevelItemCount() > 0) return;
         m_lastSig = sig;
     }
     const QString keep = m_tree->currentItem() ? m_tree->currentItem()->data(0, Qt::UserRole).toString() : QString();
+    const QSignalBlocker quiet(m_tree);
+    const LC_ViewportEntity* shownIn = viewport ? viewport() : nullptr;
+    m_tree->setColumnHidden(6, g == nullptr || g->displayedLayoutHandle() == 0);
     m_tree->clear();
     if (g == nullptr) {
         updateWatcher();
@@ -192,10 +206,54 @@ void LC_XrefPalette::refresh() {
             bf.setBold(true);
             it->setFont(1, bf);
         }
+        if (shownIn != nullptr) {
+            // Spunta: l'XRIF si vede nella finestra attiva o selezionata.
+            const int state = lc_acad::xrefShown(*g, *shownIn, b->getName());
+            it->setFlags(it->flags() | Qt::ItemIsUserCheckable);
+            it->setCheckState(6, state == 2 ? Qt::Checked : state == 1 ? Qt::PartiallyChecked : Qt::Unchecked);
+            it->setText(6, state == 2 ? tr("Visibile") : state == 1 ? tr("In parte") : tr("Nascosto"));
+        } else {
+            it->setText(6, tr("(seleziona una finestra)"));
+        }
         if (b->getName() == keep) m_tree->setCurrentItem(it);
     }
-    for (int c = 0; c < 4; ++c) m_tree->resizeColumnToContents(c);
+    for (const int c : {0, 1, 2, 3, 6}) m_tree->resizeColumnToContents(c);
     updateWatcher();
+}
+
+void LC_XrefPalette::showInViewport(const QString& name, const bool on) {
+    RS_Graphic* g = currentGraphic ? currentGraphic() : nullptr;
+    if (g == nullptr || !changeViewports || name.isEmpty()) return;
+    const QStringList layers = lc_acad::xrefLayers(*g, name);
+    changeViewports([&layers, on](LC_ViewportEntity* v) { lc_acad::freezeIn(*v, layers, !on); });
+    if (message) {
+        message(on ? tr("XRIF \"%1\" visibile nella finestra.").arg(name) : tr("XRIF \"%1\" nascosto nella finestra (i suoi layer sono congelati).").arg(name));
+    }
+    QTimer::singleShot(0, this, [this]() { refresh(); });
+}
+
+void LC_XrefPalette::addViewportActions(QMenu& menu, const QString& name) {
+    RS_Graphic* g = currentGraphic ? currentGraphic() : nullptr;
+    const LC_ViewportEntity* v = viewport ? viewport() : nullptr;
+    if (g == nullptr || v == nullptr) return;
+    const int state = lc_acad::xrefShown(*g, *v, name);
+    QAction* shown = menu.addAction(tr("Visibile nella finestra"));
+    shown->setCheckable(true);
+    shown->setChecked(state != 0);
+    connect(shown, &QAction::triggered, this, [this, name](const bool on) { showInViewport(name, on); });
+    connect(menu.addAction(tr("Mostra solo questo nella finestra")), &QAction::triggered, this, [this, g, name]() {
+        changeViewports([g, &name](LC_ViewportEntity* w) {
+            for (const QString& other : lc_acad::xrefNames(*g)) lc_acad::freezeIn(*w, lc_acad::xrefLayers(*g, other), other != name);
+        });
+        refresh();
+    });
+    connect(menu.addAction(tr("Mostra tutti gli XRIF nella finestra")), &QAction::triggered, this, [this, g]() {
+        changeViewports([g](LC_ViewportEntity* w) {
+            for (const QString& other : lc_acad::xrefNames(*g)) lc_acad::freezeIn(*w, lc_acad::xrefLayers(*g, other), false);
+        });
+        refresh();
+    });
+    menu.addSeparator();
 }
 
 void LC_XrefPalette::updateWatcher() {
@@ -347,6 +405,7 @@ void LC_XrefPalette::showContextMenu(const QPoint& pos) {
     RS_Block* b = selectedXref();
     QMenu menu(this);
     if (b != nullptr) {
+        addViewportActions(menu, b->getName());
         menu.addAction(tr("Apri"), this, [this, b]() {
             if (openFile && !b->xrefResolvedPath().isEmpty()) openFile(b->xrefResolvedPath());
         });

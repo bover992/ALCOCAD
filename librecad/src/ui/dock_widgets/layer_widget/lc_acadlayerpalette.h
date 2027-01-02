@@ -10,6 +10,9 @@
 #ifndef LC_ACADLAYERPALETTE_H
 #define LC_ACADLAYERPALETTE_H
 
+#include <functional>
+
+#include <QStringList>
 #include <QWidget>
 
 #include "rs_layerlistlistener.h"
@@ -66,6 +69,14 @@ private:
     QCheckBox* m_invert{nullptr};
     bool m_pending{false};
 
+    class QTreeWidgetItem* m_xrefFilters{nullptr};
+    QStringList m_xrefs;
+    QString m_viewportState;
+    const class LC_ViewportEntity* viewport() const;  ///< finestra di layout attiva o selezionata
+    void changeViewport(const std::function<void(class LC_ViewportEntity*)>& change);
+    void watchViewport();
+    void updateXrefFilters();
+    void showFilterMenu(const QPoint& pos);
     void scheduleReload();
     void reload();
     void clearModel();

@@ -118,6 +118,8 @@ struct RS_MTextData {
     MTextDrawingDirection drawingDirection = LeftToRight;
     // Imported LibreCad RTL marker 1 retains the historical reversal layout.
     bool legacyRtlLayout = false;
+    /** ALCOCAD: testo impaginato come in AutoCAD, a capo nella larghezza @c width (0 = mai). */
+    bool wrapText = false;
     /** Line spacing style */
     MTextLineSpacingStyle lineSpacingStyle = AtLeast;
     /** Line spacing factor */
@@ -198,7 +200,12 @@ public:
 
     void setWidth(const double w) {
         m_data.width = w;
+        m_data.wrapText = m_data.wrapText || w > 0.0;
     }
+
+    /** ALCOCAD: a capo automatico nella larghezza del riquadro. */
+    bool isWrapped() const { return m_data.wrapText; }
+    void setWrapped(const bool on) { m_data.wrapText = on; }
 
     void setAlignment(int a);
     int getAlignment() const;
@@ -387,6 +394,8 @@ protected:
                          std::vector<LC_BidiSegment> &segments,
                          const RS_Vector &letterSpace, RS_Vector &letterPosition);
     void alignVertically();
+    /** ALCOCAD: impaginazione di AutoCAD; false se il testo va trattato col metodo bidirezionale. */
+    bool layoutLikeAutoCad();
     static RS_MText* createUpperLower(QString text, const RS_MTextData& data, const RS_Vector& position);
     RS_MTextData m_data;
     LC_TextEntityState::Error m_textStateError;

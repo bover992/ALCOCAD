@@ -93,7 +93,7 @@ constexpr std::int32_t kMaxSplineDegree = 1024;
 constexpr std::int32_t kMaxHatchItems = DRW_Hatch::kMaxDxfItems;
 constexpr std::int32_t kMaxMInsertCount =
     std::numeric_limits<std::int16_t>::max();
-constexpr std::int32_t kMaxViewportFrozenLayers = 512;
+constexpr std::int32_t kMaxViewportFrozenLayers = 32767;
 constexpr std::int32_t kMaxMTextColumnHeights = 4096;
 constexpr std::int32_t kMaxMLeaderItems = 5000;
 constexpr std::int32_t kMaxLeaderVertices = 5000;

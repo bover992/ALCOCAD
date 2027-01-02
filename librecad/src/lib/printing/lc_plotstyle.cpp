@@ -18,8 +18,8 @@
 
 namespace {
 /** Percorsi dei .ctb per nome in minuscolo; i file si leggono soltanto. */
-const std::map<QString, QString>& files() {
-    static const std::map<QString, QString> found = []() {
+std::map<QString, QString>& files() {
+    static std::map<QString, QString> found = []() {
         std::map<QString, QString> result;
         QStringList roots;
         if (const QString own = qEnvironmentVariable("ALCOCAD_PLOTSTYLES"); !own.isEmpty()) roots << own;
@@ -50,6 +50,15 @@ QColor LC_PlotStyle::plotted(const Pen& pen, const QColor& object) {
         c = QColor(fade(c.red()), fade(c.green()), fade(c.blue()));
     }
     return c;
+}
+
+void LC_PlotStyle::addFolder(const QString& folder) {
+    QDirIterator it(folder, {"*.ctb"}, QDir::Files);
+    while (it.hasNext()) {
+        const QString path = it.next();
+        // Quelle installate hanno la precedenza.
+        files().try_emplace(QFileInfo(path).fileName().toLower(), path);
+    }
 }
 
 QStringList LC_PlotStyle::names() {

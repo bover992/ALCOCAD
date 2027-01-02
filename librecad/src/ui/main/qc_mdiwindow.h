@@ -113,7 +113,9 @@ protected:
     // ALCOCAD: vista (spostamento e zoom) salvata per il Modello e per ogni layout.
     struct ViewState { int offsetX = 0; int offsetY = 0; double factor = 1.0; };
     QHash<std::uint32_t, ViewState> m_layoutViews;
+public:
     void switchLayout(std::uint32_t layoutHandle);
+protected:
     // Document
     RS_Document *m_document = nullptr;
     // Does the window own the document?
