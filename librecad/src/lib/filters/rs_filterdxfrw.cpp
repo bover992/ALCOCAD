@@ -21078,8 +21078,6 @@ void RS_FilterDXFRW::writeLayers() {
       xrefOwner = m_graphic->findBlock(l->getName().left(bar));
       if (xrefOwner != nullptr && !xrefOwner->isXref())
         xrefOwner = nullptr;
-      if (xrefOwner == nullptr)
-        continue; // senza il suo riferimento il nome non e' valido
     }
     RS_Pen pen = l->getPen();
     lay.name = l->getName().toUtf8().data();
@@ -21144,6 +21142,9 @@ void RS_FilterDXFRW::writeLayers() {
     }
     if (xrefOwner != nullptr) {
       lay.flags |= 0x10 | 0x40; // dipendente da un riferimento esterno
+      // Dizionari e reattori appartengono al file esterno.
+      lay.xDictHandle = 0;
+      lay.reactorHandles.clear();
       if (m_dwgW != nullptr)
         lay.xrefBlockHandle.ref = m_dwgW->reserveBlockRecordHandle(xrefOwner->getName().toUtf8().toStdString());
     }

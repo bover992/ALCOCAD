@@ -6,6 +6,7 @@
 #include <QSet>
 #include "lc_layerreferences.h"
 #include "../lc_symbolnames.h"
+#include "rs_block.h"
 #include "rs_graphic.h"
 #include "rs_layer.h"
 
@@ -108,6 +109,13 @@ QString LC_LayerNames::warnings(RS_Graphic& graphic, RS2::FormatType format) {
     auto reason = [&](const QString& name) -> QString {
         if (name.trimmed().isEmpty()) {
             return tr("empty name");
+        }
+        // ALCOCAD: i layer di un riferimento esterno presente si salvano come fa AutoCAD.
+        if (const auto bar = name.indexOf('|'); bar > 0) {
+            const RS_Block* owner = graphic.findBlock(name.left(bar));
+            if (owner != nullptr && owner->isXref()) {
+                return {};
+            }
         }
         const bool xref = isXref(graphic, name);
         for (const QChar ch : name) {
