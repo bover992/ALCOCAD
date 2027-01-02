@@ -115,6 +115,8 @@ protected:
     QHash<std::uint32_t, ViewState> m_layoutViews;
 public:
     void switchLayout(std::uint32_t layoutHandle);
+    /** ALCOCAD: inquadra il foglio del layout mostrato. */
+    void showWholeSheet();
 protected:
     // Document
     RS_Document *m_document = nullptr;

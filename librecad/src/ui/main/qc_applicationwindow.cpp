@@ -2626,7 +2626,7 @@ void QC_ApplicationWindow::slotPageSetup() {
         openPlotDialog(false, false);
         return;
     }
-    if (LC_AcadPlotDialog::setupPage(this, w->getGraphicView(), w->getFileName())) w->getGraphicView()->zoomAuto(false);
+    if (LC_AcadPlotDialog::setupPage(this, w->getGraphicView(), w->getFileName())) w->showWholeSheet();
 }
 
 void QC_ApplicationWindow::doPrint(const LC_Printing::PrinterType printerType) {

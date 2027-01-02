@@ -40,6 +40,7 @@
 #include <QDockWidget>
 #include <QFileDialog>
 #include <QKeyEvent>
+#include <memory>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QApplication>
@@ -453,7 +454,10 @@ bool QG_CommandWidget::eventFilter(QObject*/*obj*/, QEvent* event) {
         // prevent focus for graphic-view specific keys
         if (isGraphicViewEvent) {
             focusWidget();
-            QApplication::postEvent(leCommand, e->clone());
+            // ALCOCAD: subito, non in coda: la lettera dopo arriva gia' alla riga di
+            // comando e passerebbe davanti alla prima ("RIXF" invece di "XRIF").
+            const std::unique_ptr<QEvent> first(e->clone());
+            QApplication::sendEvent(leCommand, first.get());
             e->accept();
             return true;
         }

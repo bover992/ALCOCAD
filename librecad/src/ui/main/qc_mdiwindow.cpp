@@ -529,6 +529,16 @@ QString QC_MDIWindow::getFileName() const {
 }
 
 // ALCOCAD: passaggio tra Modello e layout, come le schede in basso di AutoCAD.
+void QC_MDIWindow::showWholeSheet() {
+    const RS_Graphic* graphic = m_document != nullptr ? m_document->getGraphic() : nullptr;
+    if (graphic == nullptr || graphic->shownLayoutHandle() == 0) return;
+    RS_Vector sheetMin;
+    RS_Vector sheetMax;
+    graphic->layoutSheetExtents(graphic->shownLayoutHandle(), sheetMin, sheetMax);
+    const RS_Vector margin = (sheetMax - sheetMin) * 0.04;
+    m_graphicView->getViewPort()->zoomWindow(sheetMin - margin, sheetMax + margin);
+}
+
 void QC_MDIWindow::switchLayout(std::uint32_t layoutHandle) {
     RS_Graphic* graphic = m_document != nullptr ? m_document->getGraphic() : nullptr;
     if (graphic == nullptr || m_graphicView == nullptr) {
@@ -574,11 +584,7 @@ void QC_MDIWindow::switchLayout(std::uint32_t layoutHandle) {
         viewport->setOffsetAndFactor(view.offsetX, view.offsetY, view.factor);
     }
     else if (layoutHandle != 0) {
-        RS_Vector sheetMin;
-        RS_Vector sheetMax;
-        graphic->layoutSheetExtents(layoutHandle, sheetMin, sheetMax);
-        const RS_Vector margin = (sheetMax - sheetMin) * 0.04;
-        viewport->zoomWindow(sheetMin - margin, sheetMax + margin);
+        showWholeSheet();
     }
     else {
         viewport->zoomAuto();
