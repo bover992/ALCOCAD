@@ -2720,13 +2720,24 @@ bool dwgWriter15::writeLayout(const DRW_Layout& layout) {
             object.lastActiveViewportHandle.ref = DRW::DwgActiveVportHandle;
             object.lastActiveViewportHandle.code = DRW::DwgSoftPointer;
         } else if (rec == reservedHandle::BLOCK_PAPER_SPACE && !m_alcoPaperViewports.empty()) {
-            if (object.viewportHandles.empty()) {
-                object.viewportHandles.push_back(m_alcoPaperViewports.front());
-                object.viewportCount = 1;
+            // Il layout attivo elenca tutte le sue finestre: quelle che mancano
+            // AutoCAD le mostra spente.
+            // Solo le sue: quelle degli altri layout le ritrova AutoCAD.
+            std::vector<std::uint32_t> own;
+            for (const std::uint32_t h : m_alcoPaperViewports) {
+                if (std::find(m_paperSpaceEntityHandles.cbegin(), m_paperSpaceEntityHandles.cend(), h)
+                    != m_paperSpaceEntityHandles.cend())
+                    own.push_back(h);
             }
-            if (object.lastActiveViewportHandle.ref == 0) {
-                object.lastActiveViewportHandle.ref = m_alcoPaperViewports.front();
-                object.lastActiveViewportHandle.code = DRW::DwgSoftPointer;
+            if (!own.empty()) {
+                if (object.lastActiveViewportHandle.ref == 0) {
+                    object.lastActiveViewportHandle.ref = own.front();
+                    object.lastActiveViewportHandle.code = DRW::DwgSoftPointer;
+                }
+                if (object.viewportHandles.size() < own.size()) {
+                    object.viewportCount = static_cast<std::int32_t>(own.size());
+                    object.viewportHandles = std::move(own);
+                }
             }
         }
     }
