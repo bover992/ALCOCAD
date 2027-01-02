@@ -62,6 +62,7 @@ RequestExecutionLevel admin
     !define VIProductVersion "2.2.2.0"
 !endif
 VIProductVersion "${VIProductVersion}"
+VIAddVersionKey "CompanyName" "ALCO INGEGNERIA"
 VIAddVersionKey "ProductName" "${APPNAME}"
 VIAddVersionKey "FileVersion" "${SCMREVISION}"
 VIAddVersionKey "ProductVersion" "${SCMREVISION}"
