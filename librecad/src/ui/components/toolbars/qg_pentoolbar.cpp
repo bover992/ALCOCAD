@@ -23,6 +23,7 @@
 #include "qg_pentoolbar.h"
 
 #include <QSignalBlocker>
+#include <QVBoxLayout>
 
 #include "qg_colorbox.h"
 #include "qg_linetypebox.h"
@@ -52,9 +53,17 @@ QG_PenToolBar::QG_PenToolBar(const QString& title, QWidget* parent)
     m_currentPen->setWidth(m_widthBox->getWidth());
     m_currentPen->setLineType(m_lineTypeBox->getLineType());
 
-    addWidget(m_colorBox.get());
-    addWidget(m_widthBox.get());
-    addWidget(m_lineTypeBox.get());
+    // ALCOCAD: i tre menu stanno in colonna in un solo elemento della barra, che
+    // altrimenti, se bassa, ne nascondeva uno dietro la freccia "altri comandi".
+    auto* column = new QWidget(this);
+    auto* rows = new QVBoxLayout(column);
+    rows->setContentsMargins(0, 0, 0, 0);
+    rows->setSpacing(1);
+    rows->addWidget(m_colorBox.get());
+    rows->addWidget(m_widthBox.get());
+    rows->addWidget(m_lineTypeBox.get());
+    rows->addStretch(1);
+    addWidget(column);
 }
 
 /**

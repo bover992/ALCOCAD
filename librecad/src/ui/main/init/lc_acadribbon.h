@@ -76,6 +76,10 @@ protected:
 private:
     // Pannelli già al loro posto che ricevono un widget (menu layer, proprietà oggetto).
     QHash<QString, Panel> m_widgetSlots;
+    // Menu a tendina (layer, colore, spessore, tipo linea) con la larghezza di base:
+    // se la barra ha spazio si allargano.
+    QList<QPair<QWidget*, int>> m_combos;
+    void setComboWidth(int extra);
     void build();
     QWidget* pageWidget(int page) const;
     void setupButton(QToolButton* button, const Item& item);
@@ -86,6 +90,7 @@ private:
     QTabBar* m_tabs{nullptr};
     QStackedWidget* m_pages{nullptr};
     int m_beforeContext{0};
+    int m_corePages{0};  // le schede fisse; quelle contestuali si dispongono da sole
 };
 
 #endif // LC_ACADRIBBON_H

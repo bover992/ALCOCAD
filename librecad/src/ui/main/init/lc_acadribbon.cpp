@@ -8,6 +8,7 @@
 #include <QResizeEvent>
 
 #include <QAction>
+#include <QComboBox>
 #include <QFrame>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -52,13 +53,21 @@ public:
     QString label;
     QMenu* dropMenu{nullptr};
 
+    void setExtraWidth(const int extra) {
+        if (extra == m_extra) return;
+        m_extra = extra;
+        updateGeometry();
+    }
     QSize sizeHint() const override {
         int w = BIG_ICON + 8;
         for (const QString& line : label.split('\n')) w = qMax(w, fontMetrics().horizontalAdvance(line) + 8);
         if (dropMenu != nullptr && label.contains('\n')) w += 12;  // posto per la freccia
-        return {w, BIG_ICON + 6 + 2 * lineHeight() + 6};
+        return {w + m_extra, BIG_ICON + 6 + 2 * lineHeight() + 6};
     }
     QSize minimumSizeHint() const override { return sizeHint(); }
+
+private:
+    int m_extra{0};
 
 protected:
     int lineHeight() const { return fontMetrics().height() - 1; }
@@ -144,6 +153,7 @@ LC_AcadRibbon::LC_AcadRibbon(LC_ActionGroupManager* agm, QWidget* parent)
     : QWidget(parent), m_agm(agm) {
     setObjectName("AcadRibbon");
     setAttribute(Qt::WA_StyledBackground, true);
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
 
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
@@ -172,6 +182,7 @@ LC_AcadRibbon::LC_AcadRibbon(LC_ActionGroupManager* agm, QWidget* parent)
     }
 
     build();
+    m_corePages = m_pages->count();
     int height = 0;
     for (int i = 0; i < m_pages->count(); ++i) {
         height = qMax(height, pageWidget(i)->sizeHint().height());
@@ -453,6 +464,7 @@ void LC_AcadRibbon::addWidgetPanel(const int page, const QString& title, QWidget
             for (int c = 0; c < rows[r].size(); ++c) {
                 auto* b = new QToolButton(panel.frame);
                 b->setObjectName("AcadRibbonIcon");
+                b->setProperty("_iconAlways", true);  // dieci comandi: restano icone
                 b->setAutoRaise(true);
                 b->setFocusPolicy(Qt::NoFocus);
                 b->setIconSize(QSize(SMALL_ICON, SMALL_ICON));
@@ -466,6 +478,8 @@ void LC_AcadRibbon::addWidgetPanel(const int page, const QString& title, QWidget
         panel.content->insertWidget(panel.content->count() - 1, widget);
     }
     widget->show();
+    m_combos << qMakePair(widget, widget->minimumWidth());
+    fitToWidth();
 }
 
 void LC_AcadRibbon::build() {
@@ -572,8 +586,8 @@ void LC_AcadRibbon::build() {
         bigButton(p, "EditPaste", tr("Incolla"),
                   {{"EditPaste", tr("Incolla")}, {"EditPasteTransform", tr("Incolla con trasformazione")}});
         iconButton(p, "EditCutQuick", tr("Taglia"));
-        iconButton(p, "EditCopyQuick", tr("Copia negli Appunti"));
-        iconButton(p, "EditCopy", tr("Copia con punto base"));
+        iconButton(p, "EditCopyQuick", tr("Copia"));
+        iconButton(p, "EditCopy", tr("Copia base"));
     }
     // ---------------- Inserisci ----------------
     const int insert = addPage(tr("Inserisci"));
@@ -682,19 +696,93 @@ void LC_AcadRibbon::resizeEvent(QResizeEvent* event) {
     fitToWidth();
 }
 
+void LC_AcadRibbon::setComboWidth(const int extra) {
+    for (const auto& [widget, base] : m_combos) {
+        widget->setMinimumWidth(base + extra);
+        widget->setMaximumWidth(base + extra);
+        for (QComboBox* box : widget->findChildren<QComboBox*>()) box->setFixedWidth(base + extra - 2);
+    }
+}
+
 void LC_AcadRibbon::fitToWidth() {
     const int available = width() - 8;
-    for (int i = 0; i < m_pages->count(); ++i) {
+    if (available <= 0) return;
+    for (int i = 0; i < m_corePages; ++i) {
         QWidget* page = pageWidget(i);
+        auto* row = qobject_cast<QHBoxLayout*>(page->layout());
+        if (row == nullptr) continue;
+        QList<QFrame*> panels;
+        for (int k = 0; k < row->count(); ++k) {
+            if (auto* frame = qobject_cast<QFrame*>(row->itemAt(k)->widget())) panels << frame;
+        }
         const auto smalls = page->findChildren<QToolButton*>(QStringLiteral("AcadRibbonSmall"));
-        // Prima con le scritte; se non ci sta, solo icone (con il nome nel suggerimento).
+        const auto icons = page->findChildren<QToolButton*>(QStringLiteral("AcadRibbonIcon"));
+        QList<BigButton*> bigs;
+        for (QToolButton* b : page->findChildren<QToolButton*>(QStringLiteral("AcadRibbonBig"))) {
+            if (auto* big = dynamic_cast<BigButton*>(b)) bigs << big;
+        }
+        // Larghezza che serve davvero, ricalcolata dopo ogni prova.
+        const auto needed = [page, row, &panels]() {
+            for (QFrame* frame : panels) {
+                frame->layout()->invalidate();
+                frame->layout()->activate();
+            }
+            row->invalidate();
+            row->activate();
+            Q_UNUSED(page)
+            return row->minimumSize().width();
+        };
+        // Misure di base.
         for (QToolButton* b : smalls) b->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-        page->adjustSize();
-        if (page->layout() != nullptr && page->layout()->minimumSize().width() > available) {
+        for (QToolButton* b : icons) b->setToolButtonStyle(Qt::ToolButtonIconOnly);
+        for (BigButton* b : bigs) b->setExtraWidth(0);
+        for (QFrame* frame : panels) frame->setMinimumWidth(0);
+        if (i == 0) setComboWidth(0);
+        int used = needed();
+        if (used > available) {
+            // Non ci sta: solo icone, con il nome nel suggerimento.
             for (QToolButton* b : smalls) {
                 b->setToolButtonStyle(Qt::ToolButtonIconOnly);
                 b->setToolTip(b->text());
             }
+            used = needed();
+        } else {
+            // C'e' spazio: un pannello alla volta, anche le icone prendono la scritta.
+            for (QFrame* frame : panels) {
+                QList<QToolButton*> own;
+                for (QToolButton* b : icons) {
+                    if (frame->isAncestorOf(b) && !b->property("_iconAlways").toBool() && !b->text().isEmpty()) own << b;
+                }
+                if (own.isEmpty()) continue;
+                for (QToolButton* b : own) b->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+                const int wider = needed();
+                if (wider <= available) {
+                    used = wider;
+                } else {
+                    for (QToolButton* b : own) b->setToolButtonStyle(Qt::ToolButtonIconOnly);
+                }
+            }
+            used = needed();
+            // Poi i menu a tendina e i pulsanti grandi.
+            if (i == 0 && !m_combos.isEmpty()) {
+                const int extra = qBound(0, (available - used) / 3 / int(m_combos.size()), 90);
+                setComboWidth(extra);
+                used = needed();
+            }
+            if (!bigs.isEmpty()) {
+                const int extra = qBound(0, (available - used) / 2 / int(bigs.size()), 20);
+                for (BigButton* b : bigs) b->setExtraWidth(extra);
+                used = needed();
+            }
         }
+        // Quel che resta si divide fra i pannelli, in proporzione; le schede con
+        // pochi comandi non si stirano oltre un terzo.
+        const int target = qMax(used, qMin(available, used * 4 / 3));
+        for (QFrame* frame : panels) {
+            const int base = frame->layout()->totalMinimumSize().width();
+            const int share = used > 0 ? int(qint64(target - used) * base / used) : 0;
+            frame->setMinimumWidth(base + qMax(0, share));
+        }
+        needed();
     }
 }

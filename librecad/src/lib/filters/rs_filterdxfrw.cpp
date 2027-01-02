@@ -33628,7 +33628,8 @@ void RS_FilterDXFRW::writeDimension(RS_Dimension *d) {
     dim = dd;
     dim->type = 3 + 32;
     dd->setDiameter1Point(
-        DRW_Coord(dr->getDefinitionPoint().x, dr->getDefinitionPoint().y, 0.0));
+        DRW_Coord(dr->getEData().definitionPoint.x,
+                  dr->getEData().definitionPoint.y, 0.0));
     dd->setLeaderLength(dr->getLeader());
     break;
   }
@@ -33638,7 +33639,8 @@ void RS_FilterDXFRW::writeDimension(RS_Dimension *d) {
     dim = dd;
     dim->type = 4 + 32;
     dd->setDiameterPoint(
-        DRW_Coord(dr->getDefinitionPoint().x, dr->getDefinitionPoint().y, 0.0));
+        DRW_Coord(dr->getEData().definitionPoint.x,
+                  dr->getEData().definitionPoint.y, 0.0));
     dd->setLeaderLength(dr->getLeader());
     break;
   }
@@ -33778,10 +33780,10 @@ void RS_FilterDXFRW::writeDimension(RS_Dimension *d) {
     }
     double measure = d->getMeasuredValue().value_or(0.0);
     if (d->rtti() == RS2::EntityDimRadial)
-      measure = static_cast<RS_DimRadial *>(d)->getDefinitionPoint().distanceTo(
+      measure = static_cast<RS_DimRadial *>(d)->getEData().definitionPoint.distanceTo(
           d->RS_Dimension::getDefinitionPoint());
     else if (d->rtti() == RS2::EntityDimDiametric)
-      measure = static_cast<RS_DimDiametric *>(d)->getDefinitionPoint().distanceTo(
+      measure = static_cast<RS_DimDiametric *>(d)->getEData().definitionPoint.distanceTo(
           d->RS_Dimension::getDefinitionPoint());
     if (d->rtti() != RS2::EntityDimAngular) {
       // Come AutoCAD: la misura salvata comprende la scala lineare (DIMLFAC).

@@ -1,3 +1,4 @@
+#include <QToolButton>
 #include <QTimer>
 /*******************************************************************************
  *
@@ -266,7 +267,6 @@ void LC_ToolbarFactory::createStandardToolbars(){
     // Colore, tipo e spessore linea nel pannello Proprietà della scheda Inizio, come in AutoCAD.
     pen->setOrientation(Qt::Vertical);
     pen->setToolButtonStyle(Qt::ToolButtonIconOnly);
-    pen->setMaximumWidth(190);
     // Tre menu (colore, spessore, tipo linea) sempre visibili, compatti come in AutoCAD.
     pen->setContentsMargins(0, 0, 0, 0);
     if (pen->layout() != nullptr) {
@@ -277,6 +277,10 @@ void LC_ToolbarFactory::createStandardToolbars(){
         box->setFixedHeight(22);
     }
     pen->setMinimumHeight(74);
+    // I tre menu si vedono sempre: niente doppia freccia di "altri comandi".
+    if (auto* more = pen->findChild<QToolButton*>(QStringLiteral("qt_toolbar_ext_button"))) {
+        more->setFixedSize(0, 0);
+    }
     ribbon->addWidgetPanel(0, tr("Proprietà"), pen);
     // Layer: menu a tendina del layer corrente, come in AutoCAD.
     auto* layerCombo = new LC_AcadLayerCombo(m_appWin);
